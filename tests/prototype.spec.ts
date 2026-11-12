@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Keep the original focused-list workflow as a regression check.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('plana.view.v1')) localStorage.setItem('plana.view.v1', JSON.stringify({ mode: 'list' }));
+  });
+});
+
 async function openTask(page: Page, title: string) {
   await page.getByRole('button', { name: `${title}を開く`, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
@@ -13,11 +20,11 @@ async function addTask(page: Page, title: string) {
   await expect(input).toHaveValue('');
 }
 
-test('具体化した作業を追加・編集し、メモと階層を再表示できる', async ({ page }) => {
+test('具体化した作業を追加・編集し、メモと階層を再表示できる', async ({ page }, testInfo) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('WBSの修正');
   await expect(page.getByRole('listitem')).toHaveCount(4);
-  await page.screenshot({ path: '/workspace/artifacts/plana-desktop.png', fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('plana-list.png'), fullPage: true });
 
   await openTask(page, 'テスト内容を具体化する');
   await addTask(page, 'テスト対象の操作を書き出す');
@@ -98,10 +105,10 @@ test('枝の削除は確認でき、配下の作業と次の一歩も残らな�
   await expect(page.getByRole('button', { name: '提出内容の確認を開く', exact: true })).toHaveCount(0);
 });
 
-test('狭いウィンドウでも追加・移動でき、使い方をキーボードで閉じられる', async ({ page }) => {
+test('狭いウィンドウでも追加・移動でき、使い方をキーボードで閉じられる', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.screenshot({ path: '/workspace/artifacts/plana-mobile.png', fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('plana-list-mobile.png'), fullPage: true });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('WBSの修正');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await addTask(page, '先生への質問をまとめる');

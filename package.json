@@ -8,10 +8,11 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "bun test src/model.test.ts",
+    "test": "bun test src",
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@xyflow/react": "12.12.1",
     "lucide-react": "1.72.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

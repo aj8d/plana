@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDownLeft, ArrowLeft, ArrowRight, Bookmark, Check, ChevronRight, CircleHelp, CornerDownLeft, Ellipsis, Leaf, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeft, ArrowRight, Bookmark, Check, ChevronRight, CircleHelp, CornerDownLeft, Ellipsis, LayoutGrid, Leaf, List, Network, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { addChild, findTask, getTaskPath, readWorkspace, STORAGE_KEY, toggleTask, updateTask, type Task } from './model';
+import TaskBoard from './TaskBoard';
+import FocusMap from './FocusMap';
+import './overview.css';
 
 const VIEW_KEY = 'plana.view.v1';
+type ViewMode = 'board' | 'map' | 'list';
 
 function readInitialState() {
   let raw: string | null = null;
-  let view: { selectedId?: string; nextId?: string | null } = {};
+  let view: { selectedId?: string; nextId?: string | null; mode?: ViewMode } = {};
   try {
     raw = localStorage.getItem(STORAGE_KEY);
     const parsed: unknown = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}');
@@ -17,7 +21,8 @@ function readInitialState() {
   try { hashId = decodeURIComponent(window.location.hash.replace(/^#task\//, '')); } catch { /* Ignore an invalid URL. */ }
   const selectedId = [hashId, view.selectedId, 'wbs'].find((id) => typeof id === 'string' && findTask(workspace.root, id)) || workspace.root.id;
   const nextId = typeof view.nextId === 'string' && findTask(workspace.root, view.nextId) ? view.nextId : null;
-  return { workspace, selectedId, nextId };
+  const mode: ViewMode = view.mode === 'map' || view.mode === 'list' ? view.mode : 'board';
+  return { workspace, selectedId, nextId, mode };
 }
 
 function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
@@ -52,6 +57,7 @@ export default function App() {
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [selectedId, setSelectedId] = useState(initial.selectedId);
   const [nextId, setNextId] = useState<string | null>(initial.nextId);
+  const [viewMode, setViewMode] = useState<ViewMode>(initial.mode);
   const [newTitle, setNewTitle] = useState('');
   const [dialog, setDialog] = useState<'help' | 'edit' | 'delete' | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -70,10 +76,10 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
-      localStorage.setItem(VIEW_KEY, JSON.stringify({ selectedId: current.id, nextId }));
+      localStorage.setItem(VIEW_KEY, JSON.stringify({ selectedId: current.id, nextId, mode: viewMode }));
       setStorageError(false);
     } catch { setStorageError(true); }
-  }, [workspace, current.id, nextId]);
+  }, [workspace, current.id, nextId, viewMode]);
 
   useEffect(() => {
     const handleHash = () => {
@@ -111,6 +117,11 @@ export default function App() {
 
   function changeRoot(updater: (root: Task) => Task) {
     setWorkspace((previous) => ({ ...previous, root: updater(previous.root) }));
+  }
+
+  function prepareAdd(id: string) {
+    navigate(id);
+    requestAnimationFrame(() => addRef.current?.focus({ preventScroll: false }));
   }
 
   function addTask(event: FormEvent<HTMLFormElement>) {
@@ -161,7 +172,10 @@ export default function App() {
       <div className="header-right"><span className="header-tagline">ひとつずつ、かたちに。</span><span className="header-divider" /><button className="help-button" onClick={() => setDialog('help')}><CircleHelp size={17} /><span>使い方</span></button></div>
     </header>
 
-    <main className="workspace">
+    <main className={`workspace${viewMode !== 'list' ? ' workspace-overview' : ''}`}>
+      <div className="view-toolbar"><span className="view-caption">つながりを眺めて、考えをひろげる。</span><div className="view-switch" role="group" aria-label="表示方法">{([
+        ['board', 'ボード', LayoutGrid], ['map', 'マップ', Network], ['list', '一段ずつ', List],
+      ] as const).map(([mode, label, Icon]) => <button key={mode} aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}><Icon size={14} />{label}</button>)}</div></div>
       <nav className="breadcrumbs" aria-label="現在地">
         {path.map((task, index) => <span className="breadcrumb-item" key={task.id}>{index > 0 && <ChevronRight size={14} aria-hidden="true" />}{index === path.length - 1 ? <span aria-current="page">{task.title}</span> : <button onClick={() => navigate(task.id)}>{task.title}</button>}</span>)}
       </nav>
@@ -178,7 +192,13 @@ export default function App() {
         <textarea key={current.id} className="task-note" rows={2} maxLength={2000} aria-label="この作業のメモ" placeholder="どんな状態にしたい？ メモを残しておけます。" value={current.note} onChange={(event) => { const note = event.target.value; changeRoot((root) => updateTask(root, current.id, (task) => ({ ...task, note }))); }} />
       </section>
 
-      <section className="steps-section" aria-labelledby="steps-title">
+      {viewMode !== 'list' && <section className="overview-section" aria-label="つながりを見渡す">
+        <div className="overview-heading"><h2>{viewMode === 'board' ? '枝を並べて、見渡す' : 'ひとつに注目し、周りも見る'}</h2><p>{viewMode === 'board' ? '子や孫を同時に表示。作業を選び、必要なところから分けられます。' : '選んだ作業の下を2段まで表示。続きのある作業を選ぶと、その先が見えます。'}</p></div>
+        {viewMode === 'board' ? <TaskBoard root={workspace.root} selectedId={current.id} nextId={nextId} onSelect={navigate} onAdd={prepareAdd} onToggle={toggleComplete} /> : <FocusMap root={workspace.root} selectedId={current.id} nextId={nextId} onSelect={navigate} onAdd={prepareAdd} onToggle={toggleComplete} />}
+        <div className="overview-add"><label htmlFor="overview-new-task"><Plus size={13} />「{current.title}」の下に追加</label><form className="add-form" onSubmit={addTask}><Plus size={19} aria-hidden="true" /><input id="overview-new-task" ref={addRef} value={newTitle} onChange={(event) => setNewTitle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} aria-label="追加する作業" placeholder="思いついた作業を、ひとつ書く" maxLength={160} autoComplete="off" /><button className="add-button" type="submit" disabled={!newTitle.trim()} aria-label="作業を追加"><span>追加</span><CornerDownLeft size={14} /></button></form></div>
+      </section>}
+
+      {viewMode === 'list' && <section className="steps-section" aria-labelledby="steps-title">
         <div className="section-heading"><h2 id="steps-title">取り組める大きさに</h2>{current.children.length > 0 && <span className="step-count"><span>{completedCount}</span> / {current.children.length} 完了</span>}</div>
         <div className="steps-card">
           {current.children.length > 0 ? <ul className="task-list">{current.children.map((task) => <li key={task.id} className={`task-row${task.completed ? ' is-complete' : ''}${nextId === task.id ? ' is-next' : ''}`}>
@@ -191,7 +211,7 @@ export default function App() {
           {current.children.length > 0 && <div className="progress-track" role="progressbar" aria-label="直下の作業の完了数" aria-valuenow={completedCount} aria-valuemin={0} aria-valuemax={current.children.length}><span style={{ width: `${completedCount / current.children.length * 100}%` }} /></div>}
         </div>
         <div className="list-caption"><span className="caption-mark" /><span>作業名を開くと、その先を考えられます。</span></div>
-      </section>
+      </section>}
 
       <div className="current-actions">
         {parent && <button className="back-button" onClick={() => navigate(parent.id)}><ArrowLeft size={16} /><span>{parent.title}に戻る</span></button>}
@@ -204,7 +224,7 @@ export default function App() {
 
     <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
 
-    {dialog === 'help' && <Dialog title="小さく分けて、ひとつずつ。" onClose={() => setDialog(null)}><div className="help-content"><p>ぼんやりした「やること」を、取り組む姿が浮かぶ大きさにしていくノートです。</p><ol><li><strong>思いついた作業を書く</strong><span>順番や細かさは、あとから考えれば大丈夫。</span></li><li><strong>必要なところだけ、もう一段分ける</strong><span>作業名を開くと、その下に作業を追加できます。</span></li><li><strong>次の一歩を残す</strong><span>「次にやる」を付けた作業は、次に開いたときにも見つかります。</span></li></ol><p className="help-storage">内容はこのブラウザに保存されます。別の端末には同期されません。親と子の完了は、それぞれ自分で決められます。</p></div><div className="dialog-actions"><button className="button button-primary" onClick={() => setDialog(null)}>やってみる<ArrowRight size={15} /></button></div></Dialog>}
+    {dialog === 'help' && <Dialog title="つながりを見ながら、考えをひろげる。" onClose={() => setDialog(null)}><div className="help-content"><p>同じ作業を、ボード・マップ・一段表示で見比べられます。切り替えても内容は共通です。</p><ol><li><strong>ボードで、枝の中身を見渡す</strong><span>複数の枝と、その下の作業を同時に見られます。「＋」で追加先を選べます。</span></li><li><strong>マップで、気になる作業に注目する</strong><span>作業名を選ぶと、その下を2段まで表示します。親や兄弟も残り、元の目標をたどれます。余白のドラッグで移動、左下のボタンで拡大・縮小できます。</span></li><li><strong>次の一歩を残す</strong><span>選んだ作業に「次にやる」を付けておくと、次に開いたときにも見つかります。</span></li></ol><p className="help-storage">内容はこのブラウザに保存されます。別の端末には同期されません。親と子の完了は、それぞれ自分で決められます。</p></div><div className="dialog-actions"><button className="button button-primary" onClick={() => setDialog(null)}>やってみる<ArrowRight size={15} /></button></div></Dialog>}
     {dialog === 'edit' && <Dialog title="作業の名前を変える" onClose={() => setDialog(null)}><form onSubmit={saveTitle}><label className="field-label" htmlFor="edit-title">作業名</label><input id="edit-title" className="text-field" value={editTitle} onChange={(event) => setEditTitle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} maxLength={160} autoFocus required /><div className="dialog-actions"><button type="button" className="button button-soft" onClick={() => setDialog(null)}>キャンセル</button><button className="button button-primary" disabled={!editTitle.trim()}>変更する</button></div></form></Dialog>}
     {dialog === 'delete' && <Dialog title="この作業を削除しますか？" onClose={() => setDialog(null)}><p className="delete-description">「{current.title}」{current.children.length > 0 ? 'と、その下にあるすべての作業' : ''}を削除します。この操作は取り消せません。</p><div className="dialog-actions"><button className="button button-soft" onClick={() => setDialog(null)}>キャンセル</button><button className="button button-danger" onClick={deleteCurrent}>削除する</button></div></Dialog>}
   </div>;
