@@ -36,3 +36,17 @@ test('wide branches use separate vertical slots and an unknown focus falls back 
   expect(new Set(leaves.map((node) => node.y)).size).toBe(30);
   expect(createFocusLayout(root, 'missing').nodes.some((node) => node.task.id === root.id)).toBe(true);
 });
+
+test('switching focus never rearranges the anchors of tasks that remain visible', () => {
+  let root = createInitialWorkspace().root;
+  for (let i = 0; i < 12; i++) root = addChild(root, 'wbs-tests', `確認${i}`, `check-${i}`);
+  root = addChild(root, 'screen-flow', '戻り先を整理', 'return-targets');
+  const first = createFocusLayout(root, 'graduation');
+  const second = createFocusLayout(root, 'wbs-tests');
+  for (const node of first.nodes) {
+    const sameTask = second.nodes.find((other) => other.task.id === node.task.id);
+    if (sameTask) expect([sameTask.x, sameTask.y]).toEqual([node.x, node.y]);
+  }
+  expect(second.nodes.find((node) => node.task.id === 'check-0')?.directChild).toBe(true);
+  expect(second.nodes.find((node) => node.task.id === 'screen-flow')?.directChild).toBe(false);
+});

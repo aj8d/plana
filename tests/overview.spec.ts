@@ -50,7 +50,7 @@ test('マップは省略された続きを選ぶと表示し、次の一歩と�
   await selectView(page, 'マップ');
   await expect(page.getByRole('button', { name: '操作ごとに確認を作るに注目', exact: true })).toHaveCount(0);
   await expect(page.locator('.map-task').filter({ has: page.getByRole('button', { name: 'テスト内容を具体化するに注目', exact: true }) })).toContainText('続き 2件');
-  await page.getByRole('button', { name: 'テスト内容を具体化するに注目', exact: true }).click();
+  await page.getByRole('list', { name: 'WBSの修正の子作業のプレビュー' }).getByRole('button', { name: 'テスト内容を具体化するの続きを見る', exact: true }).click();
   await expect(page.getByRole('button', { name: '未入力の場合を確認に注目', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '画面遷移図の修正に注目', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'この作業を次にやる', exact: true }).click();
@@ -58,6 +58,52 @@ test('マップは省略された続きを選ぶと表示し、次の一歩と�
   await expect(page.getByRole('group', { name: '表示方法' }).getByRole('button', { name: 'マップ', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('テスト内容を具体化する');
   await expect(page.getByRole('button', { name: '次にやるに設定済み', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('大きな枝でも注目中の作業と子の文字を縮めず、プレビューから続きを開ける', async ({ page }, testInfo) => {
+  const saved = createInitialWorkspace();
+  const target = saved.root.children[0]!.children[1]!;
+  target.children = Array.from({ length: 30 }, (_, i) => ({ id: `check-${i}`, title: `確認する操作 ${i}`, note: '', completed: false, children: [] }));
+  target.children[15]!.children = [{ id: 'details', title: '保存した内容を再表示する', note: '', completed: false, children: [] }];
+  await page.addInitScript(({ workspace }) => {
+    if (!localStorage.getItem('plana.workspace.v1')) {
+      localStorage.setItem('plana.workspace.v1', JSON.stringify(workspace));
+      localStorage.setItem('plana.view.v1', JSON.stringify({ selectedId: 'wbs-tests', mode: 'map' }));
+    }
+  }, { workspace: saved });
+  await page.goto('/');
+  const focused = page.locator('.map-task.focused');
+  await expect.poll(async () => (await focused.boundingBox())!.width).toBeCloseTo(270, 0);
+  await expect(focused.locator('.map-task-title')).toHaveCSS('font-size', '16px');
+  const child = page.locator('.map-task.branch-detail').filter({ has: page.getByRole('button', { name: '確認する操作 15に注目', exact: true }) });
+  await expect.poll(async () => (await child.boundingBox())!.width).toBeCloseTo(248, 0);
+  await expect(child.locator('.map-task-title')).toHaveCSS('font-size', '14px');
+  await expect(child.getByRole('button', { name: '保存した内容を再表示するの続きを見る', exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('readable-large-branch.png'), fullPage: true });
+  await child.getByRole('button', { name: '保存した内容を再表示するの続きを見る', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('保存した内容を再表示する');
+  await expect.poll(async () => (await focused.boundingBox())!.width).toBeCloseTo(270, 0);
+});
+
+test('手動で周辺へ移動した位置をメモ編集で戻さず、注目に戻る操作で復帰する', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await selectView(page, 'マップ');
+  const focused = page.locator('.map-task.focused');
+  await expect.poll(async () => (await focused.boundingBox())!.width).toBeCloseTo(270, 0);
+  const viewport = page.locator('.react-flow__viewport');
+  const initial = await viewport.evaluate((element) => getComputedStyle(element).transform);
+  const area = (await page.getByRole('region', { name: '焦点と周辺のマップ表示' }).boundingBox())!;
+  await page.mouse.move(area.x + 300, area.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 410, area.y + 110, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => viewport.evaluate((element) => getComputedStyle(element).transform)).not.toBe(initial);
+  const panned = await viewport.evaluate((element) => getComputedStyle(element).transform);
+  await page.getByRole('textbox', { name: 'この作業のメモ' }).fill('いま考えている内容を残す。');
+  await expect.poll(() => viewport.evaluate((element) => getComputedStyle(element).transform)).toBe(panned);
+  await page.getByRole('button', { name: '注目に戻る', exact: true }).click();
+  await expect.poll(() => viewport.evaluate((element) => getComputedStyle(element).transform)).toBe(initial);
+  await page.screenshot({ path: testInfo.outputPath('focus-and-context.png'), fullPage: true });
 });
 
 test('以前の保存データを上書きせず、表示方法を切り替えて使える', async ({ page }) => {
