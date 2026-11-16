@@ -171,7 +171,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="app-header">
       <button className="brand-button" onClick={() => navigate(workspace.root.id)} aria-label="目標の先頭へ"><Brand /></button>
-      <div className="header-right"><span className="header-tagline">ひとつずつ、かたちに。</span><span className="header-divider" /><button className="help-button" onClick={() => setDialog('help')}><CircleHelp size={17} /><span>使い方</span></button></div>
+      <div className="header-right"><a className="interaction-prototype-link" href="/interaction">ドラッグと時計</a><span className="header-tagline">ひとつずつ、かたちに。</span><span className="header-divider" /><button className="help-button" onClick={() => setDialog('help')}><CircleHelp size={17} /><span>使い方</span></button></div>
     </header>
 
     <main className={`workspace${viewMode !== 'list' ? ' workspace-overview' : ''}`}>
