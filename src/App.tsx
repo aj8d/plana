@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowLeft, ArrowRight, Bookmark, Check, ChevronRight, CircleHelp, CornerDownLeft, Ellipsis, LayoutGrid, Leaf, List, Network, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { addChild, findTask, getTaskPath, readWorkspace, STORAGE_KEY, toggleTask, updateTask, type Task } from './model';
 import TaskBoard from './TaskBoard';
 import FocusMap from './FocusMap';
 import './overview.css';
 
+const ForceLab = lazy(() => import('./ForceLab'));
+
 const VIEW_KEY = 'plana.view.v1';
-type ViewMode = 'board' | 'map' | 'list';
+type ViewMode = 'board' | 'map' | 'list' | 'physics';
 
 function readInitialState() {
   let raw: string | null = null;
@@ -21,7 +23,7 @@ function readInitialState() {
   try { hashId = decodeURIComponent(window.location.hash.replace(/^#task\//, '')); } catch { /* Ignore an invalid URL. */ }
   const selectedId = [hashId, view.selectedId, 'wbs'].find((id) => typeof id === 'string' && findTask(workspace.root, id)) || workspace.root.id;
   const nextId = typeof view.nextId === 'string' && findTask(workspace.root, view.nextId) ? view.nextId : null;
-  const mode: ViewMode = view.mode === 'map' || view.mode === 'list' ? view.mode : 'board';
+  const mode: ViewMode = view.mode === 'map' || view.mode === 'list' || view.mode === 'physics' ? view.mode : 'board';
   return { workspace, selectedId, nextId, mode };
 }
 
@@ -174,7 +176,7 @@ export default function App() {
 
     <main className={`workspace${viewMode !== 'list' ? ' workspace-overview' : ''}`}>
       <div className="view-toolbar"><span className="view-caption">つながりを眺めて、考えをひろげる。</span><div className="view-switch" role="group" aria-label="表示方法">{([
-        ['board', 'ボード', LayoutGrid], ['map', 'マップ', Network], ['list', '一段ずつ', List],
+        ['board', 'ボード', LayoutGrid], ['map', 'マップ', Network], ['list', '一段ずつ', List], ['physics', '動き比較', Network],
       ] as const).map(([mode, label, Icon]) => <button key={mode} aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}><Icon size={14} />{label}</button>)}</div></div>
       <nav className="breadcrumbs" aria-label="現在地">
         {path.map((task, index) => <span className="breadcrumb-item" key={task.id}>{index > 0 && <ChevronRight size={14} aria-hidden="true" />}{index === path.length - 1 ? <span aria-current="page">{task.title}</span> : <button onClick={() => navigate(task.id)}>{task.title}</button>}</span>)}
@@ -192,7 +194,9 @@ export default function App() {
         <textarea key={current.id} className="task-note" rows={2} maxLength={2000} aria-label="この作業のメモ" placeholder="どんな状態にしたい？ メモを残しておけます。" value={current.note} onChange={(event) => { const note = event.target.value; changeRoot((root) => updateTask(root, current.id, (task) => ({ ...task, note }))); }} />
       </section>
 
-      {viewMode !== 'list' && <section className="overview-section" aria-label="つながりを見渡す">
+      {viewMode === 'physics' && <Suspense fallback={<p role="status">比較画面を準備しています…</p>}><ForceLab root={workspace.root} selectedId={current.id} onSelect={navigate} /></Suspense>}
+
+      {(viewMode === 'board' || viewMode === 'map') && <section className="overview-section" aria-label="つながりを見渡す">
         <div className="overview-heading"><h2>{viewMode === 'board' ? '枝を並べて、見渡す' : 'ひとつに注目し、周りも見る'}</h2><p>{viewMode === 'board' ? '子や孫を同時に表示。作業を選び、必要なところから分けられます。' : '選んだ作業の下を2段まで表示。続きのある作業を選ぶと、その先が見えます。'}</p></div>
         {viewMode === 'board' ? <TaskBoard root={workspace.root} selectedId={current.id} nextId={nextId} onSelect={navigate} onAdd={prepareAdd} onToggle={toggleComplete} /> : <FocusMap root={workspace.root} selectedId={current.id} nextId={nextId} onSelect={navigate} onAdd={prepareAdd} onToggle={toggleComplete} />}
         <div className="overview-add"><label htmlFor="overview-new-task"><Plus size={13} />「{current.title}」の下に追加</label><form className="add-form" onSubmit={addTask}><Plus size={19} aria-hidden="true" /><input id="overview-new-task" ref={addRef} value={newTitle} onChange={(event) => setNewTitle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} aria-label="追加する作業" placeholder="思いついた作業を、ひとつ書く" maxLength={160} autoComplete="off" /><button className="add-button" type="submit" disabled={!newTitle.trim()} aria-label="作業を追加"><span>追加</span><CornerDownLeft size={14} /></button></form></div>
