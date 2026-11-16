@@ -15,7 +15,7 @@ async function addUnder(page: Page, parent: string, title: string) {
 test('ボードに複数の枝と孫を残し、同じ内容をマップ・一段表示で編集する', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('/experiments');
   const board = page.getByRole('region', { name: '枝を見渡すボード' });
   await expect(board.getByRole('region', { name: '画面遷移図の修正の枝' })).toBeVisible();
   await addUnder(page, 'テスト内容を具体化する', '確認する操作を書き出す');
@@ -43,7 +43,7 @@ test('ボードに複数の枝と孫を残し、同じ内容をマップ・一�
 });
 
 test('マップは省略された続きを選ぶと表示し、次の一歩と選択を再表示できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/experiments');
   await addUnder(page, 'テスト内容を具体化する', '操作ごとに確認を作る');
   await addUnder(page, '操作ごとに確認を作る', '未入力の場合を確認');
   await page.getByRole('button', { name: '目標の先頭へ', exact: true }).click();
@@ -71,7 +71,7 @@ test('大きな枝でも注目中の作業と子の文字を縮めず、プレ�
       localStorage.setItem('plana.view.v1', JSON.stringify({ selectedId: 'wbs-tests', mode: 'map' }));
     }
   }, { workspace: saved });
-  await page.goto('/');
+  await page.goto('/experiments');
   const focused = page.locator('.map-task.focused');
   await expect.poll(async () => (await focused.boundingBox())!.width).toBeCloseTo(270, 0);
   await expect(focused.locator('.map-task-title')).toHaveCSS('font-size', '16px');
@@ -86,7 +86,7 @@ test('大きな枝でも注目中の作業と子の文字を縮めず、プレ�
 });
 
 test('手動で周辺へ移動した位置をメモ編集で戻さず、注目に戻る操作で復帰する', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/experiments');
   await selectView(page, 'マップ');
   const focused = page.locator('.map-task.focused');
   await expect.poll(async () => (await focused.boundingBox())!.width).toBeCloseTo(270, 0);
@@ -117,7 +117,7 @@ test('以前の保存データを上書きせず、表示方法を切り替え�
       localStorage.setItem('plana.view.v1', JSON.stringify({ selectedId: 'wbs', nextId: 'wbs-documents' }));
     }
   }, { workspace: saved });
-  await page.goto('/');
+  await page.goto('/experiments');
   await expect(page.getByRole('textbox', { name: 'この作業のメモ' })).toHaveValue('残しておいたレビューのメモ');
   await expect(page.getByRole('region', { name: '枝を見渡すボード' }).getByRole('checkbox', { name: '担当者ごとに色を付けるを未完了に戻す', exact: true })).toBeChecked();
   await expect(page.getByRole('complementary', { name: '次にやる作業' })).toContainText('必要なドキュメントを洗い出す');
@@ -129,7 +129,7 @@ test('以前の保存データを上書きせず、表示方法を切り替え�
 
 test('狭い幅と長い作業名でもページがはみ出さず、ボード・マップを切り替えられる', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/experiments');
   const title = 'LongTask'.repeat(20);
   await addUnder(page, 'テスト内容を具体化する', title);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

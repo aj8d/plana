@@ -21,7 +21,7 @@ async function addTask(page: Page, title: string) {
 }
 
 test('具体化した作業を追加・編集し、メモと階層を再表示できる', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/experiments');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('WBSの修正');
   await expect(page.getByRole('listitem')).toHaveCount(4);
   await page.screenshot({ path: testInfo.outputPath('plana-list.png'), fullPage: true });
@@ -47,7 +47,7 @@ test('具体化した作業を追加・編集し、メモと階層を再表示�
 });
 
 test('次にやる一歩を残し、再訪時に見つけて開ける', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/experiments');
   const pin = page.getByRole('button', { name: '担当者ごとに色を付けるを次にやるに設定', exact: true });
   await pin.focus();
   await pin.press('Enter');
@@ -65,7 +65,7 @@ test('次にやる一歩を残し、再訪時に見つけて開ける', async ({
 });
 
 test('子をすべて完了しても親は本人が完了を決め、取り消せる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/experiments');
   for (const title of ['担当者ごとに色を付ける', 'テスト内容を具体化する', '必要なドキュメントを洗い出す', '日時を見直す']) {
     await page.getByRole('checkbox', { name: `${title}を完了にする`, exact: true }).click();
   }
@@ -83,7 +83,7 @@ test('子をすべて完了しても親は本人が完了を決め、取り消�
 });
 
 test('枝の削除は確認でき、配下の作業と次の一歩も残らない', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/experiments');
   await addTask(page, '提出内容の確認');
   await openTask(page, '提出内容の確認');
   await addTask(page, '提出先を確認する');
@@ -107,7 +107,7 @@ test('枝の削除は確認でき、配下の作業と次の一歩も残らな�
 
 test('狭いウィンドウでも追加・移動でき、使い方をキーボードで閉じられる', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/experiments');
   await page.screenshot({ path: testInfo.outputPath('plana-list-mobile.png'), fullPage: true });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('WBSの修正');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -124,7 +124,7 @@ test('狭いウィンドウでも追加・移動でき、使い方をキーボ�
 });
 
 test('日本語の変換確定では追加・名前変更を送信しない', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/experiments');
   const cdp = await page.context().newCDPSession(page);
   const input = page.getByRole('textbox', { name: '追加する作業', exact: true });
   await input.focus();

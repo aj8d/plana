@@ -1,0 +1,39 @@
+.goal-explorer { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; background: #f2f5ed; color: #465c3b; }
+.goal-explorer-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; padding: 12px 15px 8px 18px; }
+.goal-explorer-heading > span { font-size: 11px; font-weight: 550; letter-spacing: .055em; }
+.goal-explorer-heading button, .goal-explorer-search button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 25px; height: 25px; border-radius: 5px; padding: 0; color: #698259; }
+.goal-explorer-heading button:hover, .goal-explorer-search button:hover { background: #e3ecd9; color: #42652e; }
+.goal-explorer-search { display: flex; align-items: center; gap: 7px; margin: 0 13px 13px; min-height: 33px; padding: 2px 8px; border: 1px solid #dce4d3; border-radius: 6px; background: #fbfcf8; color: #839477; }
+.goal-explorer-search:focus-within { border-color: #a4b792; box-shadow: 0 0 0 2px #dce8d166; }
+.goal-explorer-search input { min-width: 0; flex: 1; width: 100%; border: 0; background: transparent; outline: none; color: #455f37; font-size: 11px; line-height: 1.6; padding: 5px 0; }
+.goal-explorer-search input:focus-visible { outline: none; }
+.goal-explorer-search input::placeholder { color: #78896c; }
+.goal-explorer-search input::-webkit-search-cancel-button { display: none; }
+.goal-explorer-search button { width: 20px; height: 20px; }
+.goal-explorer-scroll { overflow: auto; overscroll-behavior: contain; min-height: 0; flex: 1; padding: 0 7px 20px; scrollbar-width: thin; scrollbar-color: #c8d4bc transparent; }
+.goal-tree, .goal-tree ul { padding: 0; margin: 0; list-style: none; }
+.goal-tree li { outline: none; min-width: 0; }
+.goal-tree-row { display: flex; align-items: center; gap: 6px; min-height: 38px; border-radius: 5px; padding-top: 5px; padding-right: 6px; padding-bottom: 5px; cursor: pointer; border: 1px solid transparent; position: relative; }
+.goal-tree-row:hover { background: #eaf0e2; }
+.goal-tree-row.selected { background: #e2ecd8; color: #3f602e; }
+.goal-tree-row.selected::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: #7f9f64; }
+.goal-tree li:focus-visible > .goal-tree-row { outline: 2px solid #8ea875; outline-offset: -2px; }
+.goal-tree-fold, .goal-tree-fold-space { width: 14px; height: 23px; flex-shrink: 0; }
+.goal-tree-fold { display: inline-flex; align-items: center; justify-content: center; padding: 0; color: #78916a; border-radius: 3px; }
+.goal-tree-fold:hover:not(:disabled) { color: #365e23; background: #dbe6cf; }
+.goal-tree-fold:disabled { opacity: .65; }
+.goal-tree-icon { flex-shrink: 0; color: #789367; }
+.goal-tree-icon.leaf { width: 8px; height: 8px; margin: 0 3px; stroke-width: 2; }
+.goal-tree-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.8; }
+.goal-tree-row.selected .goal-tree-name { font-weight: 550; }
+.goal-tree-row.completed .goal-tree-name { color: #7a8b6f; text-decoration: line-through; text-decoration-color: #b0bea3; }
+.goal-tree-add { flex-shrink: 0; width: 22px; height: 23px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; padding: 0; color: #71915c; opacity: 0; }
+.goal-tree-add:hover { background: #d4e2c7; color: #3b6328; }
+.goal-tree-row:hover .goal-tree-add, .goal-tree li:focus-within > .goal-tree-row .goal-tree-add { opacity: 1; }
+.goal-explorer-empty { margin: 21px 12px; font-size: 11px; line-height: 1.8; color: #718365; }
+.goal-explorer-footer { border-top: 1px solid #dfe6d7; padding: 14px 14px 16px; }
+.goal-explorer-add { display: flex; width: 100%; align-items: center; justify-content: center; gap: 7px; min-height: 35px; border: 1px solid #d0ddc4; border-radius: 6px; padding: 8px 10px; color: #557740; background: #f9fbf5; font-size: 11px; }
+.goal-explorer-add:hover { background: #e9f2df; border-color: #abc393; }
+.goal-explorer-footer > span { display: block; margin: 8px 4px 0; font-size: 9px; line-height: 1.6; color: #758969; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: none) { .goal-tree-add { opacity: 1; } }
+@media (max-width: 700px) { .goal-explorer-heading { min-height: 47px; }.goal-tree-row { min-height: 39px; }.goal-explorer-footer { padding: 11px 12px; } }

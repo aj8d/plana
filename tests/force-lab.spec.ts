@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('2つの実エンジンが動き、停止・再開・設定変更・ドラッグを比較できる', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('/experiments');
   await page.getByRole('group', { name: '表示方法' }).getByRole('button', { name: '動き比較', exact: true }).click();
   const svg = page.getByLabel('D3の動くグラフ', { exact: true });
   const canvasArea = page.getByLabel('React Force Graphの比較画面', { exact: true });
@@ -62,7 +62,7 @@ test('2つの実エンジンが動き、停止・再開・設定変更・ドラ�
 
 test('表示範囲と注目先を切り替えても保存データを変えず、狭い幅で比較できる', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/experiments');
   const saved = await page.evaluate(() => localStorage.getItem('plana.workspace.v1'));
   await page.getByRole('group', { name: '表示方法' }).getByRole('button', { name: '動き比較', exact: true }).click();
   await page.getByRole('combobox', { name: '動き比較の表示範囲', exact: true }).selectOption('all');
