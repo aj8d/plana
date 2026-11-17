@@ -1,5 +1,4 @@
 export type Point = { x: number; y: number };
-export type ClockGeometry = { cx: number; cy: number; radius: number };
 
 export const INTERACTION_STORAGE_KEY = 'plana.interaction.v1';
 
@@ -27,36 +26,6 @@ function emptyInteraction(): SavedInteraction {
     positions: Object.create(null) as Record<string, Point>,
     hours: Object.create(null) as Record<string, number>,
   };
-}
-
-export function clockGeometry(width: number, height: number): ClockGeometry {
-  const w = finite(width) ? Math.max(0, width) : 0;
-  const h = finite(height) ? Math.max(0, height) : 0;
-  const radius = Math.max(0, Math.min(288, w - 40, h * .46)) / 2;
-  return { cx: w / 2, cy: Math.max(radius, h - radius - 24), radius };
-}
-
-// The top is midnight; moving clockwise advances through the 24-hour day.
-// A small centre dead zone avoids selecting an unstable angle at the origin.
-export function hourAtPoint(point: Point, clock: ClockGeometry): number | null {
-  if (!finite(point.x) || !finite(point.y) || !finite(clock.cx) || !finite(clock.cy) || !finite(clock.radius) || clock.radius <= 0) return null;
-  const dx = point.x - clock.cx;
-  const dy = point.y - clock.cy;
-  const distance = Math.hypot(dx, dy);
-  if (distance < clock.radius * .2 || distance > clock.radius) return null;
-  const turns = Math.atan2(dx, -dy) / (Math.PI * 2);
-  return (Math.round(turns * 24) + 24) % 24;
-}
-
-// Once revealed, the dock stays available across its entire circle, including
-// the upper half above the bottom activation band. Leaving both regions hides it.
-export function shouldShowClock(point: Point, width: number, height: number, wasVisible: boolean): boolean {
-  if (!finite(point.x) || !finite(point.y) || !finite(width) || !finite(height) || width <= 0 || height <= 0) return false;
-  if (point.x < -36 || point.x > width + 36 || point.y < -36 || point.y > height + 36) return false;
-  const clock = clockGeometry(width, height);
-  const inBottomBand = point.y >= height - Math.max(140, clock.radius * 1.25);
-  const nearClock = wasVisible && Math.hypot(point.x - clock.cx, point.y - clock.cy) <= clock.radius + 36;
-  return inBottomBand || nearClock;
 }
 
 export function readInteraction(raw: string | null): SavedInteraction {

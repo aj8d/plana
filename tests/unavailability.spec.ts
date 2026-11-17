@@ -7,7 +7,6 @@ const weekdays = ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日
 const settings = (page: Page) => page.getByRole('dialog', { name: '使えない時間', exact: true });
 const manualTime = (page: Page) => page.getByRole('combobox', { name: '割り当てる時刻', exact: true });
 const today = (page: Page) => page.getByRole('region', { name: '今日の時間', exact: true });
-const node = (page: Page) => page.locator('svg [data-node-id="wbs"]');
 
 type Rule = { id: string; label: string; days: number[]; startHour: number; endHour: number; enabled: boolean };
 type NewRule = Omit<Rule, 'id' | 'enabled'> & { preset?: '毎日' | '平日（月〜金）' | '土日' };
@@ -77,32 +76,6 @@ async function expectHours(page: Page, blocked: number[], available: number[]) {
   await showManualTime(page);
   for (const hour of blocked) await expect(manualTime(page).locator(`option[value="${hour}"]`)).toBeDisabled();
   for (const hour of available) await expect(manualTime(page).locator(`option[value="${hour}"]`)).toBeEnabled();
-}
-
-async function worldPosition(page: Page) {
-  return node(page).evaluate((element) => {
-    const matrix = (element as SVGGraphicsElement).transform.baseVal.consolidate()!.matrix;
-    return { x: matrix.e, y: matrix.f };
-  });
-}
-
-async function startClockDrag(page: Page) {
-  const point = await node(page).evaluate((element) => {
-    const screen = new DOMPoint(0, 0).matrixTransform((element as SVGGraphicsElement).getScreenCTM()!);
-    return { x: screen.x, y: screen.y };
-  });
-  await page.mouse.move(point.x, point.y);
-  await page.mouse.down();
-  const bounds = (await page.getByLabel('ノードを動かすグラフ', { exact: true }).boundingBox())!;
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 25, { steps: 15 });
-  await expect(page.getByRole('group', { name: '時刻を割り当てる時計', exact: true })).toBeVisible();
-  const dial = (await page.locator('.drop-clock').boundingBox())!;
-  return { x: dial.x + dial.width / 2, y: dial.y + dial.height / 2, radius: dial.width / 2 };
-}
-
-async function moveToHour(page: Page, dial: { x: number; y: number; radius: number }, hour: number) {
-  const angle = hour / 24 * Math.PI * 2 - Math.PI / 2;
-  await page.mouse.move(dial.x + Math.cos(angle) * dial.radius * .72, dial.y + Math.sin(angle) * dial.radius * .72, { steps: 8 });
 }
 
 test('使えない時間を追加・変更・無効化・削除でき、既存の予定は警告付きで保持する', async ({ page }, testInfo) => {
@@ -194,36 +167,31 @@ test('手動の時刻選択は使えない時間を飛ばし、送信を直接�
   await expect(today(page)).toContainText('17:00');
 });
 
-test('時計の使えない帯では位置と以前の時刻を復元し、空いている時刻へは続けて落とせる', async ({ page }, testInfo) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+test('終日使えない日は時刻選択を無効にし、既存予定とメモは保ったまま編集できる', async ({ page }) => {
   await fixedDate(page, 16);
-  await seed(page, [{ id: 'school', label: '授業', days: [1, 2, 3, 4, 5], startHour: 9, endHour: 17, enabled: true }], { wbs: 8 });
+  await seed(page, [{ id: 'day-off', label: '終日の用事', days: [1], startHour: 0, endHour: 24, enabled: true }], { wbs: 8 });
   await page.goto('/');
-  const before = await worldPosition(page);
-  const firstDial = await startClockDrag(page);
-  await expect(page.locator('.clock-unavailable-sector[data-hour="10"]')).toBeVisible();
-  await expect(page.locator('.drop-clock .unavailable[data-hour="10"]')).toBeVisible();
-  await moveToHour(page, firstDial, 10);
-  await expect(page.locator('.clock-readout')).toContainText('10:00');
-  await expect(page.locator('.clock-readout')).toContainText('選べません');
-  await expect(page.locator('.clock-readout')).toContainText('授業');
-  await page.screenshot({ path: testInfo.outputPath('unavailable-clock.png'), fullPage: true });
-  await page.mouse.up();
-  await expect(page.getByRole('group', { name: '時刻を割り当てる時計', exact: true })).toBeHidden();
-  expect(await worldPosition(page)).toEqual(before);
-  expect((await savedInteraction(page)).positions.wbs).toEqual({ x: 0, y: 0 });
+  await showManualTime(page);
+  await expect(manualTime(page)).toBeDisabled();
+  await expect(page.getByRole('button', { name: '割り当てる', exact: true })).toBeDisabled();
+  await expect(page.getByText('今日は選べる時刻がありません。', { exact: true })).toBeVisible();
+  await expect(today(page)).toContainText('使えない時間と重なっています');
+  await page.getByRole('textbox', { name: 'メモ', exact: true }).fill('翌日に再開するための手がかり');
+  await manualTime(page).evaluate((element) => (element as HTMLSelectElement).form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect((await savedInteraction(page)).hours.wbs).toBe(8);
-  const nextDial = await startClockDrag(page);
-  await moveToHour(page, nextDial, 10);
-  await expect(page.locator('.clock-readout')).toContainText('選べません');
-  await moveToHour(page, nextDial, 18);
-  await expect(page.locator('.clock-readout')).not.toContainText('選べません');
-  await page.mouse.up();
+  const coordinates = (await savedInteraction(page)).positions;
+  await openSettings(page);
+  await settings(page).getByRole('checkbox', { name: '終日の用事を有効にする', exact: true }).uncheck();
+  await closeSettings(page);
+  await expect(manualTime(page)).toBeEnabled();
+  await manualTime(page).selectOption('18');
+  await page.getByRole('button', { name: '割り当てる', exact: true }).click();
   await expect.poll(async () => (await savedInteraction(page)).hours.wbs).toBe(18);
-  expect(await worldPosition(page)).toEqual(before);
-  expect((await savedInteraction(page)).positions.wbs).toEqual({ x: 0, y: 0 });
-  expect(errors).toEqual([]);
+  expect((await savedInteraction(page)).positions).toEqual(coordinates);
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('翌日に再開するための手がかり');
+  await expect(today(page)).toContainText('18:00');
+  await expect(today(page)).not.toContainText('使えない時間と重なっています');
 });
 
 test('390pxの画面でも設定の曜日と時刻を変更でき、ダイアログがはみ出さない', async ({ page }, testInfo) => {

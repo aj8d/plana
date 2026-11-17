@@ -7,7 +7,7 @@
 .mvp-experiments { margin-left: auto; font-size: 11px; color: #718165; text-underline-offset: 3px; text-decoration-color: #c4d0b9; }
 .mvp-app .interaction-local { margin-left: 0; }
 .mvp-tree-toggle { display: none; padding: 5px; color: #5b7549; }
-.mvp-stage-context { position: absolute; top: 25px; left: 28px; max-width: calc(100% - 310px); z-index: 1; }
+.mvp-stage-context { position: absolute; top: 25px; left: 28px; max-width: calc(100% - 56px); z-index: 1; }
 .mvp-stage-caption { display: flex; align-items: center; gap: 7px; color: #829372; font-size: 10px; letter-spacing: .05em; }
 .mvp-stage-context nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
 .mvp-stage-context nav > span { display: inline-flex; gap: 4px; align-items: center; max-width: 100%; min-width: 0; }
@@ -22,9 +22,11 @@
 .mvp-app .interaction-node.distant:hover { opacity: 1; }
 .compact-labels .interaction-node.distant > text { opacity: 0; }
 .compact-labels .interaction-node.distant:hover > text, .compact-labels .interaction-node.distant:focus-visible > text { opacity: 1; }
-.mvp-app .interaction-node.at-clock { opacity: .25; }
 .mvp-app .interaction-links .on-path { stroke: #7d9e65; stroke-width: 2.4; opacity: .95; }
-.mvp-app .interaction-inspector { right: 24px; top: 23px; width: 238px; }
+.mvp-app .interaction-inspector { position: static; flex: 0 0 340px; width: 340px; max-width: none; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 25px 24px; border: 0; border-left: 1px solid #dfe6d6; border-radius: 0; background: #fafbf7; user-select: text; }
+.mvp-app .interaction-node.completed .node-dot { fill: #b7c5ad; }
+.mvp-app .interaction-node.completed .interaction-node-label { text-decoration: line-through; fill: #8a9880; }
+.mvp-app .interaction-footer-hint { bottom: 84px; font-size: 10px; }
 .mvp-node-actions { display: flex; gap: 6px; align-items: center; margin: 12px 0; }
 .mvp-node-actions button { padding: 7px 8px; display: flex; align-items: center; justify-content: center; gap: 5px; color: #70875d; border: 1px solid #dce6d2; border-radius: 5px; font-size: 11px; background: #fff; }
 .mvp-node-actions .mvp-split { flex: 1; background: #edf4e4; color: #526f3f; }
@@ -54,14 +56,6 @@
 .mvp-unavailable-button small { margin-left: auto; font-size: 9px; color: #8b927f; }
 .mvp-today li > button:first-child { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; }
 .today-time-conflict { color: #9a7050; font-size: 9px; line-height: 1.7; grid-column: 1 / -1; }
-.clock-unavailable-sector { fill: #dce0da; opacity: .88; }
-.drop-clock .unavailable text { fill: #92998b; text-decoration: line-through; }
-.drop-clock .unavailable line { stroke: #b4bcb0; }
-.drop-clock .unavailable.active text { fill: #72796b; }
-.drop-clock.unavailable-aim .clock-hand { stroke: #989b90; }
-.drop-clock.unavailable-aim .clock-knob { fill: #989b90; }
-.unavailable-aim .clock-readout > span, .unavailable-aim .clock-readout small { color: #7d826f; }
-.clock-block-reason { display: block; margin: 4px auto 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .interaction-inspector details > p { font-size: 10px; line-height: 1.8; }
 .interaction-inspector details select { min-width: 0; width: 0; flex: 1; }
 .interaction-inspector details button { flex-shrink: 0; }
@@ -75,24 +69,27 @@
 .mvp-delete-dialog .confirm-remove { background: #a56d56; border-color: #a56d56; color: #fff; }
 @media (max-width: 900px) {
   .mvp-sidebar { width: 235px; }
-  .mvp-stage-context { max-width: calc(100% - 250px); left: 20px; }
+  .mvp-stage-context { max-width: calc(100% - 40px); left: 20px; }
   .mvp-stage-context > p { display: none; }
-  .mvp-app .interaction-inspector { right: 18px; width: 205px; }
+  .mvp-app .interaction-inspector { width: 290px; flex-basis: 290px; padding: 20px; }
   .mvp-app .interaction-local { display: none; }
 }
-@media (max-width: 700px) {
-  .mvp-app .interaction-header { height: 70px; padding: 0 15px; gap: 15px; }
-  .mvp-layout { height: calc(100% - 70px); }
+@media (max-width: 1050px) {
   .mvp-tree-toggle { display: flex; }
   .mvp-sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: min(290px, 87vw); z-index: 12; transform: translateX(-100%); visibility: hidden; box-shadow: 10px 0 30px #334b1d14; }
   .mvp-sidebar.open { transform: none; visibility: visible; }
   .mvp-sidebar-backdrop { position: absolute; inset: 0; z-index: 11; display: block; background: #21331835; }
-  .mvp-stage-context { left: 20px; max-width: calc(100% - 210px); }
+}
+@media (max-width: 700px) {
+  .mvp-app .interaction-header { height: 70px; padding: 0 15px; gap: 15px; }
+  .mvp-layout { height: calc(100% - 70px); display: grid; grid-template-rows: minmax(230px, 42%) minmax(0, 1fr); }
+  .mvp-app .interaction-surface { min-height: 0; width: 100%; }
+  .mvp-stage-context { left: 20px; max-width: calc(100% - 40px); top: 14px; }
   .mvp-stage-context nav { display: none; }
-  .mvp-app .interaction-inspector { top: 20px; width: 180px; padding: 12px 13px; right: 16px; }
+  .mvp-app .interaction-inspector { width: 100%; min-height: 0; padding: 19px 22px; border-left: 0; border-top: 1px solid #dfe6d6; }
   .mvp-app .interaction-title { border: 0; padding: 0; }
   .mvp-app .interaction-title > span, .mvp-experiments { display: none; }
   .mvp-node-actions { margin: 9px 0; }
   .mvp-app .interaction-inspector details { font-size: 8px; }
-  .mvp-app .interaction-footer-hint { max-width: 85%; }
+  .mvp-app .interaction-footer-hint { bottom: 27px; left: auto; right: 16px; transform: none; max-width: 140px; font-size: 9px; }
 }

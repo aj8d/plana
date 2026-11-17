@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { forceCollide, forceLink, forceManyBody, forceSimulation, type Simulation } from 'd3-force';
-import { Check, ChevronRight, Clock3, Crosshair, Expand, FolderTree, GitBranch, Minus, Pencil, Plus, SlidersHorizontal, Trash2, Unlock, X } from 'lucide-react';
-import { addChild, findTask, getTaskPath, readWorkspace, STORAGE_KEY, updateTask, type Task } from './model';
-import { makePhysicsGraph, originGravity, type PhysicsLink, type PhysicsNode } from './physics';
-import { clockGeometry, formatHour, hourAtPoint, INTERACTION_STORAGE_KEY, readInteraction, shouldShowClock, type Point, type SavedInteraction } from './clock-interaction';
+import { forceLink, type Simulation } from 'd3-force';
+import { createInteractionSimulation } from './interaction-layout';
+import TaskNotes from './TaskNotes';
+import { Check, ChevronRight, Clock3, Crosshair, Expand, FolderTree, GitBranch, Minus, Pencil, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { addChild, findTask, getTaskPath, readWorkspace, STORAGE_KEY, toggleTask, updateTask, type Task } from './model';
+import { makePhysicsGraph, type PhysicsLink, type PhysicsNode } from './physics';
+import { formatHour, INTERACTION_STORAGE_KEY, readInteraction, type Point, type SavedInteraction } from './clock-interaction';
 import './interaction.css';
 import GoalExplorer from './GoalExplorer';
 import { forToday, localDay, SCHEDULE_DAY_KEY } from './today-schedule';
@@ -11,13 +13,12 @@ import UnavailableTimeSettings from './UnavailableTimeSettings';
 import { blockedHours, blockingRules, readUnavailability, UNAVAILABILITY_STORAGE_KEY, type UnavailableRule } from './unavailability';
 import './mvp.css';
 
-type Snapshot = { node: PhysicsNode; x: number; y: number; fx?: number; fy?: number };
+type Snapshot = { node: PhysicsNode; x: number; y: number };
 type NodeDrag = {
   id: string; pointerId: number; origin: Point; offset: Point; snapshots: Snapshot[];
-  moved: boolean; visible: boolean; inside: boolean; cursor: Point;
+  moved: boolean;
 };
 type Viewport = { x: number; y: number; k: number };
-type DragDisplay = { id: string; visible: boolean; inside: boolean; cursor: Point; hour: number | null };
 
 function initialState() {
   let workspaceRaw: string | null = null, interactionRaw: string | null = null, day: string | null = null, unavailableRaw: string | null = null;
@@ -29,14 +30,6 @@ function initialState() {
 function endId(value: PhysicsLink['source']) { return typeof value === 'object' ? value.id : value; }
 function coordinate(value: PhysicsLink['source'], axis: 'x' | 'y') { return typeof value === 'object' ? value[axis] || 0 : 0; }
 
-function clockSector(hour: number) {
-  const point = (radius: number, step: number) => {
-    const angle = step / 24 * Math.PI * 2 - Math.PI / 2;
-    return `${144 + Math.cos(angle) * radius},${144 + Math.sin(angle) * radius}`;
-  };
-  return `M${point(137, hour - .5)} A137,137 0 0 1 ${point(137, hour + .5)} L${point(89, hour + .5)} A89,89 0 0 0 ${point(89, hour - .5)} Z`;
-}
-
 export default function InteractionPrototype() {
   const [initial] = useState(initialState);
   const [workspace, setWorkspace] = useState(initial.workspace);
@@ -47,7 +40,7 @@ export default function InteractionPrototype() {
   const [saved, setSaved] = useState(initial.saved);
   const savedRef = useRef(saved);
   const [selected, setSelected] = useState(initial.graph.nodes.find((node) => node.id === 'wbs')?.id || initial.graph.nodes[0]!.id);
-  const [dragDisplay, setDragDisplay] = useState<DragDisplay | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 1000, height: 700 });
   const sizeRef = useRef(size);
   const surface = useRef<HTMLDivElement>(null);
@@ -58,11 +51,11 @@ export default function InteractionPrototype() {
   const sim = useRef<Simulation<PhysicsNode, PhysicsLink> | null>(null);
   const dragState = useRef<NodeDrag | null>(null);
   const panState = useRef<{ pointerId: number; cursor: Point; viewport: Viewport } | null>(null);
-  const temporaryPins = useRef(new Set<string>());
   const viewport = useRef<Viewport>({ x: 500, y: 280, k: 1 });
   const [zoom, setZoom] = useState(100);
   const [message, setMessage] = useState('');
-  const [storageError, setStorageError] = useState(false);
+  const [storageErrors, setStorageErrors] = useState({ workspace: false, interaction: false, unavailability: false });
+  const storageError = Object.values(storageErrors).some(Boolean);
   const [manualHour, setManualHour] = useState('9');
   const [unavailableRules, setUnavailableRules] = useState(initial.unavailable.rules);
   const unavailableRef = useRef(unavailableRules);
@@ -81,13 +74,16 @@ export default function InteractionPrototype() {
   const branchColor = new Map<string, string>();
   function colorBranch(task: Task, color: string) { branchColor.set(task.id, color); task.children.forEach((child) => colorBranch(child, color)); }
   workspace.root.children.forEach((task, index) => colorBranch(task, ['#809d69', '#7b9eab', '#b29c75', '#a18daf'][index % 4]!));
-  const clock = clockGeometry(size.width, size.height);
   const unavailableToday = blockedHours(unavailableRules, new Date());
 
   function saveUnavailableRules(rules: UnavailableRule[]) {
     unavailableRef.current = rules; setUnavailableRules(rules);
-    try { localStorage.setItem(UNAVAILABILITY_STORAGE_KEY, JSON.stringify({ version: 1, rules })); }
-    catch { setStorageError(true); }
+    try { localStorage.setItem(UNAVAILABILITY_STORAGE_KEY, JSON.stringify({ version: 1, rules })); reportStorage('unavailability', false); }
+    catch { reportStorage('unavailability', true); }
+  }
+
+  function reportStorage(key: keyof typeof storageErrors, failed: boolean) {
+    setStorageErrors((current) => current[key] === failed ? current : { ...current, [key]: failed });
   }
 
   function labelOnLeft(node: PhysicsNode) {
@@ -126,18 +122,36 @@ export default function InteractionPrototype() {
     return { x: (point.x - view.x) / view.k, y: (point.y - view.y) / view.k };
   }
 
+  // Pins exist only while a local layout is moving, never in saved data.
   function releaseTemporary() {
-    for (const node of nodes.current) if (temporaryPins.current.has(node.id)) {
-      const pin = savedRef.current.positions[node.id];
-      node.fx = pin?.x; node.fy = pin?.y;
+    for (const node of nodes.current) { node.fx = undefined; node.fy = undefined; }
+  }
+
+  function holdDistant(changedIds: string[]) {
+    const near = new Set(changedIds);
+    for (let step = 0; step < 2; step++) {
+      const before = new Set(near);
+      for (const link of links.current) {
+        const source = String(endId(link.source)), target = String(endId(link.target));
+        if (before.has(source)) near.add(target);
+        if (before.has(target)) near.add(source);
+      }
     }
-    temporaryPins.current.clear();
+    for (const node of nodes.current) if (!near.has(node.id)) {
+      node.fx = node.x; node.fy = node.y;
+    }
+  }
+
+  function persistLayout() {
+    const positions = { ...savedRef.current.positions };
+    for (const node of nodes.current) positions[node.id] = { x: node.x || 0, y: node.y || 0 };
+    persist({ ...savedRef.current, positions });
   }
 
   function persist(next: SavedInteraction) {
     savedRef.current = next; setSaved(next);
-    try { localStorage.setItem(INTERACTION_STORAGE_KEY, JSON.stringify(next)); localStorage.setItem(SCHEDULE_DAY_KEY, dayRef.current); setStorageError(false); }
-    catch { setStorageError(true); }
+    try { localStorage.setItem(INTERACTION_STORAGE_KEY, JSON.stringify(next)); localStorage.setItem(SCHEDULE_DAY_KEY, dayRef.current); reportStorage('interaction', false); }
+    catch { reportStorage('interaction', true); }
   }
 
   function assignHour(id: string, hour: number) {
@@ -156,8 +170,8 @@ export default function InteractionPrototype() {
 
   function restore(snapshots: Snapshot[]) {
     sim.current?.alphaTarget(0).stop();
-    for (const item of snapshots) { item.node.x = item.x; item.node.y = item.y; item.node.fx = item.fx; item.node.fy = item.fy; item.node.vx = 0; item.node.vy = 0; }
-    temporaryPins.current.clear(); draw();
+    for (const item of snapshots) { item.node.x = item.x; item.node.y = item.y; item.node.fx = undefined; item.node.fy = undefined; item.node.vx = 0; item.node.vy = 0; }
+    draw();
   }
 
   function releaseCapture(pointerId: number) {
@@ -167,7 +181,7 @@ export default function InteractionPrototype() {
   function cancelGesture() {
     const active = dragState.current;
     dragState.current = null;
-    if (active) { restore(active.snapshots); setDragDisplay(null); releaseCapture(active.pointerId); setMessage('移動と時刻の変更を取り消しました。'); }
+    if (active) { restore(active.snapshots); setDraggedId(null); releaseCapture(active.pointerId); setMessage('移動を取り消しました。'); }
     const pan = panState.current;
     panState.current = null;
     if (pan) { paintViewport(pan.viewport); releaseCapture(pan.pointerId); }
@@ -186,18 +200,20 @@ export default function InteractionPrototype() {
         dayRef.current = today; persist(current);
       }
     }, 60000);
+    let missingPositions = false;
     for (const node of nodes.current) {
-      const pin = savedRef.current.positions[node.id];
-      if (pin) { node.x = node.fx = pin.x; node.y = node.fy = pin.y; }
+      const position = savedRef.current.positions[node.id];
+      if (position) { node.x = node.fx = position.x; node.y = node.fy = position.y; }
+      else missingPositions = true;
     }
-    const simulation = forceSimulation<PhysicsNode>(nodes.current).stop()
-      .force('link', forceLink<PhysicsNode, PhysicsLink>(links.current).id((node) => node.id).distance(154).strength(.13))
-      .force('charge', forceManyBody<PhysicsNode>().strength(-780))
-      .force('collide', forceCollide<PhysicsNode>(37).strength(.7))
-      .force('gravity', originGravity(.006)).velocityDecay(.42).alphaDecay(.035);
+    const simulation = createInteractionSimulation(nodes.current, links.current);
     sim.current = simulation;
-    simulation.tick(150); draw();
-    simulation.on('tick', draw).on('end', () => { if (!dragState.current) releaseTemporary(); });
+    // Restore saved coordinates exactly. Only unsaved nodes need an initial layout.
+    if (missingPositions) simulation.tick(150);
+    releaseTemporary(); draw(); persistLayout();
+    simulation.on('tick', draw).on('end', () => {
+      if (!dragState.current) { releaseTemporary(); persistLayout(); }
+    });
 
     let firstSize = true;
     const observer = new ResizeObserver(([entry]) => {
@@ -207,10 +223,7 @@ export default function InteractionPrototype() {
       cancelRef.current();
       sizeRef.current = next; setSize(next);
       if (firstSize) {
-        const xs = nodes.current.map((node) => Math.abs(node.x || 0));
-        const ys = nodes.current.map((node) => Math.abs(node.y || 0));
-        const k = Math.min(1, (next.width - 80) / (Math.max(...xs, 100) * 2 + 100), (next.height * .7) / (Math.max(...ys, 90) * 2 + 70));
-        paintViewport({ x: next.width / 2, y: next.height * .4, k: Math.max(.45, k) });
+        frameGraph(1);
         firstSize = false;
       } else paintViewport({ ...viewport.current, x: viewport.current.x + (next.width - previous.width) / 2, y: viewport.current.y + (next.height - previous.height) * .4 });
     });
@@ -241,31 +254,46 @@ export default function InteractionPrototype() {
     const node = nodes.current.find((item) => item.id === id);
     if (node) {
       const k = Math.max(.85, Math.min(1.2, viewport.current.k));
-      paintViewport({ x: sizeRef.current.width * .46 - (node.x || 0) * k, y: sizeRef.current.height * .46 - (node.y || 0) * k, k });
+      paintViewport({ x: sizeRef.current.width * .5 - (node.x || 0) * k, y: sizeRef.current.height * .46 - (node.y || 0) * k, k });
     }
   }
 
   function synchronizeGraph(root: Task) {
     const next = makePhysicsGraph(root, root.id, 'all');
     const existing = new Map(nodes.current.map((node) => [node.id, node]));
+    const topologyChanged = next.nodes.length !== nodes.current.length || next.nodes.some((node) => !existing.has(node.id));
+    // Writing, renaming and checking a task must never restart the layout.
+    if (!topologyChanged) {
+      for (const data of next.nodes) { const node = existing.get(data.id)!; node.title = data.title; node.depth = data.depth; }
+      return;
+    }
+    sim.current?.stop(); releaseTemporary();
+    const added: string[] = [];
     nodes.current = next.nodes.map((data) => {
       const current = existing.get(data.id);
       if (current) { current.title = data.title; current.depth = data.depth; return current; }
+      added.push(data.id);
       const parentId = next.links.find((link) => endId(link.target) === data.id)?.source;
       const parent = existing.get(String(parentId));
-      return { ...data, x: (parent?.x || 0) + 95, y: (parent?.y || 0) + 60 };
+      const angle = next.links.filter((link) => endId(link.source) === parentId).findIndex((link) => endId(link.target) === data.id) * 2.399963;
+      return { ...data, x: (parent?.x || 0) + Math.cos(angle) * 115, y: (parent?.y || 0) + Math.sin(angle) * 115 };
     });
     links.current = next.links;
     sim.current?.nodes(nodes.current);
     sim.current?.force<ReturnType<typeof forceLink<PhysicsNode, PhysicsLink>>>('link')?.links(links.current);
-    sim.current?.alphaTarget(0).alpha(.2).restart();
-    draw();
+    if (added.length) { holdDistant(added); sim.current?.alphaTarget(0).alpha(.18).restart(); }
+    persistLayout(); draw();
   }
 
   function saveRoot(root: Task) {
     const next = { ...workspace, root };
     rootRef.current = root; synchronizeGraph(root); setWorkspace(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { setStorageError(true); }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); reportStorage('workspace', false); } catch { reportStorage('workspace', true); }
+  }
+
+  function addSelectedChild(title: string) {
+    saveRoot(addChild(rootRef.current, selectedTask.id, title));
+    setMessage('子タスクを追加しました。');
   }
 
   function startAdd(parentId: string) {
@@ -301,61 +329,45 @@ export default function InteractionPrototype() {
     setMessage('作業と、その下の作業を削除しました。');
   }
 
+  // Frame coordinates wherever they were saved; moving the camera never moves tasks.
+  function frameGraph(maxScale: number) {
+    const { width, height } = sizeRef.current;
+    const minX = Math.min(...nodes.current.map((node) => (node.x || 0) - (labelOnLeft(node) ? Math.min(230, node.title.length * 13) + 30 : 32)));
+    const maxX = Math.max(...nodes.current.map((node) => (node.x || 0) + (labelOnLeft(node) ? 32 : Math.min(230, node.title.length * 13) + 30)));
+    const minY = Math.min(...nodes.current.map((node) => node.y || 0)) - 40;
+    const maxY = Math.max(...nodes.current.map((node) => node.y || 0)) + 40;
+    const top = height < 450 ? 45 : 120, bottom = 85;
+    const k = Math.min(maxScale, Math.max(.3, Math.min((width - 48) / Math.max(1, maxX - minX), (height - top - bottom) / Math.max(1, maxY - minY))));
+    paintViewport({ x: width / 2 - (minX + maxX) / 2 * k, y: top + (height - top - bottom) / 2 - (minY + maxY) / 2 * k, k });
+  }
+
   function fitAll() {
-    if (dragState.current) return;
-    const xs = nodes.current.map((node) => node.x || 0), ys = nodes.current.map((node) => node.y || 0);
-    const minX = Math.min(...xs) - 40, maxX = Math.max(...xs) + 200;
-    const minY = Math.min(...ys) - 55, maxY = Math.max(...ys) + 55;
-    const k = Math.min(1.1, Math.max(.3, Math.min((size.width - 70) / (maxX - minX), (size.height - 140) / (maxY - minY))));
-    paintViewport({ x: size.width / 2 - (minX + maxX) / 2 * k, y: size.height * .46 - (minY + maxY) / 2 * k, k });
+    if (!dragState.current) frameGraph(1.1);
   }
 
   function beginNodeDrag(event: ReactPointerEvent<SVGGElement>, node: PhysicsNode) {
     if (event.button !== 0 || dragState.current || panState.current) return;
     event.preventDefault(); event.stopPropagation();
-    releaseTemporary(); sim.current?.stop();
+    sim.current?.stop(); releaseTemporary(); persistLayout();
     const cursor = localPoint(event.clientX, event.clientY), world = worldPoint(cursor);
-    const snapshots = nodes.current.map((item) => ({ node: item, x: item.x || 0, y: item.y || 0, fx: item.fx, fy: item.fy }));
-    const near = new Set([node.id]);
-    for (let step = 0; step < 2; step++) {
-      const before = new Set(near);
-      for (const link of links.current) {
-        const source = String(endId(link.source)), target = String(endId(link.target));
-        if (before.has(source)) near.add(target);
-        if (before.has(target)) near.add(source);
-      }
-    }
-    for (const item of nodes.current) if (!near.has(item.id) && !savedRef.current.positions[item.id]) {
-      item.fx = item.x; item.fy = item.y; temporaryPins.current.add(item.id);
-    }
-    node.fx = node.x; node.fy = node.y;
-    dragState.current = { id: node.id, pointerId: event.pointerId, origin: cursor, offset: { x: (node.x || 0) - world.x, y: (node.y || 0) - world.y }, snapshots, moved: false, visible: false, inside: false, cursor };
-    setSelected(node.id); setMessage(''); setEditor(null);
-    setDragDisplay({ id: node.id, cursor, visible: false, inside: false, hour: null });
+    const snapshots = nodes.current.map((item) => ({ node: item, x: item.x || 0, y: item.y || 0 }));
+    dragState.current = { id: node.id, pointerId: event.pointerId, origin: cursor, offset: { x: (node.x || 0) - world.x, y: (node.y || 0) - world.y }, snapshots, moved: false };
     svg.current!.setPointerCapture(event.pointerId);
-    sim.current?.alpha(.22).alphaTarget(.08).restart();
   }
 
   function pointerMove(event: ReactPointerEvent<SVGSVGElement>) {
     const cursor = localPoint(event.clientX, event.clientY);
     const active = dragState.current;
     if (active && active.pointerId === event.pointerId) {
-      active.moved ||= Math.hypot(cursor.x - active.origin.x, cursor.y - active.origin.y) > 3;
-      if (!active.moved) return;
-      const bounds = sizeRef.current, dial = clockGeometry(bounds.width, bounds.height);
-      active.visible = shouldShowClock(cursor, bounds.width, bounds.height, active.visible);
-      active.inside = active.visible && Math.hypot(cursor.x - dial.cx, cursor.y - dial.cy) <= dial.radius;
-      active.cursor = cursor;
-      const node = nodes.current.find((item) => item.id === active.id)!;
-      if (active.inside) {
-        const original = active.snapshots.find((item) => item.node.id === active.id)!;
-        node.x = node.fx = original.x; node.y = node.fy = original.y;
-      } else {
-        const world = worldPoint(cursor);
-        node.x = node.fx = world.x + active.offset.x; node.y = node.fy = world.y + active.offset.y;
+      if (!active.moved) {
+        if (Math.hypot(cursor.x - active.origin.x, cursor.y - active.origin.y) <= 5) return;
+        active.moved = true; holdDistant([active.id]); setDraggedId(active.id); setMessage('');
+        sim.current?.alpha(.18).alphaTarget(.06).restart();
       }
+      const node = nodes.current.find((item) => item.id === active.id)!;
+      const world = worldPoint(cursor);
+      node.x = node.fx = world.x + active.offset.x; node.y = node.fy = world.y + active.offset.y;
       draw();
-      setDragDisplay({ id: active.id, cursor, visible: active.visible, inside: active.inside, hour: active.visible ? hourAtPoint(cursor, dial) : null });
     } else if (panState.current?.pointerId === event.pointerId) {
       const pan = panState.current;
       paintViewport({ ...pan.viewport, x: pan.viewport.x + cursor.x - pan.cursor.x, y: pan.viewport.y + cursor.y - pan.cursor.y });
@@ -366,27 +378,24 @@ export default function InteractionPrototype() {
     const active = dragState.current;
     if (active?.pointerId === event.pointerId) {
       const cursor = localPoint(event.clientX, event.clientY), bounds = sizeRef.current;
-      const dial = clockGeometry(bounds.width, bounds.height);
-      const inside = active.visible && Math.hypot(cursor.x - dial.cx, cursor.y - dial.cy) <= dial.radius;
-      const hour = active.visible ? hourAtPoint(cursor, dial) : null;
-      dragState.current = null; setDragDisplay(null); releaseCapture(event.pointerId);
-      if (!active.moved || cursor.x < 0 || cursor.x > bounds.width || cursor.y < 0 || cursor.y > bounds.height || (inside && hour === null)) {
+      dragState.current = null; setDraggedId(null); releaseCapture(event.pointerId);
+      if (cursor.x < 0 || cursor.x > bounds.width || cursor.y < 0 || cursor.y > bounds.height) {
+        restore(active.snapshots); return;
+      }
+      if (!active.moved) {
         restore(active.snapshots);
-        if (active.moved) setMessage('時刻も位置も変更していません。');
+        // A click changes the memo without recentering the graph.
+        setSelected(active.id); setEditor(null); setMessage('');
         return;
       }
-      if (hour !== null) {
-        restore(active.snapshots);
-        if (assignHour(active.id, hour)) setMessage(`「${nodes.current.find((node) => node.id === active.id)!.title}」に ${formatHour(hour)} を割り当てました。`);
-      } else {
-        const node = nodes.current.find((item) => item.id === active.id)!;
-        const world = worldPoint(cursor);
-        const position = { x: world.x + active.offset.x, y: world.y + active.offset.y };
-        node.x = node.fx = position.x; node.y = node.fy = position.y;
-        persist({ ...savedRef.current, positions: { ...savedRef.current.positions, [node.id]: position } });
-        sim.current?.alphaTarget(0).alpha(.25).restart(); draw();
-        setMessage(`「${node.title}」をこの位置に置きました。`);
-      }
+      const node = nodes.current.find((item) => item.id === active.id)!;
+      const world = worldPoint(cursor);
+      node.x = world.x + active.offset.x; node.y = world.y + active.offset.y;
+      node.fx = undefined; node.fy = undefined; node.vx = 0; node.vy = 0;
+      persistLayout();
+      // Let attached nodes settle gently; no node remains permanently fixed.
+      sim.current?.alphaTarget(0).alpha(.035).restart(); draw();
+      setMessage(`「${node.title}」を移動しました。`);
     } else if (panState.current?.pointerId === event.pointerId) { panState.current = null; releaseCapture(event.pointerId); }
   }
 
@@ -398,19 +407,7 @@ export default function InteractionPrototype() {
     paintViewport({ x: point.x - world.x * k, y: point.y - world.y * k, k });
   }
 
-  function unpin() {
-    const node = nodes.current.find((item) => item.id === selected)!;
-    const positions = { ...savedRef.current.positions }; delete positions[selected];
-    node.fx = undefined; node.fy = undefined;
-    persist({ ...savedRef.current, positions }); sim.current?.alpha(.2).restart();
-    setMessage('固定を解除しました。');
-  }
-
-  const clockNode = dragDisplay ? nodes.current.find((node) => node.id === dragDisplay.id) : undefined;
-  const angle = (dragDisplay?.hour || 0) / 24 * Math.PI * 2 - Math.PI / 2;
   const assigned = saved.hours[selected];
-  const blockedAim = dragDisplay?.hour !== null && dragDisplay?.hour !== undefined && unavailableToday.has(dragDisplay.hour);
-  const aimReasons = blockedAim ? blockingRules(unavailableRules, new Date(), dragDisplay!.hour!).map((rule) => rule.label).join('・') : '';
 
   return <div className="interaction-app mvp-app">
     <header className="interaction-header"><button className="mvp-tree-toggle" aria-label="目標と作業を開く" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((open) => !open)}><FolderTree size={19} /></button><span className="interaction-back"><span>plana.</span></span><div className="interaction-title"><span>MAKE ROOM FOR YOUR NEXT STEP</span><h1>目標を、取り組める一歩に。</h1></div><a href="/experiments" className="mvp-experiments">表示の比較</a><span className="interaction-local">このブラウザに保存</span></header>
@@ -423,11 +420,11 @@ export default function InteractionPrototype() {
           {Object.entries(saved.hours).filter(([id]) => findTask(workspace.root, id)).length ? <ul>{Object.entries(saved.hours).filter(([id]) => findTask(workspace.root, id)).sort((a, b) => a[1] - b[1]).map(([id, hour]) => <li key={id}>
             <button onClick={() => focusNode(id)}><time>{formatHour(hour)}</time><span>{findTask(workspace.root, id)!.title}</span>{unavailableToday.has(hour) && <small className="today-time-conflict">使えない時間と重なっています</small>}</button>
             <button className="today-remove" aria-label={`${findTask(workspace.root, id)!.title}の時刻を解除`} onClick={() => { const hours = { ...savedRef.current.hours }; delete hours[id]; persist({ ...savedRef.current, hours }); }}><X size={12} /></button>
-          </li>)}</ul> : <p>作業を下の時計に置くと、<br />ここに時刻が並びます。</p>}
+          </li>)}</ul> : <p>作業を選んで時刻を指定すると、<br />ここに予定が並びます。</p>}
         </section>
       </aside>
-    <div ref={surface} className={`interaction-surface${dragDisplay ? ' is-dragging' : ''}`}>
-      <div className="mvp-stage-context"><span className="mvp-stage-caption"><GitBranch size={13} />目標のつながり</span><nav aria-label="選択中の作業の道筋">{selectedPath.map((task, index) => <span key={task.id}>{index > 0 && <ChevronRight size={12} />}<button onClick={() => focusNode(task.id)} aria-current={task.id === selectedTask.id ? 'page' : undefined}>{task.title}</button></span>)}</nav><p>気になる作業を選んで分ける。最後に、下の時計へ。</p></div>
+    <div ref={surface} className={`interaction-surface${draggedId ? ' is-dragging' : ''}`}>
+      <div className="mvp-stage-context"><span className="mvp-stage-caption"><GitBranch size={13} />目標のつながり</span><nav aria-label="選択中の作業の道筋">{selectedPath.map((task, index) => <span key={task.id}>{index > 0 && <ChevronRight size={12} />}<button onClick={() => focusNode(task.id)} aria-current={task.id === selectedTask.id ? 'page' : undefined}>{task.title}</button></span>)}</nav><p>作業を選んで、メモから次の一歩へ。</p></div>
       <svg ref={svg} className={`interaction-svg${nodes.current.length > 30 || zoom < 65 ? ' compact-labels' : ''}`} width="100%" height="100%" aria-label="ノードを動かすグラフ"
         onPointerDown={(event) => {
           if (event.button !== 0 || dragState.current || panState.current) return;
@@ -440,39 +437,29 @@ export default function InteractionPrototype() {
         <rect width="100%" height="100%" fill="url(#interaction-grid)" opacity=".45" />
         <g ref={layer} className="interaction-viewport" transform={`translate(${viewport.current.x},${viewport.current.y}) scale(${viewport.current.k})`}>
           <g className="interaction-links">{links.current.map((link, index) => <line key={index} className={pathIds.has(String(endId(link.source))) && pathIds.has(String(endId(link.target))) ? 'on-path' : ''} ref={(element) => { if (element) edgeElements.current.set(index, element); }} x1={coordinate(link.source, 'x')} y1={coordinate(link.source, 'y')} x2={coordinate(link.target, 'x')} y2={coordinate(link.target, 'y')} />)}</g>
-          {nodes.current.map((node) => <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${saved.positions[node.id] ? ' pinned' : ''}${dragDisplay?.id === node.id ? ' dragged' : ''}${dragDisplay?.id === node.id && dragDisplay.inside ? ' at-clock' : ''}`} style={{ '--branch-color': branchColor.get(node.id) || '#799668' } as React.CSSProperties} data-node-id={node.id} data-label-left={labelOnLeft(node)} data-pinned={!!saved.positions[node.id]} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
-            onPointerDown={(event) => beginNodeDrag(event, node)} onFocus={() => setSelected(node.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focusNode(node.id); } }}>
+          {nodes.current.map((node) => <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${draggedId === node.id ? ' dragged' : ''}${findTask(workspace.root, node.id)?.completed ? ' completed' : ''}`} style={{ '--branch-color': branchColor.get(node.id) || '#799668' } as React.CSSProperties} data-node-id={node.id} data-label-left={labelOnLeft(node)} aria-pressed={selected === node.id} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
+            onPointerDown={(event) => beginNodeDrag(event, node)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focusNode(node.id); } }}>
             <title>{node.title}</title><circle className="node-touch-area" r="24" /><circle className="node-halo" r="21" /><circle className="node-dot" r={node.depth === 0 ? 11 : 9} />
             <text className="interaction-node-label" x="27" y={saved.hours[node.id] === undefined ? 4 : -4}>{node.title}</text>
             {saved.hours[node.id] !== undefined && <text className="interaction-node-hour" x="27" y="17">{formatHour(saved.hours[node.id]!)}</text>}
-            {saved.positions[node.id] && <circle className="pin-mark" cx="-13" cy="-13" r="3.5" />}
           </g>)}
         </g>
       </svg>
 
-      <div className={`clock-approach${dragDisplay && !dragDisplay.visible ? ' active' : ''}`} aria-hidden="true"><Clock3 size={18} /><span>このあたりまで運ぶと、時計が現れます</span></div>
-      {dragDisplay?.visible && <div className={`drop-clock${dragDisplay.inside ? ' over' : ''}${blockedAim ? ' unavailable-aim' : ''}`} role="group" aria-label="時刻を割り当てる時計" style={{ width: clock.radius * 2, height: clock.radius * 2, left: clock.cx - clock.radius, top: clock.cy - clock.radius }}>
-        <svg viewBox="0 0 288 288" aria-hidden="true"><circle className="clock-face" cx="144" cy="144" r="140" /><circle className="clock-inner" cx="144" cy="144" r="103" />
-          {Array.from(unavailableToday).map((hour) => <path key={hour} className="clock-unavailable-sector" data-hour={hour} d={clockSector(hour)} />)}
-          {Array.from({ length: 24 }, (_, hour) => {
-            const a = hour / 24 * Math.PI * 2 - Math.PI / 2, active = dragDisplay.hour === hour;
-            return <g key={hour} data-hour={hour} className={`${hour % 6 === 0 ? 'major ' : ''}${active ? 'active ' : ''}${unavailableToday.has(hour) ? 'unavailable' : ''}`}><line x1={144 + Math.cos(a) * 125} y1={144 + Math.sin(a) * 125} x2={144 + Math.cos(a) * (hour % 6 === 0 ? 132 : 130)} y2={144 + Math.sin(a) * (hour % 6 === 0 ? 132 : 130)} /><text x={144 + Math.cos(a) * 112} y={144 + Math.sin(a) * 112 + 3.5}>{String(hour).padStart(2, '0')}</text></g>;
-          })}
-          {dragDisplay.hour !== null && <><line className="clock-hand" x1={144 + Math.cos(angle) * 71} y1={144 + Math.sin(angle) * 71} x2={144 + Math.cos(angle) * 98} y2={144 + Math.sin(angle) * 98} /><circle className="clock-knob" cx={144 + Math.cos(angle) * 95} cy={144 + Math.sin(angle) * 95} r="4" /></>}
-        </svg><div className="clock-readout" role="status" aria-live="polite"><span>{dragDisplay.hour !== null ? formatHour(dragDisplay.hour) : '— : —'}</span><small>{blockedAim ? <>選べません<span className="clock-block-reason">{aimReasons}</span></> : dragDisplay.hour !== null ? 'ここで離して割り当て' : '外周で時刻を選ぶ'}</small></div>
-      </div>}
-    {dragDisplay?.visible && clockNode && <div className={`drag-chip${dragDisplay.inside ? ' targeting' : ''}`} style={{ left: dragDisplay.inside ? clock.cx : Math.max(12, Math.min(dragDisplay.cursor.x + 17, size.width - 272)), top: dragDisplay.inside ? clock.cy - clock.radius - 47 : Math.max(12, dragDisplay.cursor.y - 38) }}><span className="chip-dot" /><span className="chip-title">{clockNode.title}</span>{dragDisplay.hour !== null && <b>{formatHour(dragDisplay.hour)}</b>}</div>}
-
       <div className="interaction-zoom"><button aria-label="縮小" onClick={() => zoomBy(.85)}><Minus size={15} /></button><span>{zoom}%</span><button aria-label="拡大" onClick={() => zoomBy(1.15)}><Plus size={15} /></button><button aria-label="選択中を表示" title="選択中を表示" onClick={() => focusNode(selectedTask.id)}><Crosshair size={15} /></button><button aria-label="全体を見る" title="全体を見る" onClick={fitAll}><Expand size={15} /></button></div>
-      <aside className="interaction-inspector" aria-label="選択中のノード"><span className="inspector-caption">{selectedTask.id === workspace.root.id ? '目標' : '選択中の作業'}</span><strong>{selectedTask.title}</strong><div className="mvp-node-actions"><button className="mvp-split" onClick={() => startAdd(selectedTask.id)}><Plus size={13} />分ける</button><button aria-label="名前を変える" title="名前を変える" onClick={() => { setEditValue(selectedTask.title); setEditor('rename'); }}><Pencil size={13} /></button>{selectedTask.id !== workspace.root.id && <button aria-label="削除する" title="削除する" onClick={() => setConfirmDelete(true)}><Trash2 size={13} /></button>}</div>
-        {editor && <form className="mvp-edit-form" onSubmit={submitEdit}><label htmlFor="mvp-edit-title">{editor === 'add' ? 'この作業を、どんな一歩に分けますか？' : '作業の名前'}</label><input ref={editInput} id="mvp-edit-title" aria-label={editor === 'add' ? '新しい作業名' : '作業名'} value={editValue} onChange={(event) => setEditValue(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} maxLength={160} placeholder="例：必要な資料を3つ開く" autoComplete="off" /><div><button type="button" onClick={() => setEditor(null)}>キャンセル</button><button type="submit" disabled={!editValue.trim()}>{editor === 'add' ? '追加する' : '変更する'}</button></div></form>}
-        <div className="inspector-state"><span>{assigned === undefined ? '今日の時刻は未設定' : <><Clock3 size={12} />{formatHour(assigned)}</>}</span>{saved.positions[selected] && <button onClick={unpin}><Unlock size={11} />固定を解除</button>}{assigned !== undefined && <button onClick={() => { const hours = { ...savedRef.current.hours }; delete hours[selected]; persist({ ...savedRef.current, hours }); setMessage('時刻を解除しました。'); }}>時刻を解除</button>}</div>
-        {assigned !== undefined && unavailableToday.has(assigned) && <p className="today-time-conflict">使えない時間と重なっています</p>}
-        <details><summary>時刻を選んで割り当てる</summary><form onSubmit={(event) => { event.preventDefault(); if (assignHour(selected, Number(manualHour))) setMessage(`${formatHour(Number(manualHour))} を割り当てました。`); }}><select aria-label="割り当てる時刻" value={manualHour} disabled={unavailableToday.size === 24} onChange={(event) => setManualHour(event.target.value)}>{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour} disabled={unavailableToday.has(hour)}>{formatHour(hour)}{unavailableToday.has(hour) ? '（使えない時間）' : ''}</option>)}</select><button type="submit" disabled={unavailableToday.has(Number(manualHour))}>割り当てる</button></form>{unavailableToday.size === 24 && <p>今日は選べる時刻がありません。</p>}</details></aside>
       <div className={`interaction-message${message ? ' shown' : ''}`} role="status" aria-live="polite">{message && <Check size={14} />}{message}</div>
-      <div className="interaction-footer-hint">{dragDisplay?.visible ? 'Escで取り消し' : dragDisplay ? 'グラフで離すと位置を固定 · Escで取り消し' : '余白をドラッグして移動 · ホイールで拡大・縮小'}</div>
+      <div className="interaction-footer-hint">{draggedId ? 'ドラッグで位置を移動 · Escで取り消し' : 'クリックでメモ · ドラッグで移動'}</div>
       {storageError && <div className="interaction-storage-error" role="alert">このブラウザに保存できません。閉じる前に保存設定と空き容量を確認してください。</div>}
     </div>
+      <aside className="interaction-inspector" aria-label="選択中のノード"><span className="inspector-caption">{selectedTask.id === workspace.root.id ? '目標' : '選択中の作業'}</span><strong>{selectedTask.title}</strong><div className="mvp-node-actions"><button className="mvp-split" onClick={() => startAdd(selectedTask.id)}><Plus size={13} />分ける</button><button aria-label="名前を変える" title="名前を変える" onClick={() => { setEditValue(selectedTask.title); setEditor('rename'); }}><Pencil size={13} /></button>{selectedTask.id !== workspace.root.id && <button aria-label="削除する" title="削除する" onClick={() => setConfirmDelete(true)}><Trash2 size={13} /></button>}</div>
+        {editor && <form className="mvp-edit-form" onSubmit={submitEdit}><label htmlFor="mvp-edit-title">{editor === 'add' ? 'この作業を、どんな一歩に分けますか？' : '作業の名前'}</label><input ref={editInput} id="mvp-edit-title" aria-label={editor === 'add' ? '新しい作業名' : '作業名'} value={editValue} onChange={(event) => setEditValue(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} maxLength={160} placeholder="例：必要な資料を3つ開く" autoComplete="off" /><div><button type="button" onClick={() => setEditor(null)}>キャンセル</button><button type="submit" disabled={!editValue.trim()}>{editor === 'add' ? '追加する' : '変更する'}</button></div></form>}
+        <TaskNotes task={selectedTask}
+          onNoteChange={(note) => saveRoot(updateTask(rootRef.current, selectedTask.id, (task) => ({ ...task, note })))}
+          onToggleChild={(id) => saveRoot(toggleTask(rootRef.current, id))}
+          onSelectChild={focusNode} onAddChild={addSelectedChild} />
+        <div className="inspector-state"><span>{assigned === undefined ? '今日の時刻は未設定' : <><Clock3 size={12} />{formatHour(assigned)}</>}</span>{assigned !== undefined && <button onClick={() => { const hours = { ...savedRef.current.hours }; delete hours[selected]; persist({ ...savedRef.current, hours }); setMessage('時刻を解除しました。'); }}>時刻を解除</button>}</div>
+        {assigned !== undefined && unavailableToday.has(assigned) && <p className="today-time-conflict">使えない時間と重なっています</p>}
+        <details><summary>時刻を選んで割り当てる</summary><form onSubmit={(event) => { event.preventDefault(); if (assignHour(selected, Number(manualHour))) setMessage(`${formatHour(Number(manualHour))} を割り当てました。`); }}><select aria-label="割り当てる時刻" value={manualHour} disabled={unavailableToday.size === 24} onChange={(event) => setManualHour(event.target.value)}>{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour} disabled={unavailableToday.has(hour)}>{formatHour(hour)}{unavailableToday.has(hour) ? '（使えない時間）' : ''}</option>)}</select><button type="submit" disabled={unavailableToday.has(Number(manualHour))}>割り当てる</button></form>{unavailableToday.size === 24 && <p>今日は選べる時刻がありません。</p>}</details></aside>
     </div>
     <UnavailableTimeSettings open={unavailableOpen} rules={unavailableRules} onChange={saveUnavailableRules} onClose={() => setUnavailableOpen(false)} />
     <dialog ref={deleteDialog} className="mvp-delete-dialog" aria-labelledby="delete-heading" onCancel={() => setConfirmDelete(false)}><h2 id="delete-heading">この作業を削除しますか？</h2><p>「{selectedTask.title}」{selectedTask.children.length > 0 ? 'と、その下のすべての作業' : ''}を削除します。位置と時刻も削除されます。</p><div><button onClick={() => setConfirmDelete(false)}>キャンセル</button><button className="confirm-remove" onClick={removeSelected}>削除する</button></div></dialog>

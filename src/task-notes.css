@@ -1,0 +1,28 @@
+.task-notes { min-width: 0; margin-top: 21px; user-select: text; }
+.task-notes-writing > label, .task-notes-children > h2 { display: block; margin: 0 0 10px; color: #728365; font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.task-notes-writing > textarea { display: block; width: 100%; min-height: 185px; padding: 12px 13px; resize: vertical; border: 1px solid #dfe6d7; border-radius: 8px; background: #fffefb; color: #44583a; font-size: 13px; line-height: 1.9; }
+.task-notes-writing > textarea::placeholder { color: #8b9782; }
+.task-notes-writing > textarea:focus { border-color: #a8bc97; background: #fff; }
+.task-notes-children { margin-top: 25px; padding-top: 20px; border-top: 1px solid #e5eadf; }
+.task-notes-children > ul { list-style: none; margin: 0; padding: 0; }
+.task-notes-children li { display: flex; align-items: flex-start; gap: 9px; min-width: 0; border-bottom: 1px solid #edf0e8; }
+.task-notes-children li > input { flex: 0 0 auto; width: 16px; height: 16px; margin: 13px 0 0; accent-color: #6b8c55; cursor: pointer; }
+.task-notes .task-notes-open { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 11px 0; color: #536a44; text-align: left; font-size: 12px; line-height: 1.8; }
+.task-notes-open > span { overflow-wrap: anywhere; }
+.task-notes-open > svg { color: #a0ae95; }
+.task-notes .task-notes-open:hover { color: #355126; }
+.task-notes-children .is-complete .task-notes-open > span { color: #8a9680; text-decoration: line-through; text-decoration-color: #b6c1ac; }
+.task-notes-empty { margin: 0 0 12px; font-size: 11px; line-height: 1.9; color: #85937a; }
+.task-notes .task-notes-add { display: block; margin-top: 12px; }
+.task-notes-input-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.task-notes-add > div { display: flex; align-items: center; gap: 6px; padding: 5px; border: 1px solid #dbe4d2; border-radius: 7px; background: #fff; }
+.task-notes-add input { min-width: 0; width: 0; flex: 1; padding: 7px 5px; border: 0; color: #4c653d; background: transparent; font-size: 12px; line-height: 1.6; }
+.task-notes-add input::placeholder { color: #8a987e; }
+.task-notes .task-notes-add button { display: flex; justify-content: center; align-items: center; flex: 0 0 31px; height: 31px; padding: 0; border: 0; border-radius: 5px; background: #eef4e7; color: #597847; }
+.task-notes .task-notes-add button:hover:not(:disabled) { background: #e1ecd5; }
+.task-notes .task-notes-add button:disabled { opacity: .4; }
+@media (max-width: 700px) {
+  .task-notes { margin-top: 17px; }
+  .task-notes-writing > textarea { min-height: 130px; }
+  .task-notes-children { margin-top: 18px; padding-top: 16px; }
+}

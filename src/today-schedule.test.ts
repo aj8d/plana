@@ -13,7 +13,7 @@ test('localDay formats local calendar getters, including padded month and day', 
   expect(() => localDay(new Date(Number.NaN))).toThrow(RangeError);
 });
 
-test('a day rollover clears only assigned hours and retains pinned positions', () => {
+test('a day rollover clears only assigned hours and retains saved coordinates', () => {
   const previous = saved();
   const next = forToday(previous, '2026-11-15', '2026-11-16');
   expect(next).not.toBe(previous);

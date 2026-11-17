@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addChild, createInitialWorkspace, type Workspace } from '../src/model';
+import { addChild, createInitialWorkspace, findTask, type Workspace } from '../src/model';
 
 const WORKSPACE_KEY = 'plana.workspace.v1';
 const INTERACTION_KEY = 'plana.interaction.v1';
@@ -25,23 +25,14 @@ async function addUnder(page: Page, parent: string, title: string) {
   return (await graphNode(page, title).getAttribute('data-node-id'))!;
 }
 
-async function dropAtHour(page: Page, title: string, hour: number) {
-  const center = await graphNode(page, title).evaluate((element) => {
-    const point = new DOMPoint(0, 0).matrixTransform((element as SVGGraphicsElement).getScreenCTM()!);
-    return { x: point.x, y: point.y };
-  });
-  await page.mouse.move(center.x, center.y);
-  await page.mouse.down();
-  const bounds = (await page.getByLabel('ノードを動かすグラフ', { exact: true }).boundingBox())!;
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 25, { steps: 15 });
-  await expect(page.getByRole('group', { name: '時刻を割り当てる時計', exact: true })).toBeVisible();
-  const dial = (await page.locator('.drop-clock').boundingBox())!;
-  const angle = hour / 24 * Math.PI * 2 - Math.PI / 2;
-  await page.mouse.move(dial.x + dial.width / 2 + Math.cos(angle) * dial.width * .36, dial.y + dial.height / 2 + Math.sin(angle) * dial.height * .36, { steps: 7 });
-  await page.mouse.up();
+async function assignHour(page: Page, hour: number) {
+  const select = page.getByRole('combobox', { name: '割り当てる時刻', exact: true });
+  if (!(await select.isVisible())) await page.getByText('時刻を選んで割り当てる', { exact: true }).click();
+  await select.selectOption(String(hour));
+  await page.getByRole('button', { name: '割り当てる', exact: true }).click();
 }
 
-test('目標を分けて名前を整え、グラフから今日の時刻へ落とし、再表示できる', async ({ page }, testInfo) => {
+test('目標を分けて名前を整え、明示的に今日の時刻を選び、再表示できる', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
@@ -52,7 +43,7 @@ test('目標を分けて名前を整え、グラフから今日の時刻へ落�
   await page.getByRole('button', { name: '変更する', exact: true }).click();
   await expect(item(page, '保存後の表示を確認する')).toHaveAttribute('aria-selected', 'true');
   await expect(graphNode(page, '保存後の表示を確認する')).toHaveClass(/selected/);
-  await dropAtHour(page, '保存後の表示を確認する', 18);
+  await assignHour(page, 18);
   const today = page.getByRole('region', { name: '今日の時間', exact: true });
   await expect(today).toContainText('保存後の表示を確認する');
   await expect(today).toContainText('18:00');
@@ -169,4 +160,119 @@ test('作業が増えても名前で探し、選んだ作業を読める大き�
   }));
   expect(label.opacity).toBe('1');
   expect(label.pixels).toBeGreaterThanOrEqual(10);
+});
+
+
+test('既存のメモと親子関係を保ち、自由文はタスク化せず作業ごとに保存する', async ({ page }) => {
+  const workspace = createInitialWorkspace();
+  workspace.root = addChild(workspace.root, 'wbs-tests', '既存の確認手順', 'existing-step');
+  const parent = findTask(workspace.root, 'wbs')!;
+  parent.note = '既存メモ\n- この行もメモのまま\n資料へのリンク：https://example.com';
+  findTask(workspace.root, 'existing-step')!.note = '子孫に書いた記録';
+  await seed(page, workspace, { wbs: { x: 310, y: -120 } }, { wbs: 11 });
+  await page.goto('/');
+  const memo = page.getByRole('textbox', { name: 'メモ', exact: true });
+  await expect(memo).toHaveValue(parent.note);
+  const count = await page.locator('svg [data-node-id]').count();
+  await memo.fill(`${parent.note}\n今日：テストの期待値を考える`);
+  await expect(page.locator('svg [data-node-id]')).toHaveCount(count);
+  await selectTreeItem(page, '画面遷移図の修正');
+  await expect(memo).toHaveValue('先生のレビューに向けて、画面のつながりを見直す。');
+  await memo.fill('画面のメモだけを更新');
+  await selectTreeItem(page, 'WBSの修正');
+  await expect(memo).toHaveValue(`${parent.note}\n今日：テストの期待値を考える`);
+  await page.reload();
+  await expect(memo).toHaveValue(`${parent.note}\n今日：テストの期待値を考える`);
+  const saved: Workspace = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), WORKSPACE_KEY);
+  expect(findTask(saved.root, 'existing-step')!.note).toBe('子孫に書いた記録');
+  expect(findTask(saved.root, 'wbs-tests')!.children[0]!.id).toBe('existing-step');
+  expect(findTask(saved.root, 'screen-flow')!.note).toBe('画面のメモだけを更新');
+  expect((await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), INTERACTION_KEY)).hours.wbs).toBe(11);
+});
+
+test('メモパネルから子タスクを続けて追加でき、ツリー・グラフ・完了状態へ反映する', async ({ page }) => {
+  await page.goto('/');
+  const panel = page.getByRole('complementary', { name: '選択中のノード', exact: true });
+  const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
+  await expect(page.getByRole('button', { name: '子タスクを追加', exact: true })).toBeDisabled();
+  await input.fill('参考を3つ開く');
+  await input.press('Enter');
+  await expect(item(page, '参考を3つ開く')).toBeVisible();
+  await expect(graphNode(page, '参考を3つ開く')).toBeVisible();
+  await expect(item(page, 'WBSの修正')).toHaveAttribute('aria-selected', 'true');
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await input.fill('構成をメモする');
+  await page.getByRole('button', { name: '子タスクを追加', exact: true }).click();
+  await expect(graphNode(page, '構成をメモする')).toBeVisible();
+  const done = page.getByRole('checkbox', { name: '参考を3つ開くを完了', exact: true });
+  await done.check();
+  const saved: Workspace = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), WORKSPACE_KEY);
+  const parent = findTask(saved.root, 'wbs')!;
+  expect(parent.completed).toBe(false);
+  expect(parent.children.find((task) => task.title === '参考を3つ開く')!.completed).toBe(true);
+  expect(parent.children.find((task) => task.title === '構成をメモする')!.completed).toBe(false);
+  await panel.getByRole('button', { name: '参考を3つ開く', exact: true }).click();
+  await expect(item(page, '参考を3つ開く')).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('textbox', { name: 'メモ', exact: true }).fill('最初の参考は学校の資料');
+  await selectTreeItem(page, 'WBSの修正');
+  await expect(done).toBeChecked();
+  await done.uncheck();
+  await page.reload();
+  await expect(done).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: '構成をメモするを完了', exact: true })).not.toBeChecked();
+});
+
+test('子タスク入力は日本語の変換確定で追加せず、切り替え先へ未入力の下書きを持ち込まない', async ({ page }) => {
+  await page.goto('/');
+  const cdp = await page.context().newCDPSession(page);
+  const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
+  await expect(input).toBeVisible();
+  const originalCount = await page.locator('svg [data-node-id]').count();
+  await input.focus();
+  await cdp.send('Input.imeSetComposition', { text: '先生への質問', selectionStart: 6, selectionEnd: 6 });
+  await input.press('Enter');
+  await expect(input).toHaveValue('先生への質問');
+  await expect(page.locator('svg [data-node-id]')).toHaveCount(originalCount);
+  await cdp.send('Input.insertText', { text: '先生への質問' });
+  await input.press('Enter');
+  await expect(item(page, '先生への質問')).toBeVisible();
+  await expect(page.locator('svg [data-node-id]')).toHaveCount(originalCount + 1);
+  await input.fill('未確定の下書き');
+  await selectTreeItem(page, '画面遷移図の修正');
+  await expect(input).toHaveValue('');
+  await expect(page.getByRole('button', { name: '子タスクを追加', exact: true })).toBeDisabled();
+});
+
+test('メモの保存失敗は座標保存で隠さず、作業データを書き直せた時だけ警告を消す', async ({ page }) => {
+  await page.goto('/');
+  const memo = page.getByRole('textbox', { name: 'メモ', exact: true });
+  await memo.fill('保存済みのメモ');
+  await page.evaluate((workspaceKey) => {
+    const write = Storage.prototype.setItem;
+    (window as unknown as { restorePlanaWrites: () => void }).restorePlanaWrites = () => { Storage.prototype.setItem = write; };
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === workspaceKey) throw new DOMException('No space for workspace data', 'QuotaExceededError');
+      write.call(this, key, value);
+    };
+  }, WORKSPACE_KEY);
+  await memo.fill('まだ保存できていない変更');
+  const warning = page.getByRole('alert');
+  await expect(warning).toContainText('このブラウザに保存できません');
+  // A graph click also writes layout data; that success must not hide a note failure.
+  const point = await graphNode(page, '画面遷移図の修正').evaluate((element) => {
+    const screen = new DOMPoint(0, 0).matrixTransform((element as SVGGraphicsElement).getScreenCTM()!);
+    return { x: screen.x, y: screen.y };
+  });
+  await page.mouse.click(point.x, point.y);
+  await expect(graphNode(page, '画面遷移図の修正')).toHaveClass(/selected/);
+  await expect(warning).toContainText('このブラウザに保存できません');
+  const old: Workspace = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), WORKSPACE_KEY);
+  expect(findTask(old.root, 'wbs')!.note).toBe('保存済みのメモ');
+  await page.evaluate(() => (window as unknown as { restorePlanaWrites: () => void }).restorePlanaWrites());
+  await memo.fill('保存を再開する');
+  await expect(warning).toHaveCount(0);
+  const saved: Workspace = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), WORKSPACE_KEY);
+  expect(findTask(saved.root, 'wbs')!.note).toBe('まだ保存できていない変更');
+  expect(findTask(saved.root, 'screen-flow')!.note).toBe('保存を再開する');
 });
