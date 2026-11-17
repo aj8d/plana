@@ -49,6 +49,22 @@
 .mvp-today time { font-size: 10px; color: #6a8654; font-variant-numeric: tabular-nums; }
 .mvp-today li > button:first-child > span { font-size: 11px; color: #4f683e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .today-remove { padding: 5px; color: #8a9b7b; }
+.mvp-unavailable-button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 8px 9px; margin: 0 0 12px; border: 1px solid #dce4d3; border-radius: 5px; font-size: 10px; color: #6b7c5f; background: #fcfdf9; }
+.mvp-unavailable-button:hover { background: #edf3e6; }
+.mvp-unavailable-button small { margin-left: auto; font-size: 9px; color: #8b927f; }
+.mvp-today li > button:first-child { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; }
+.today-time-conflict { color: #9a7050; font-size: 9px; line-height: 1.7; grid-column: 1 / -1; }
+.clock-unavailable-sector { fill: #dce0da; opacity: .88; }
+.drop-clock .unavailable text { fill: #92998b; text-decoration: line-through; }
+.drop-clock .unavailable line { stroke: #b4bcb0; }
+.drop-clock .unavailable.active text { fill: #72796b; }
+.drop-clock.unavailable-aim .clock-hand { stroke: #989b90; }
+.drop-clock.unavailable-aim .clock-knob { fill: #989b90; }
+.unavailable-aim .clock-readout > span, .unavailable-aim .clock-readout small { color: #7d826f; }
+.clock-block-reason { display: block; margin: 4px auto 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.interaction-inspector details > p { font-size: 10px; line-height: 1.8; }
+.interaction-inspector details select { min-width: 0; width: 0; flex: 1; }
+.interaction-inspector details button { flex-shrink: 0; }
 .mvp-sidebar-backdrop { display: none; }
 .mvp-delete-dialog { width: min(420px, calc(100% - 36px)); padding: 26px; border: 1px solid #d9e2d1; border-radius: 12px; color: #435e33; background: #fafcf7; box-shadow: 0 20px 80px #23381728; }
 .mvp-delete-dialog::backdrop { background: #23351b45; }

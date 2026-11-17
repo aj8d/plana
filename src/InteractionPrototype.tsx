@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type Simulation } from 'd3-force';
-import { Check, ChevronRight, Clock3, Crosshair, Expand, FolderTree, GitBranch, Minus, Pencil, Plus, Trash2, Unlock, X } from 'lucide-react';
+import { Check, ChevronRight, Clock3, Crosshair, Expand, FolderTree, GitBranch, Minus, Pencil, Plus, SlidersHorizontal, Trash2, Unlock, X } from 'lucide-react';
 import { addChild, findTask, getTaskPath, readWorkspace, STORAGE_KEY, updateTask, type Task } from './model';
 import { makePhysicsGraph, originGravity, type PhysicsLink, type PhysicsNode } from './physics';
 import { clockGeometry, formatHour, hourAtPoint, INTERACTION_STORAGE_KEY, readInteraction, shouldShowClock, type Point, type SavedInteraction } from './clock-interaction';
 import './interaction.css';
 import GoalExplorer from './GoalExplorer';
 import { forToday, localDay, SCHEDULE_DAY_KEY } from './today-schedule';
+import UnavailableTimeSettings from './UnavailableTimeSettings';
+import { blockedHours, blockingRules, readUnavailability, UNAVAILABILITY_STORAGE_KEY, type UnavailableRule } from './unavailability';
 import './mvp.css';
 
 type Snapshot = { node: PhysicsNode; x: number; y: number; fx?: number; fy?: number };
@@ -18,14 +20,22 @@ type Viewport = { x: number; y: number; k: number };
 type DragDisplay = { id: string; visible: boolean; inside: boolean; cursor: Point; hour: number | null };
 
 function initialState() {
-  let workspaceRaw: string | null = null, interactionRaw: string | null = null, day: string | null = null;
-  try { workspaceRaw = localStorage.getItem(STORAGE_KEY); interactionRaw = localStorage.getItem(INTERACTION_STORAGE_KEY); day = localStorage.getItem(SCHEDULE_DAY_KEY); } catch { /* Save errors are reported below. */ }
+  let workspaceRaw: string | null = null, interactionRaw: string | null = null, day: string | null = null, unavailableRaw: string | null = null;
+  try { workspaceRaw = localStorage.getItem(STORAGE_KEY); interactionRaw = localStorage.getItem(INTERACTION_STORAGE_KEY); day = localStorage.getItem(SCHEDULE_DAY_KEY); unavailableRaw = localStorage.getItem(UNAVAILABILITY_STORAGE_KEY); } catch { /* Save errors are reported below. */ }
   const workspace = readWorkspace(workspaceRaw);
-  return { workspace, graph: makePhysicsGraph(workspace.root, workspace.root.id, 'all'), saved: forToday(readInteraction(interactionRaw), day) };
+  return { workspace, graph: makePhysicsGraph(workspace.root, workspace.root.id, 'all'), saved: forToday(readInteraction(interactionRaw), day), unavailable: readUnavailability(unavailableRaw) };
 }
 
 function endId(value: PhysicsLink['source']) { return typeof value === 'object' ? value.id : value; }
 function coordinate(value: PhysicsLink['source'], axis: 'x' | 'y') { return typeof value === 'object' ? value[axis] || 0 : 0; }
+
+function clockSector(hour: number) {
+  const point = (radius: number, step: number) => {
+    const angle = step / 24 * Math.PI * 2 - Math.PI / 2;
+    return `${144 + Math.cos(angle) * radius},${144 + Math.sin(angle) * radius}`;
+  };
+  return `M${point(137, hour - .5)} A137,137 0 0 1 ${point(137, hour + .5)} L${point(89, hour + .5)} A89,89 0 0 0 ${point(89, hour - .5)} Z`;
+}
 
 export default function InteractionPrototype() {
   const [initial] = useState(initialState);
@@ -54,6 +64,9 @@ export default function InteractionPrototype() {
   const [message, setMessage] = useState('');
   const [storageError, setStorageError] = useState(false);
   const [manualHour, setManualHour] = useState('9');
+  const [unavailableRules, setUnavailableRules] = useState(initial.unavailable.rules);
+  const unavailableRef = useRef(unavailableRules);
+  const [unavailableOpen, setUnavailableOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editor, setEditor] = useState<'add' | 'rename' | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -69,6 +82,13 @@ export default function InteractionPrototype() {
   function colorBranch(task: Task, color: string) { branchColor.set(task.id, color); task.children.forEach((child) => colorBranch(child, color)); }
   workspace.root.children.forEach((task, index) => colorBranch(task, ['#809d69', '#7b9eab', '#b29c75', '#a18daf'][index % 4]!));
   const clock = clockGeometry(size.width, size.height);
+  const unavailableToday = blockedHours(unavailableRules, new Date());
+
+  function saveUnavailableRules(rules: UnavailableRule[]) {
+    unavailableRef.current = rules; setUnavailableRules(rules);
+    try { localStorage.setItem(UNAVAILABILITY_STORAGE_KEY, JSON.stringify({ version: 1, rules })); }
+    catch { setStorageError(true); }
+  }
 
   function labelOnLeft(node: PhysicsNode) {
     const parent = links.current.find((link) => String(endId(link.target)) === node.id)?.source;
@@ -121,10 +141,17 @@ export default function InteractionPrototype() {
   }
 
   function assignHour(id: string, hour: number) {
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) return false;
+    const conflicts = blockingRules(unavailableRef.current, new Date(), hour);
+    if (conflicts.length) {
+      setMessage(`${formatHour(hour)}は「${conflicts.map((rule) => rule.label).join('・')}」のため選べません。`);
+      return false;
+    }
     const today = localDay();
     const current = forToday(savedRef.current, dayRef.current, today);
     dayRef.current = today;
     persist({ ...current, hours: { ...current.hours, [id]: hour } });
+    return true;
   }
 
   function restore(snapshots: Snapshot[]) {
@@ -350,8 +377,7 @@ export default function InteractionPrototype() {
       }
       if (hour !== null) {
         restore(active.snapshots);
-        assignHour(active.id, hour);
-        setMessage(`「${nodes.current.find((node) => node.id === active.id)!.title}」に ${formatHour(hour)} を割り当てました。`);
+        if (assignHour(active.id, hour)) setMessage(`「${nodes.current.find((node) => node.id === active.id)!.title}」に ${formatHour(hour)} を割り当てました。`);
       } else {
         const node = nodes.current.find((item) => item.id === active.id)!;
         const world = worldPoint(cursor);
@@ -383,6 +409,8 @@ export default function InteractionPrototype() {
   const clockNode = dragDisplay ? nodes.current.find((node) => node.id === dragDisplay.id) : undefined;
   const angle = (dragDisplay?.hour || 0) / 24 * Math.PI * 2 - Math.PI / 2;
   const assigned = saved.hours[selected];
+  const blockedAim = dragDisplay?.hour !== null && dragDisplay?.hour !== undefined && unavailableToday.has(dragDisplay.hour);
+  const aimReasons = blockedAim ? blockingRules(unavailableRules, new Date(), dragDisplay!.hour!).map((rule) => rule.label).join('・') : '';
 
   return <div className="interaction-app mvp-app">
     <header className="interaction-header"><button className="mvp-tree-toggle" aria-label="目標と作業を開く" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((open) => !open)}><FolderTree size={19} /></button><span className="interaction-back"><span>plana.</span></span><div className="interaction-title"><span>MAKE ROOM FOR YOUR NEXT STEP</span><h1>目標を、取り組める一歩に。</h1></div><a href="/experiments" className="mvp-experiments">表示の比較</a><span className="interaction-local">このブラウザに保存</span></header>
@@ -391,7 +419,11 @@ export default function InteractionPrototype() {
       <aside className={`mvp-sidebar${drawerOpen ? ' open' : ''}`}>
         <GoalExplorer root={workspace.root} selectedId={selectedTask.id} onSelect={focusNode} onAdd={startAdd} />
         <section className="mvp-today" aria-label="今日の時間"><header><span><Clock3 size={14} />今日の時間</span><small>{new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })}</small></header>
-          {Object.entries(saved.hours).filter(([id]) => findTask(workspace.root, id)).length ? <ul>{Object.entries(saved.hours).filter(([id]) => findTask(workspace.root, id)).sort((a, b) => a[1] - b[1]).map(([id, hour]) => <li key={id}><button onClick={() => focusNode(id)}><time>{formatHour(hour)}</time><span>{findTask(workspace.root, id)!.title}</span></button><button className="today-remove" aria-label={`${findTask(workspace.root, id)!.title}の時刻を解除`} onClick={() => { const hours = { ...savedRef.current.hours }; delete hours[id]; persist({ ...savedRef.current, hours }); }}><X size={12} /></button></li>)}</ul> : <p>作業を下の時計に置くと、<br />ここに時刻が並びます。</p>}
+          <button className="mvp-unavailable-button" aria-label="使えない時間を設定" onClick={() => { cancelGesture(); setUnavailableOpen(true); }}><SlidersHorizontal size={13} />使えない時間{unavailableRules.some((rule) => rule.enabled) && <small>{unavailableToday.size}時間</small>}</button>
+          {Object.entries(saved.hours).filter(([id]) => findTask(workspace.root, id)).length ? <ul>{Object.entries(saved.hours).filter(([id]) => findTask(workspace.root, id)).sort((a, b) => a[1] - b[1]).map(([id, hour]) => <li key={id}>
+            <button onClick={() => focusNode(id)}><time>{formatHour(hour)}</time><span>{findTask(workspace.root, id)!.title}</span>{unavailableToday.has(hour) && <small className="today-time-conflict">使えない時間と重なっています</small>}</button>
+            <button className="today-remove" aria-label={`${findTask(workspace.root, id)!.title}の時刻を解除`} onClick={() => { const hours = { ...savedRef.current.hours }; delete hours[id]; persist({ ...savedRef.current, hours }); }}><X size={12} /></button>
+          </li>)}</ul> : <p>作業を下の時計に置くと、<br />ここに時刻が並びます。</p>}
         </section>
       </aside>
     <div ref={surface} className={`interaction-surface${dragDisplay ? ' is-dragging' : ''}`}>
@@ -419,26 +451,30 @@ export default function InteractionPrototype() {
       </svg>
 
       <div className={`clock-approach${dragDisplay && !dragDisplay.visible ? ' active' : ''}`} aria-hidden="true"><Clock3 size={18} /><span>このあたりまで運ぶと、時計が現れます</span></div>
-      {dragDisplay?.visible && <div className={`drop-clock${dragDisplay.inside ? ' over' : ''}`} role="group" aria-label="時刻を割り当てる時計" style={{ width: clock.radius * 2, height: clock.radius * 2, left: clock.cx - clock.radius, top: clock.cy - clock.radius }}>
+      {dragDisplay?.visible && <div className={`drop-clock${dragDisplay.inside ? ' over' : ''}${blockedAim ? ' unavailable-aim' : ''}`} role="group" aria-label="時刻を割り当てる時計" style={{ width: clock.radius * 2, height: clock.radius * 2, left: clock.cx - clock.radius, top: clock.cy - clock.radius }}>
         <svg viewBox="0 0 288 288" aria-hidden="true"><circle className="clock-face" cx="144" cy="144" r="140" /><circle className="clock-inner" cx="144" cy="144" r="103" />
+          {Array.from(unavailableToday).map((hour) => <path key={hour} className="clock-unavailable-sector" data-hour={hour} d={clockSector(hour)} />)}
           {Array.from({ length: 24 }, (_, hour) => {
             const a = hour / 24 * Math.PI * 2 - Math.PI / 2, active = dragDisplay.hour === hour;
-            return <g key={hour} className={`${hour % 6 === 0 ? 'major ' : ''}${active ? 'active' : ''}`}><line x1={144 + Math.cos(a) * 125} y1={144 + Math.sin(a) * 125} x2={144 + Math.cos(a) * (hour % 6 === 0 ? 132 : 130)} y2={144 + Math.sin(a) * (hour % 6 === 0 ? 132 : 130)} /><text x={144 + Math.cos(a) * 112} y={144 + Math.sin(a) * 112 + 3.5}>{String(hour).padStart(2, '0')}</text></g>;
+            return <g key={hour} data-hour={hour} className={`${hour % 6 === 0 ? 'major ' : ''}${active ? 'active ' : ''}${unavailableToday.has(hour) ? 'unavailable' : ''}`}><line x1={144 + Math.cos(a) * 125} y1={144 + Math.sin(a) * 125} x2={144 + Math.cos(a) * (hour % 6 === 0 ? 132 : 130)} y2={144 + Math.sin(a) * (hour % 6 === 0 ? 132 : 130)} /><text x={144 + Math.cos(a) * 112} y={144 + Math.sin(a) * 112 + 3.5}>{String(hour).padStart(2, '0')}</text></g>;
           })}
           {dragDisplay.hour !== null && <><line className="clock-hand" x1={144 + Math.cos(angle) * 71} y1={144 + Math.sin(angle) * 71} x2={144 + Math.cos(angle) * 98} y2={144 + Math.sin(angle) * 98} /><circle className="clock-knob" cx={144 + Math.cos(angle) * 95} cy={144 + Math.sin(angle) * 95} r="4" /></>}
-        </svg><div className="clock-readout"><span>{dragDisplay.hour !== null ? formatHour(dragDisplay.hour) : '— : —'}</span><small>{dragDisplay.hour !== null ? 'ここで離して割り当て' : '外周で時刻を選ぶ'}</small></div>
+        </svg><div className="clock-readout" role="status" aria-live="polite"><span>{dragDisplay.hour !== null ? formatHour(dragDisplay.hour) : '— : —'}</span><small>{blockedAim ? <>選べません<span className="clock-block-reason">{aimReasons}</span></> : dragDisplay.hour !== null ? 'ここで離して割り当て' : '外周で時刻を選ぶ'}</small></div>
       </div>}
     {dragDisplay?.visible && clockNode && <div className={`drag-chip${dragDisplay.inside ? ' targeting' : ''}`} style={{ left: dragDisplay.inside ? clock.cx : Math.max(12, Math.min(dragDisplay.cursor.x + 17, size.width - 272)), top: dragDisplay.inside ? clock.cy - clock.radius - 47 : Math.max(12, dragDisplay.cursor.y - 38) }}><span className="chip-dot" /><span className="chip-title">{clockNode.title}</span>{dragDisplay.hour !== null && <b>{formatHour(dragDisplay.hour)}</b>}</div>}
 
       <div className="interaction-zoom"><button aria-label="縮小" onClick={() => zoomBy(.85)}><Minus size={15} /></button><span>{zoom}%</span><button aria-label="拡大" onClick={() => zoomBy(1.15)}><Plus size={15} /></button><button aria-label="選択中を表示" title="選択中を表示" onClick={() => focusNode(selectedTask.id)}><Crosshair size={15} /></button><button aria-label="全体を見る" title="全体を見る" onClick={fitAll}><Expand size={15} /></button></div>
       <aside className="interaction-inspector" aria-label="選択中のノード"><span className="inspector-caption">{selectedTask.id === workspace.root.id ? '目標' : '選択中の作業'}</span><strong>{selectedTask.title}</strong><div className="mvp-node-actions"><button className="mvp-split" onClick={() => startAdd(selectedTask.id)}><Plus size={13} />分ける</button><button aria-label="名前を変える" title="名前を変える" onClick={() => { setEditValue(selectedTask.title); setEditor('rename'); }}><Pencil size={13} /></button>{selectedTask.id !== workspace.root.id && <button aria-label="削除する" title="削除する" onClick={() => setConfirmDelete(true)}><Trash2 size={13} /></button>}</div>
         {editor && <form className="mvp-edit-form" onSubmit={submitEdit}><label htmlFor="mvp-edit-title">{editor === 'add' ? 'この作業を、どんな一歩に分けますか？' : '作業の名前'}</label><input ref={editInput} id="mvp-edit-title" aria-label={editor === 'add' ? '新しい作業名' : '作業名'} value={editValue} onChange={(event) => setEditValue(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} maxLength={160} placeholder="例：必要な資料を3つ開く" autoComplete="off" /><div><button type="button" onClick={() => setEditor(null)}>キャンセル</button><button type="submit" disabled={!editValue.trim()}>{editor === 'add' ? '追加する' : '変更する'}</button></div></form>}
-        <div className="inspector-state"><span>{assigned === undefined ? '今日の時刻は未設定' : <><Clock3 size={12} />{formatHour(assigned)}</>}</span>{saved.positions[selected] && <button onClick={unpin}><Unlock size={11} />固定を解除</button>}{assigned !== undefined && <button onClick={() => { const hours = { ...savedRef.current.hours }; delete hours[selected]; persist({ ...savedRef.current, hours }); setMessage('時刻を解除しました。'); }}>時刻を解除</button>}</div><details><summary>時刻を選んで割り当てる</summary><form onSubmit={(event) => { event.preventDefault(); assignHour(selected, Number(manualHour)); setMessage(`${formatHour(Number(manualHour))} を割り当てました。`); }}><select aria-label="割り当てる時刻" value={manualHour} onChange={(event) => setManualHour(event.target.value)}>{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{formatHour(hour)}</option>)}</select><button type="submit">割り当てる</button></form></details></aside>
+        <div className="inspector-state"><span>{assigned === undefined ? '今日の時刻は未設定' : <><Clock3 size={12} />{formatHour(assigned)}</>}</span>{saved.positions[selected] && <button onClick={unpin}><Unlock size={11} />固定を解除</button>}{assigned !== undefined && <button onClick={() => { const hours = { ...savedRef.current.hours }; delete hours[selected]; persist({ ...savedRef.current, hours }); setMessage('時刻を解除しました。'); }}>時刻を解除</button>}</div>
+        {assigned !== undefined && unavailableToday.has(assigned) && <p className="today-time-conflict">使えない時間と重なっています</p>}
+        <details><summary>時刻を選んで割り当てる</summary><form onSubmit={(event) => { event.preventDefault(); if (assignHour(selected, Number(manualHour))) setMessage(`${formatHour(Number(manualHour))} を割り当てました。`); }}><select aria-label="割り当てる時刻" value={manualHour} disabled={unavailableToday.size === 24} onChange={(event) => setManualHour(event.target.value)}>{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour} disabled={unavailableToday.has(hour)}>{formatHour(hour)}{unavailableToday.has(hour) ? '（使えない時間）' : ''}</option>)}</select><button type="submit" disabled={unavailableToday.has(Number(manualHour))}>割り当てる</button></form>{unavailableToday.size === 24 && <p>今日は選べる時刻がありません。</p>}</details></aside>
       <div className={`interaction-message${message ? ' shown' : ''}`} role="status" aria-live="polite">{message && <Check size={14} />}{message}</div>
       <div className="interaction-footer-hint">{dragDisplay?.visible ? 'Escで取り消し' : dragDisplay ? 'グラフで離すと位置を固定 · Escで取り消し' : '余白をドラッグして移動 · ホイールで拡大・縮小'}</div>
       {storageError && <div className="interaction-storage-error" role="alert">このブラウザに保存できません。閉じる前に保存設定と空き容量を確認してください。</div>}
     </div>
     </div>
+    <UnavailableTimeSettings open={unavailableOpen} rules={unavailableRules} onChange={saveUnavailableRules} onClose={() => setUnavailableOpen(false)} />
     <dialog ref={deleteDialog} className="mvp-delete-dialog" aria-labelledby="delete-heading" onCancel={() => setConfirmDelete(false)}><h2 id="delete-heading">この作業を削除しますか？</h2><p>「{selectedTask.title}」{selectedTask.children.length > 0 ? 'と、その下のすべての作業' : ''}を削除します。位置と時刻も削除されます。</p><div><button onClick={() => setConfirmDelete(false)}>キャンセル</button><button className="confirm-remove" onClick={removeSelected}>削除する</button></div></dialog>
   </div>;
 }
