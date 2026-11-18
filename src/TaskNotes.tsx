@@ -19,6 +19,7 @@ export default function TaskNotes(props: TaskNotesProps) {
 
 function TaskNotesEditor({ task, onNoteChange, onToggleChild, onSelectChild, onAddChild }: TaskNotesProps) {
   const id = useId();
+  const [childrenOpen, setChildrenOpen] = useState(false);
   const [childTitle, setChildTitle] = useState('');
   const childInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
@@ -37,21 +38,22 @@ function TaskNotesEditor({ task, onNoteChange, onToggleChild, onSelectChild, onA
       <label htmlFor={`${id}-note`}>メモ</label>
       <textarea id={`${id}-note`} value={task.note} onChange={(event) => onNoteChange(event.target.value)} placeholder="考えたことや、続きを書いておく…" />
     </section>
-    <section className="task-notes-children" aria-labelledby={`${id}-children`}>
+    <button type="button" className="task-notes-divide" aria-expanded={childrenOpen} aria-controls={`${id}-child-tasks`} onClick={() => setChildrenOpen((open) => !open)}><Plus size={16} strokeWidth={2.4} aria-hidden="true" />分ける</button>
+    <section id={`${id}-child-tasks`} className="task-notes-children" aria-labelledby={`${id}-children`} hidden={!childrenOpen}>
       <h2 id={`${id}-children`}>子タスク</h2>
       {task.children.length > 0 ? <ul>
         {task.children.map((child) => <li key={child.id} className={child.completed ? 'is-complete' : ''}>
           <input type="checkbox" checked={child.completed} aria-label={`${child.title}を完了`} onChange={() => onToggleChild(child.id)} />
-          <button type="button" onClick={() => onSelectChild(child.id)} className="task-notes-open"><span>{child.title}</span><ChevronRight size={14} aria-hidden="true" /></button>
+          <button type="button" onClick={() => onSelectChild(child.id)} className="task-notes-open"><span>{child.title}</span><ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" /></button>
         </li>)}
-      </ul> : <p className="task-notes-empty">必要なときに、取り組める一歩に分けられます。</p>}
+      </ul> : null}
       <form className="task-notes-add" onSubmit={addChild}>
         <label className="task-notes-input-label" htmlFor={`${id}-child`}>子タスク名</label>
         <div>
           <input ref={childInput} id={`${id}-child`} value={childTitle} onChange={(event) => setChildTitle(event.target.value)} placeholder="次の一歩を書き足す" autoComplete="off" maxLength={160}
             onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
             onKeyDown={(event) => { if (event.key === 'Enter' && (composing.current || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} />
-          <button type="submit" aria-label="子タスクを追加" title="子タスクを追加" disabled={!childTitle.trim()}><Plus size={16} aria-hidden="true" /></button>
+          <button type="submit" aria-label="子タスクを追加" title="子タスクを追加" disabled={!childTitle.trim()}><Plus size={18} strokeWidth={2.4} aria-hidden="true" /></button>
         </div>
       </form>
     </section>

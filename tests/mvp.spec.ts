@@ -25,7 +25,15 @@ async function addUnder(page: Page, parent: string, title: string) {
   return (await graphNode(page, title).getAttribute('data-node-id'))!;
 }
 
+async function openToday(page: Page) {
+  const region = page.getByRole('region', { name: '今日の時間', exact: true });
+  if (!(await region.isVisible())) await page.getByRole('button', { name: '今日の時間', exact: true }).click();
+  await expect(region).toBeVisible();
+  return region;
+}
+
 async function assignHour(page: Page, hour: number) {
+  await openToday(page);
   const select = page.getByRole('combobox', { name: '割り当てる時刻', exact: true });
   if (!(await select.isVisible())) await page.getByText('時刻を選んで割り当てる', { exact: true }).click();
   await select.selectOption(String(hour));
@@ -37,6 +45,16 @@ test('目標を分けて名前を整え、明示的に今日の時刻を選び�
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(tree(page)).toBeVisible();
+  const todayToggle = page.getByRole('button', { name: '今日の時間', exact: true });
+  const today = page.getByRole('region', { name: '今日の時間', exact: true });
+  await expect(today).toBeHidden();
+  await todayToggle.click();
+  await expect(today).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(today).toBeHidden();
+  await todayToggle.click();
+  await page.getByRole('textbox', { name: 'メモ', exact: true }).click();
+  await expect(today).toBeHidden();
   const childId = await addUnder(page, 'WBSの修正', 'テストの期待結果を書く');
   await page.getByRole('button', { name: '名前を変える', exact: true }).click();
   await page.getByRole('textbox', { name: '作業名', exact: true }).fill('保存後の表示を確認する');
@@ -44,12 +62,13 @@ test('目標を分けて名前を整え、明示的に今日の時刻を選び�
   await expect(item(page, '保存後の表示を確認する')).toHaveAttribute('aria-selected', 'true');
   await expect(graphNode(page, '保存後の表示を確認する')).toHaveClass(/selected/);
   await assignHour(page, 18);
-  const today = page.getByRole('region', { name: '今日の時間', exact: true });
   await expect(today).toContainText('保存後の表示を確認する');
   await expect(today).toContainText('18:00');
   await page.reload();
   await expect(item(page, '保存後の表示を確認する')).toBeVisible();
   await expect(graphNode(page, '保存後の表示を確認する')).toBeVisible();
+  await expect(today).toBeHidden();
+  await openToday(page);
   await expect(today).toContainText('18:00');
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), WORKSPACE_KEY);
   expect(saved.root.children.find((child: { id: string }) => child.id === 'wbs').children.some((child: { id: string; title: string }) => child.id === childId && child.title === '保存後の表示を確認する')).toBe(true);
@@ -121,7 +140,7 @@ test('枝の削除を確認でき、子と予定を片付けながら無関係�
   expect(stored.hours['wbs-tests']).toBeUndefined();
   expect(stored.positions['screen-flow']).toEqual({ x: 200, y: 70 });
   expect(stored.hours['screen-flow']).toBe(9);
-  await expect(page.getByRole('region', { name: '今日の時間', exact: true })).toContainText('画面遷移図の修正');
+  await expect(await openToday(page)).toContainText('画面遷移図の修正');
 });
 
 test('狭い画面でもツリーで見つけてグラフへ戻れ、ページがはみ出さない', async ({ page }, testInfo) => {
@@ -194,6 +213,12 @@ test('メモパネルから子タスクを続けて追加でき、ツリー・�
   await page.goto('/');
   const panel = page.getByRole('complementary', { name: '選択中のノード', exact: true });
   const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
+  const split = panel.getByRole('button', { name: '分ける', exact: true });
+  await expect(input).toBeHidden();
+  await expect(page.getByRole('checkbox', { name: '担当者ごとに色を付けるを完了', exact: true })).toBeHidden();
+  await expect(split).toHaveAttribute('aria-expanded', 'false');
+  await split.click();
+  await expect(split).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: '子タスクを追加', exact: true })).toBeDisabled();
   await input.fill('参考を3つ開く');
   await input.press('Enter');
@@ -212,13 +237,23 @@ test('メモパネルから子タスクを続けて追加でき、ツリー・�
   expect(parent.completed).toBe(false);
   expect(parent.children.find((task) => task.title === '参考を3つ開く')!.completed).toBe(true);
   expect(parent.children.find((task) => task.title === '構成をメモする')!.completed).toBe(false);
+  await split.click();
+  await expect(input).toBeHidden();
+  await expect(done).toBeHidden();
+  await split.click();
+  await expect(done).toBeChecked();
   await panel.getByRole('button', { name: '参考を3つ開く', exact: true }).click();
   await expect(item(page, '参考を3つ開く')).toHaveAttribute('aria-selected', 'true');
+  await expect(input).toBeHidden();
   await page.getByRole('textbox', { name: 'メモ', exact: true }).fill('最初の参考は学校の資料');
   await selectTreeItem(page, 'WBSの修正');
+  await expect(input).toBeHidden();
+  await split.click();
   await expect(done).toBeChecked();
   await done.uncheck();
   await page.reload();
+  await expect(input).toBeHidden();
+  await split.click();
   await expect(done).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: '構成をメモするを完了', exact: true })).not.toBeChecked();
 });
@@ -227,6 +262,7 @@ test('子タスク入力は日本語の変換確定で追加せず、切り替�
   await page.goto('/');
   const cdp = await page.context().newCDPSession(page);
   const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
+  await page.getByRole('button', { name: '分ける', exact: true }).click();
   await expect(input).toBeVisible();
   const originalCount = await page.locator('svg [data-node-id]').count();
   await input.focus();
@@ -240,6 +276,8 @@ test('子タスク入力は日本語の変換確定で追加せず、切り替�
   await expect(page.locator('svg [data-node-id]')).toHaveCount(originalCount + 1);
   await input.fill('未確定の下書き');
   await selectTreeItem(page, '画面遷移図の修正');
+  await expect(input).toBeHidden();
+  await page.getByRole('button', { name: '分ける', exact: true }).click();
   await expect(input).toHaveValue('');
   await expect(page.getByRole('button', { name: '子タスクを追加', exact: true })).toBeDisabled();
 });

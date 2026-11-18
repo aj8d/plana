@@ -33,12 +33,16 @@ async function savedInteraction(page: Page) {
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}'), INTERACTION_KEY);
 }
 
+async function openToday(page: Page) {
+  if (!(await today(page).isVisible())) await page.getByRole('button', { name: '今日の時間', exact: true }).click();
+  await expect(today(page)).toBeVisible();
+}
+
 async function openSettings(page: Page) {
   if (await settings(page).isVisible()) return;
   await expect(page.getByLabel('ノードを動かすグラフ', { exact: true })).toBeVisible();
-  const opener = page.getByRole('button', { name: '使えない時間を設定', exact: true });
-  if (!(await opener.isVisible())) await page.getByRole('button', { name: '目標と作業を開く', exact: true }).click();
-  await opener.click();
+  await openToday(page);
+  await page.getByRole('button', { name: '使えない時間を設定', exact: true }).click();
   await expect(settings(page)).toBeVisible();
 }
 
@@ -67,6 +71,7 @@ async function closeSettings(page: Page) {
 }
 
 async function showManualTime(page: Page) {
+  await openToday(page);
   const summary = page.getByText('時刻を選んで割り当てる', { exact: true });
   if (!(await manualTime(page).isVisible())) await summary.click();
   await expect(manualTime(page)).toBeVisible();
@@ -87,8 +92,11 @@ test('使えない時間を追加・変更・無効化・削除でき、既存�
   await page.screenshot({ path: testInfo.outputPath('unavailable-settings-desktop.png'), fullPage: true });
   await closeSettings(page);
   await expect(today(page).locator('li').filter({ hasText: 'WBSの修正' })).toContainText('使えない時間と重なっています');
+  await expect(page.getByRole('complementary', { name: '選択中のノード', exact: true }).getByText('使えない時間と重なっています', { exact: true })).toHaveCount(0);
   expect((await savedInteraction(page)).hours.wbs).toBe(10);
   await page.reload();
+  await expect(today(page)).toBeHidden();
+  await openToday(page);
   await expect(today(page)).toContainText('使えない時間と重なっています');
   await openSettings(page);
   await settings(page).getByRole('button', { name: '授業を編集', exact: true }).click();
@@ -176,7 +184,10 @@ test('終日使えない日は時刻選択を無効にし、既存予定とメ�
   await expect(page.getByRole('button', { name: '割り当てる', exact: true })).toBeDisabled();
   await expect(page.getByText('今日は選べる時刻がありません。', { exact: true })).toBeVisible();
   await expect(today(page)).toContainText('使えない時間と重なっています');
+  await page.getByRole('searchbox', { name: '作業を探す', exact: true }).click();
+  await expect(today(page)).toBeHidden();
   await page.getByRole('textbox', { name: 'メモ', exact: true }).fill('翌日に再開するための手がかり');
+  await showManualTime(page);
   await manualTime(page).evaluate((element) => (element as HTMLSelectElement).form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect((await savedInteraction(page)).hours.wbs).toBe(8);
   const coordinates = (await savedInteraction(page)).positions;
@@ -190,6 +201,7 @@ test('終日使えない日は時刻選択を無効にし、既存予定とメ�
   expect((await savedInteraction(page)).positions).toEqual(coordinates);
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('翌日に再開するための手がかり');
+  await openToday(page);
   await expect(today(page)).toContainText('18:00');
   await expect(today(page)).not.toContainText('使えない時間と重なっています');
 });

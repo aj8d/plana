@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Clock3, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Clock3, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { DAY_OPTIONS, formatRuleDays, formatRuleTime, type UnavailableRule } from './unavailability';
 import './unavailable-time-settings.css';
 
@@ -102,7 +102,8 @@ export default function UnavailableTimeSettings({ open, rules, onChange, onClose
     onCancel={(event) => { event.preventDefault(); onClose(); }}
     onClose={() => { if (open) onClose(); }}>
     <header className="unavailable-settings-heading">
-      <div><span><Clock3 size={14} aria-hidden="true" />TIME FOR YOURSELF</span><h2 id={`${id}-heading`}>使えない時間</h2></div>
+      <span className="unavailable-settings-symbol" aria-hidden="true"><Clock3 size={22} /></span>
+      <h2 id={`${id}-heading`}>使えない時間</h2>
       <button type="button" className="unavailable-settings-close" aria-label="閉じる" title="閉じる" onClick={onClose}><X size={19} aria-hidden="true" /></button>
     </header>
     <p id={`${id}-intro`} className="unavailable-settings-intro">睡眠や家事など、作業を入れない時間を登録します。</p>
@@ -124,7 +125,7 @@ export default function UnavailableTimeSettings({ open, rules, onChange, onClose
         </div>
         <div className="unavailable-settings-weekdays">{DAY_OPTIONS.map((day) =>
           <label key={day.value}><input type="checkbox" aria-label={`${day.label}曜日`} checked={draft.days.includes(day.value)}
-            onChange={(event) => changeDraft({ days: event.target.checked ? [...draft.days, day.value] : draft.days.filter((value) => value !== day.value) })} /><span>{day.label}</span></label>)}
+            onChange={(event) => changeDraft({ days: event.target.checked ? [...draft.days, day.value] : draft.days.filter((value) => value !== day.value) })} /><span><Check size={11} strokeWidth={3} aria-hidden="true" />{day.label}</span></label>)}
         </div>
       </fieldset>
 
@@ -152,16 +153,18 @@ export default function UnavailableTimeSettings({ open, rules, onChange, onClose
     <section className="unavailable-settings-saved" aria-labelledby={`${id}-saved-heading`}>
       <h3 id={`${id}-saved-heading`}>登録した時間<span>{rules.length}</span></h3>
       {rules.length ? <ul>{rules.map((rule) => <li key={rule.id} className={`${rule.enabled ? '' : 'disabled'}${editingId === rule.id ? ' editing' : ''}`}>
-        <input type="checkbox" className="unavailable-settings-enabled" checked={rule.enabled} aria-label={`${rule.label}を有効にする`}
-          onChange={(event) => { onChange(rules.map((item) => item.id === rule.id ? { ...item, enabled: event.target.checked } : item)); setMessage(`「${rule.label}」を${event.target.checked ? '有効' : '無効'}にしました。`); }} />
-        <div className="unavailable-settings-rule"><strong>{rule.label}</strong><span>{formatRuleDays(rule.days)}<span aria-hidden="true"> · </span>{formatRuleTime(rule)}{!rule.enabled && <span className="unavailable-settings-off">無効</span>}</span></div>
+        <label className="unavailable-settings-entry">
+          <input type="checkbox" className="unavailable-settings-enabled" checked={rule.enabled} aria-label={`${rule.label}を有効にする`}
+            onChange={(event) => { onChange(rules.map((item) => item.id === rule.id ? { ...item, enabled: event.target.checked } : item)); setMessage(`「${rule.label}」を${event.target.checked ? '有効' : '無効'}にしました。`); }} />
+          <span className="unavailable-settings-rule"><strong>{rule.label}</strong><span>{formatRuleDays(rule.days)}<span aria-hidden="true"> · </span>{formatRuleTime(rule)}{!rule.enabled && <span className="unavailable-settings-off">無効</span>}</span></span>
+        </label>
         <div className="unavailable-settings-rule-actions">
           <button type="button" aria-label={`${rule.label}を編集`} title="編集" onClick={() => editRule(rule)}><Pencil size={14} aria-hidden="true" /></button>
           <button type="button" aria-label={`${rule.label}を削除`} title="削除" onClick={() => removeRule(rule)}><Trash2 size={14} aria-hidden="true" /></button>
         </div>
-      </li>)}</ul> : <p className="unavailable-settings-empty">まだ登録されていません。<br />必要な時間だけ追加できます。</p>}
+      </li>)}</ul> : <p className="unavailable-settings-empty">まだ登録されていません。</p>}
     </section>
     <div className="unavailable-settings-status" role="status" aria-live="polite">{message}</div>
-    <footer className="unavailable-settings-footer">変更はその都度保存されます。時刻は1時間単位です。<br />祝日は自動判定しません。土日は曜日で指定できます。</footer>
+    <footer className="unavailable-settings-footer">平日（月〜金）の設定は祝日にも適用されます。</footer>
   </dialog>;
 }
