@@ -102,7 +102,7 @@ export default function UnavailableTimeSettings({ open, rules, onChange, onClose
     onCancel={(event) => { event.preventDefault(); onClose(); }}
     onClose={() => { if (open) onClose(); }}>
     <header className="unavailable-settings-heading">
-      <span className="unavailable-settings-symbol" aria-hidden="true"><Clock3 size={22} /></span>
+      <Clock3 className="unavailable-settings-symbol" size={19} strokeWidth={1.7} aria-hidden="true" />
       <h2 id={`${id}-heading`}>使えない時間</h2>
       <button type="button" className="unavailable-settings-close" aria-label="閉じる" title="閉じる" onClick={onClose}><X size={19} aria-hidden="true" /></button>
     </header>

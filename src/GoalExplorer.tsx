@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, ChevronRight, Circle, Folder, FolderOpen, Plus, Search, Sprout, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, FileText, Folder, FolderOpen, Plus, Search, X } from 'lucide-react';
 import type { Task } from './model';
 import './goal-explorer.css';
 
@@ -124,8 +124,8 @@ export default function GoalExplorer({ root, selectedId, onSelect, onAdd }: Prop
     const expandable = task.children.length > 0;
     const expanded = !!matching || !collapsed.has(task.id);
     const children = task.children.filter((child) => !matching || matching.has(child.id));
-    const Icon = task.completed ? Check : expandable ? expanded ? FolderOpen : Folder : Circle;
-    return <li key={task.id} style={{ '--tree-depth': entry.depth } as React.CSSProperties} data-on-path={selected.path.includes(task.id)}
+    const Icon = task.completed ? Check : expandable ? expanded ? FolderOpen : Folder : FileText;
+    return <li key={task.id} style={{ '--tree-depth': entry.depth } as React.CSSProperties}
       ref={(element) => { if (element) elements.current.set(task.id, element); else elements.current.delete(task.id); }}
       role="treeitem" aria-label={task.title} aria-selected={selected.task.id === task.id}
       aria-expanded={expandable ? expanded : undefined} aria-level={entry.depth + 1}
@@ -136,21 +136,21 @@ export default function GoalExplorer({ root, selectedId, onSelect, onAdd }: Prop
         {expandable ? <button className="goal-tree-fold" tabIndex={-1}
           aria-label={`${task.title}を${expanded ? '折りたたむ' : '展開'}`} disabled={!!matching}
           onClick={(event) => { event.stopPropagation(); toggle(task.id); focus(task.id, false); }}>
-          {expanded ? <ChevronDown size={14} strokeWidth={2.3} /> : <ChevronRight size={14} strokeWidth={2.3} />}
+          {expanded ? <ChevronDown size={14} strokeWidth={1.7} /> : <ChevronRight size={14} strokeWidth={1.7} />}
         </button> : <span className="goal-tree-fold-space" />}
-        <Icon className={`goal-tree-icon${!expandable && !task.completed ? ' leaf' : ''}`} size={16} strokeWidth={2} aria-hidden="true" />
+        <Icon className="goal-tree-icon" size={15} strokeWidth={1.6} aria-hidden="true" />
         <span className="goal-tree-name" title={task.title}>{task.title}</span>
         <button className="goal-tree-add" tabIndex={-1} aria-label={`${task.title}を分ける`}
-          onClick={(event) => { event.stopPropagation(); onAdd(task.id); }}><Plus size={15} strokeWidth={2.4} aria-hidden="true" /></button>
+          onClick={(event) => { event.stopPropagation(); onAdd(task.id); }}><Plus size={15} strokeWidth={1.8} aria-hidden="true" /></button>
       </div>
       {expanded && children.length > 0 && <ul role="group">{children.map(renderTask)}</ul>}
     </li>;
   }
 
   return <aside className="goal-explorer" aria-label="目標のエクスプローラー">
-    <header className="goal-explorer-heading"><span><Sprout size={19} strokeWidth={2.2} aria-hidden="true" />目標と作業</span></header>
-    <div className="goal-explorer-search"><Search size={16} strokeWidth={2.2} aria-hidden="true" /><input type="search" aria-label="作業を探す" placeholder="名前で探す" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" spellCheck={false} />{query && <button onClick={() => setQuery('')} aria-label="検索をクリア"><X size={14} strokeWidth={2.2} aria-hidden="true" /></button>}</div>
+    <header className="goal-explorer-heading"><h2>目標と作業</h2></header>
+    <div className="goal-explorer-search"><Search size={16} strokeWidth={1.7} aria-hidden="true" /><input type="search" aria-label="作業を探す" placeholder="名前で探す" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" spellCheck={false} />{query && <button onClick={() => setQuery('')} aria-label="検索をクリア"><X size={14} strokeWidth={1.7} aria-hidden="true" /></button>}</div>
     <div className="goal-explorer-scroll"><ul className="goal-tree" role="tree" aria-label="目標と作業">{renderTask(root)}</ul>{visible.length === 0 && <p className="goal-explorer-empty" role="status">見つかりませんでした。</p>}</div>
-    <footer className="goal-explorer-footer"><button className="goal-explorer-add" onClick={() => onAdd(selected.task.id)}><Plus size={17} strokeWidth={2.4} aria-hidden="true" />作業を追加</button><span title={`${selected.task.title}の下に追加`}>{selected.task.title}の下に追加</span></footer>
+    <footer className="goal-explorer-footer"><button className="goal-explorer-add" onClick={() => onAdd(selected.task.id)}><Plus size={17} strokeWidth={1.8} aria-hidden="true" />作業を追加</button><span title={`${selected.task.title}の下に追加`}>{selected.task.title}の下に追加</span></footer>
   </aside>;
 }

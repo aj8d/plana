@@ -54,11 +54,11 @@ test('単クリックでメモを切り替え、小さな手ぶれでは座標�
   await openPrototype(page);
   const before = await savedState(page);
   const start = await startDrag(page, 'screen-flow');
-  await expect(taskNode(page)).toHaveClass(/selected/);
+  await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(notes(page)).toHaveValue('先生のレビューに向けて、作業の内容と進め方を具体的にする。');
   await page.mouse.move(start.x + 2, start.y + 1);
   await page.mouse.up();
-  await expect(taskNode(page, 'screen-flow')).toHaveClass(/selected/);
+  await expect(taskNode(page, 'screen-flow')).toHaveAttribute('aria-pressed', 'true');
   await expect(notes(page)).toHaveValue('先生のレビューに向けて、画面のつながりを見直す。');
   expect((await savedState(page)).positions).toEqual(before.positions);
 });
@@ -70,13 +70,12 @@ test('別のノードをドラッグしてもメモを切り替えず、固定�
   const before = await worldPosition(page, 'screen-flow');
   const start = await startDrag(page, 'screen-flow');
   await page.mouse.move(start.x - 110, start.y + 90, { steps: 12 });
-  await expect(taskNode(page)).toHaveClass(/selected/);
+  await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(notes(page)).toHaveValue('先生のレビューに向けて、作業の内容と進め方を具体的にする。');
   await page.mouse.up();
   await expect.poll(async () => (await savedState(page)).positions['screen-flow']).not.toEqual(before);
-  await expect(taskNode(page)).toHaveClass(/selected/);
+  await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: '固定を解除', exact: true })).toHaveCount(0);
-  await expect(page.locator('.pin-mark')).toHaveCount(0);
   expect((await savedState(page)).hours).toEqual({ 'screen-flow': 9 });
   // The final relaxed coordinates, rather than a permanent pin, survive reopening.
   await expect.poll(async () => {
@@ -116,7 +115,7 @@ test('Escでドラッグを取り消すと位置・メモの選択・既存予�
   await page.mouse.up();
   expect(await worldPosition(page, 'screen-flow')).toEqual(before);
   expect(await savedState(page)).toEqual(savedBefore);
-  await expect(taskNode(page)).toHaveClass(/selected/);
+  await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   const next = await startDrag(page, 'screen-flow');
   await page.mouse.move(next.x - 80, next.y + 45, { steps: 7 });
   await page.mouse.up();
@@ -142,7 +141,7 @@ test('別ポインターのキャンセルは無視し、操作中のポイン�
   await graph.dispatchEvent('pointercancel', { pointerId: pointerId!, pointerType: 'mouse', isPrimary: true });
   expect(await worldPosition(page, 'screen-flow')).toEqual(before);
   expect(await savedState(page)).toEqual(savedBefore);
-  await expect(taskNode(page)).toHaveClass(/selected/);
+  await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.up();
 });
 
@@ -150,8 +149,7 @@ test('狭い幅でもメモと子タスクを入力でき、明示的な時刻�
   await page.setViewportSize({ width: 390, height: 844 });
   await openPrototype(page);
   await notes(page).fill('今日の確認事項を残す');
-  await expect(page.getByRole('textbox', { name: '子タスク名', exact: true })).toBeHidden();
-  await page.getByRole('button', { name: '分ける', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '子タスク名', exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: '子タスク名', exact: true }).fill('参考を1つ開く');
   await page.getByRole('button', { name: '子タスクを追加', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: '参考を1つ開くを完了', exact: true })).toBeVisible();
@@ -187,7 +185,7 @@ test('ドラッグ中は接続された近所が追従し、遠い枝は動か�
     return Math.hypot(near.x - beforeNear.x, near.y - beforeNear.y);
   }).toBeGreaterThan(1);
   expect(await worldPosition(page, 'distant-review')).toEqual(beforeFar);
-  await expect(taskNode(page)).toHaveClass(/selected/);
+  await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.up();
   await expect.poll(async () => (await savedState(page)).positions['wbs-assignees']).toBeDefined();
   await page.screenshot({ path: testInfo.outputPath('local-neighbors-adjust.png'), fullPage: true });

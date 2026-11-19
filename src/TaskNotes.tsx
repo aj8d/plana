@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
 import type { Task } from './model';
 import './task-notes.css';
@@ -19,10 +19,39 @@ export default function TaskNotes(props: TaskNotesProps) {
 
 function TaskNotesEditor({ task, onNoteChange, onToggleChild, onSelectChild, onAddChild }: TaskNotesProps) {
   const id = useId();
-  const [childrenOpen, setChildrenOpen] = useState(false);
   const [childTitle, setChildTitle] = useState('');
+  const noteInput = useRef<HTMLTextAreaElement>(null);
   const childInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
+
+  function fitNote() {
+    const input = noteInput.current;
+    if (!input) return;
+    const panel = input.closest<HTMLElement>('.interaction-inspector');
+    const scrollTop = panel?.scrollTop || 0;
+    input.style.height = '0px';
+    input.style.height = `${input.scrollHeight}px`;
+    // Measuring a shorter draft must not jump the whole pane while typing.
+    if (panel) panel.scrollTop = scrollTop;
+  }
+
+  useLayoutEffect(fitNote, [task.note]);
+
+  useLayoutEffect(() => {
+    const input = noteInput.current;
+    if (!input) return;
+    const panel = input.closest<HTMLElement>('.interaction-inspector');
+    if (panel) panel.scrollTop = 0;
+    let width = input.getBoundingClientRect().width;
+    const observer = new ResizeObserver(([entry]) => {
+      const nextWidth = entry!.contentRect.width;
+      if (nextWidth === width) return;
+      width = nextWidth;
+      fitNote();
+    });
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, []);
 
   function addChild(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,10 +65,9 @@ function TaskNotesEditor({ task, onNoteChange, onToggleChild, onSelectChild, onA
   return <div className="task-notes">
     <section className="task-notes-writing" aria-label="作業のメモ">
       <label htmlFor={`${id}-note`}>メモ</label>
-      <textarea id={`${id}-note`} value={task.note} onChange={(event) => onNoteChange(event.target.value)} placeholder="考えたことや、続きを書いておく…" />
+      <textarea ref={noteInput} id={`${id}-note`} rows={6} value={task.note} onChange={(event) => onNoteChange(event.target.value)} placeholder="メモを書く…" />
     </section>
-    <button type="button" className="task-notes-divide" aria-expanded={childrenOpen} aria-controls={`${id}-child-tasks`} onClick={() => setChildrenOpen((open) => !open)}><Plus size={16} strokeWidth={2.4} aria-hidden="true" />分ける</button>
-    <section id={`${id}-child-tasks`} className="task-notes-children" aria-labelledby={`${id}-children`} hidden={!childrenOpen}>
+    <section id={`${id}-child-tasks`} className="task-notes-children" aria-labelledby={`${id}-children`}>
       <h2 id={`${id}-children`}>子タスク</h2>
       {task.children.length > 0 ? <ul>
         {task.children.map((child) => <li key={child.id} className={child.completed ? 'is-complete' : ''}>

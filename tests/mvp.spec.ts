@@ -21,7 +21,7 @@ async function addUnder(page: Page, parent: string, title: string) {
   await page.getByRole('textbox', { name: '新しい作業名', exact: true }).fill(title);
   await page.getByRole('button', { name: '追加する', exact: true }).click();
   await expect(item(page, title)).toHaveAttribute('aria-selected', 'true');
-  await expect(graphNode(page, title)).toHaveClass(/selected/);
+  await expect(graphNode(page, title)).toHaveAttribute('aria-pressed', 'true');
   return (await graphNode(page, title).getAttribute('data-node-id'))!;
 }
 
@@ -60,7 +60,7 @@ test('目標を分けて名前を整え、明示的に今日の時刻を選び�
   await page.getByRole('textbox', { name: '作業名', exact: true }).fill('保存後の表示を確認する');
   await page.getByRole('button', { name: '変更する', exact: true }).click();
   await expect(item(page, '保存後の表示を確認する')).toHaveAttribute('aria-selected', 'true');
-  await expect(graphNode(page, '保存後の表示を確認する')).toHaveClass(/selected/);
+  await expect(graphNode(page, '保存後の表示を確認する')).toHaveAttribute('aria-pressed', 'true');
   await assignHour(page, 18);
   await expect(today).toContainText('保存後の表示を確認する');
   await expect(today).toContainText('18:00');
@@ -80,7 +80,7 @@ test('ツリーの選択がグラフへ連動し、グラフから選ぶと閉�
   await page.goto('/');
   await selectTreeItem(page, '画面遷移図の修正');
   await expect(item(page, '画面遷移図の修正')).toHaveAttribute('aria-selected', 'true');
-  await expect(graphNode(page, '画面遷移図の修正')).toHaveClass(/selected/);
+  await expect(graphNode(page, '画面遷移図の修正')).toHaveAttribute('aria-pressed', 'true');
   const graphBounds = (await page.getByLabel('ノードを動かすグラフ', { exact: true }).boundingBox())!;
   const selectedBounds = (await graphNode(page, '画面遷移図の修正').boundingBox())!;
   expect(selectedBounds.x + selectedBounds.width / 2).toBeGreaterThan(graphBounds.x);
@@ -94,7 +94,7 @@ test('ツリーの選択がグラフへ連動し、グラフから選ぶと閉�
   });
   await page.mouse.click(target.x, target.y);
   await expect(item(page, 'テスト内容を具体化する')).toHaveAttribute('aria-selected', 'true');
-  await expect(graphNode(page, 'テスト内容を具体化する')).toHaveClass(/selected/);
+  await expect(graphNode(page, 'テスト内容を具体化する')).toHaveAttribute('aria-pressed', 'true');
   await expect(item(page, 'WBSの修正')).toHaveAttribute('aria-expanded', 'true');
 });
 
@@ -110,14 +110,14 @@ test('深い作業を名前で探し、階層をキーボードでたどれる',
   await expect(item(page, 'WBSの修正')).toBeVisible();
   await expect(item(page, '画面遷移図の修正')).toHaveCount(0);
   await selectTreeItem(page, 'APIレビュー');
-  await expect(graphNode(page, 'APIレビュー')).toHaveClass(/selected/);
+  await expect(graphNode(page, 'APIレビュー')).toHaveAttribute('aria-pressed', 'true');
   await page.getByLabel('作業を探す', { exact: true }).fill('');
   await expect(item(page, 'APIレビュー')).toBeVisible();
   await item(page, 'APIレビュー').focus();
   if (await item(page, 'APIレビュー').getAttribute('aria-expanded') === 'false') await item(page, 'APIレビュー').press('ArrowRight');
   await item(page, 'APIレビュー').press('ArrowRight');
   await expect(item(page, '戻り先を確認する')).toHaveAttribute('aria-selected', 'true');
-  await expect(graphNode(page, '戻り先を確認する')).toHaveClass(/selected/);
+  await expect(graphNode(page, '戻り先を確認する')).toHaveAttribute('aria-pressed', 'true');
   await item(page, '戻り先を確認する').press('ArrowLeft');
   await expect(item(page, 'APIレビュー')).toHaveAttribute('aria-selected', 'true');
 });
@@ -152,7 +152,7 @@ test('狭い画面でもツリーで見つけてグラフへ戻れ、ページ�
   const close = page.getByRole('button', { name: '目標と作業を閉じる', exact: true });
   if (await close.isVisible()) await close.click();
   await expect(page.getByLabel('ノードを動かすグラフ', { exact: true })).toBeVisible();
-  await expect(graphNode(page, 'テスト内容を具体化する')).toHaveClass(/selected/);
+  await expect(graphNode(page, 'テスト内容を具体化する')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('plana-mvp-mobile.png'), fullPage: true });
 });
@@ -172,7 +172,7 @@ test('作業が増えても名前で探し、選んだ作業を読める大き�
   await page.getByLabel('作業を探す', { exact: true }).fill('6-6');
   await selectTreeItem(page, '確認する作業 6-6');
   const node = graphNode(page, '確認する作業 6-6');
-  await expect(node).toHaveClass(/selected/);
+  await expect(node).toHaveAttribute('aria-pressed', 'true');
   const label = await node.locator('.interaction-node-label').evaluate((element) => ({
     opacity: getComputedStyle(element).opacity,
     pixels: parseFloat(getComputedStyle(element).fontSize) * (element as SVGGraphicsElement).getScreenCTM()!.a,
@@ -213,12 +213,8 @@ test('メモパネルから子タスクを続けて追加でき、ツリー・�
   await page.goto('/');
   const panel = page.getByRole('complementary', { name: '選択中のノード', exact: true });
   const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
-  const split = panel.getByRole('button', { name: '分ける', exact: true });
-  await expect(input).toBeHidden();
-  await expect(page.getByRole('checkbox', { name: '担当者ごとに色を付けるを完了', exact: true })).toBeHidden();
-  await expect(split).toHaveAttribute('aria-expanded', 'false');
-  await split.click();
-  await expect(split).toHaveAttribute('aria-expanded', 'true');
+  await expect(input).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '担当者ごとに色を付けるを完了', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '子タスクを追加', exact: true })).toBeDisabled();
   await input.fill('参考を3つ開く');
   await input.press('Enter');
@@ -237,23 +233,17 @@ test('メモパネルから子タスクを続けて追加でき、ツリー・�
   expect(parent.completed).toBe(false);
   expect(parent.children.find((task) => task.title === '参考を3つ開く')!.completed).toBe(true);
   expect(parent.children.find((task) => task.title === '構成をメモする')!.completed).toBe(false);
-  await split.click();
-  await expect(input).toBeHidden();
-  await expect(done).toBeHidden();
-  await split.click();
   await expect(done).toBeChecked();
   await panel.getByRole('button', { name: '参考を3つ開く', exact: true }).click();
   await expect(item(page, '参考を3つ開く')).toHaveAttribute('aria-selected', 'true');
-  await expect(input).toBeHidden();
+  await expect(input).toBeVisible();
   await page.getByRole('textbox', { name: 'メモ', exact: true }).fill('最初の参考は学校の資料');
   await selectTreeItem(page, 'WBSの修正');
-  await expect(input).toBeHidden();
-  await split.click();
+  await expect(input).toBeVisible();
   await expect(done).toBeChecked();
   await done.uncheck();
   await page.reload();
-  await expect(input).toBeHidden();
-  await split.click();
+  await expect(input).toBeVisible();
   await expect(done).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: '構成をメモするを完了', exact: true })).not.toBeChecked();
 });
@@ -262,7 +252,6 @@ test('子タスク入力は日本語の変換確定で追加せず、切り替�
   await page.goto('/');
   const cdp = await page.context().newCDPSession(page);
   const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
-  await page.getByRole('button', { name: '分ける', exact: true }).click();
   await expect(input).toBeVisible();
   const originalCount = await page.locator('svg [data-node-id]').count();
   await input.focus();
@@ -276,8 +265,7 @@ test('子タスク入力は日本語の変換確定で追加せず、切り替�
   await expect(page.locator('svg [data-node-id]')).toHaveCount(originalCount + 1);
   await input.fill('未確定の下書き');
   await selectTreeItem(page, '画面遷移図の修正');
-  await expect(input).toBeHidden();
-  await page.getByRole('button', { name: '分ける', exact: true }).click();
+  await expect(input).toBeVisible();
   await expect(input).toHaveValue('');
   await expect(page.getByRole('button', { name: '子タスクを追加', exact: true })).toBeDisabled();
 });
@@ -294,16 +282,19 @@ test('メモの保存失敗は座標保存で隠さず、作業データを書�
       write.call(this, key, value);
     };
   }, WORKSPACE_KEY);
+  await page.getByRole('button', { name: 'メモを広げる' }).click();
   await memo.fill('まだ保存できていない変更');
   const warning = page.getByRole('alert');
+  await expect(warning).toBeVisible();
   await expect(warning).toContainText('このブラウザに保存できません');
+  await page.getByRole('button', { name: '元の表示に戻す' }).click();
   // A graph click also writes layout data; that success must not hide a note failure.
   const point = await graphNode(page, '画面遷移図の修正').evaluate((element) => {
     const screen = new DOMPoint(0, 0).matrixTransform((element as SVGGraphicsElement).getScreenCTM()!);
     return { x: screen.x, y: screen.y };
   });
   await page.mouse.click(point.x, point.y);
-  await expect(graphNode(page, '画面遷移図の修正')).toHaveClass(/selected/);
+  await expect(graphNode(page, '画面遷移図の修正')).toHaveAttribute('aria-pressed', 'true');
   await expect(warning).toContainText('このブラウザに保存できません');
   const old: Workspace = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), WORKSPACE_KEY);
   expect(findTask(old.root, 'wbs')!.note).toBe('保存済みのメモ');

@@ -1,138 +1,149 @@
 .interaction-surface {
-  --graph-paper: #f6f8f0;
+  --graph-paper: #fbfcfd;
   position: relative;
+  container-type: inline-size;
   overflow: hidden;
   background: var(--graph-paper);
   user-select: none;
 }
 .interaction-svg { display: block; cursor: grab; touch-action: none; }
 .interaction-svg:active, .interaction-node.dragged { cursor: grabbing; }
-.graph-paper-dot { fill: #d4ddcb; }
+.graph-paper-dot { fill: #dce2e9; }
 
 .interaction-links path {
   fill: none;
-  stroke: #c3cec2;
-  stroke-width: 2;
+  stroke: #b6c0cc;
+  stroke-width: 1;
   stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
-.interaction-links .from-selection { stroke: #93af96; }
-.interaction-links .on-path { stroke: var(--pl-forest, #245644); stroke-width: 3; }
+.interaction-links .from-selection { stroke: #8996a8; stroke-width: 1.25; }
+.interaction-links .on-path { stroke: var(--pl-ink); stroke-width: 2; }
 
-.interaction-node { --label-offset: 20px; cursor: grab; outline: none; }
-.interaction-node.ancestor { --label-offset: 24px; }
-.interaction-node.selected { --label-offset: 39px; }
+.interaction-node { --label-offset: 17px; cursor: grab; outline: none; }
+.interaction-node.ancestor { --label-offset: 19px; }
+.interaction-node.selected { --label-offset: 25px; }
 .node-touch-area { fill: transparent; }
 .node-halo {
-  fill: var(--pl-leaf-pale, #e1f6ce);
+  fill: var(--pl-soft);
   opacity: 0;
   pointer-events: none;
 }
 .interaction-node:is(:hover, :focus-visible, .dragged, .selected) .node-halo { opacity: 1; }
-.interaction-node:focus-visible .node-halo { stroke: var(--pl-focus, #256749); stroke-width: 2.5; stroke-dasharray: 3 3; }
+.interaction-node.selected .node-halo { fill: var(--pl-paper); stroke: #657487; stroke-width: 1.25; }
+.interaction-node:focus-visible .node-halo { fill: var(--pl-paper); stroke: var(--pl-focus); stroke-width: 2.5; stroke-dasharray: 3 2; }
 .node-mark { pointer-events: none; }
-.node-dot {
-  fill: color-mix(in srgb, var(--branch-color) 46%, white);
-  stroke: color-mix(in srgb, var(--branch-color) 62%, #153e34);
-  stroke-width: 2;
-}
-.node-core { fill: color-mix(in srgb, var(--branch-color) 35%, #194235); }
-.node-symbol { fill: none; stroke: #345345; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.node-goal .node-dot { fill: #ffe4a8; stroke: #a77a39; }
-.node-goal .node-symbol { stroke: #785623; }
-.node-body { fill: var(--pl-leaf, #a0df65); stroke: var(--pl-forest, #245644); stroke-width: 2.4; stroke-linejoin: round; }
-.node-eye { fill: var(--pl-forest, #245644); }
+.node-dot { fill: var(--pl-paper); stroke: #6b788a; stroke-width: 1.75; }
+.node-goal .node-dot { fill: #e4e9ef; stroke: #536174; }
+.interaction-node.selected .node-dot { fill: var(--pl-ink); stroke: var(--pl-ink); }
+.node-check { fill: none; stroke: var(--pl-muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.interaction-node.selected .node-check { stroke: var(--pl-paper); }
 
 .interaction-node-label {
   transform: translateX(var(--label-offset));
-  fill: var(--pl-ink, #263e32);
+  fill: #364153;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   paint-order: stroke;
   stroke: var(--graph-paper);
-  stroke-width: 5px;
+  stroke-width: 4px;
   stroke-linejoin: round;
 }
 .interaction-node[data-label-left=true] .interaction-node-label {
   transform: translateX(calc(-1 * var(--label-offset)));
   text-anchor: end;
 }
-.interaction-node.ancestor .interaction-node-label { font-weight: 750; }
-.interaction-node.selected .interaction-node-label { fill: var(--pl-forest, #245644); font-size: 17px; font-weight: 800; }
-.interaction-node.distant .interaction-node-label { fill: var(--pl-muted, #577063); }
-.interaction-node.completed .node-dot { fill: #e1e7dc; stroke: #889689; }
+.interaction-node.ancestor .interaction-node-label { fill: var(--pl-ink); font-weight: 600; }
+.interaction-node.selected .interaction-node-label { font-size: 16px; font-weight: 700; }
+.interaction-node.distant .interaction-node-label { fill: var(--pl-muted); }
 .interaction-node.completed .interaction-node-label { fill: var(--pl-muted); stroke: none; text-decoration: line-through; text-decoration-thickness: 1px; }
 .compact-labels .interaction-node.distant:not(:hover, :focus-visible, .ancestor) .interaction-node-label { opacity: 0; pointer-events: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .node-planarian { animation: graph-select .26s ease-out both; }
-  .node-halo { transition: opacity .15s; }
-}
-@keyframes graph-select {
-  0% { transform: scale(.72, .85); }
-  55% { transform: scale(1.09, .94); }
-  100% { transform: scale(1); }
+  .node-halo { transition: opacity .12s ease-out; }
 }
 
 .interaction-zoom {
   position: absolute;
-  left: 20px;
-  bottom: 20px;
+  left: 16px;
+  bottom: 16px;
   display: inline-flex;
   gap: 2px;
   align-items: center;
-  padding: 4px;
-  border: 1.5px solid var(--pl-line, #cbd8ca);
-  border-radius: 16px;
-  background: var(--pl-paper, #fffffb);
-  box-shadow: 0 2px 0 var(--pl-shadow, #cbd8c6);
+  padding: 3px;
+  border: 1px solid var(--pl-line);
+  border-radius: 8px;
+  background: var(--pl-paper);
+  box-shadow: 0 1px 3px #0f172a0d;
 }
 .interaction-zoom button {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border-radius: 11px;
-  color: var(--pl-forest, #245644);
+  border-radius: 5px;
+  color: var(--pl-muted);
 }
-.interaction-zoom button:hover { background: var(--pl-leaf-pale, #e1f6ce); }
-.interaction-zoom button:active { background: var(--pl-leaf, #a0df65); }
-.interaction-zoom > span { min-width: 34px; color: var(--pl-muted, #577063); text-align: center; font: 700 11px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.interaction-zoom button:nth-last-child(2) { position: relative; margin-left: 5px; }
-.interaction-zoom button:nth-last-child(2)::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: -4px; width: 1px; background: var(--pl-line, #cbd8ca); }
+.interaction-zoom button:hover { background: var(--pl-soft); color: var(--pl-ink); }
+.interaction-zoom button:active { background: #e1e7ef; }
+.interaction-zoom > span {
+  min-width: 36px;
+  color: var(--pl-muted);
+  text-align: center;
+  font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.interaction-zoom button:nth-last-child(2) { position: relative; margin-left: 6px; }
+.interaction-zoom button:nth-last-child(2)::before { content: ''; position: absolute; top: 7px; bottom: 7px; left: -5px; width: 1px; background: var(--pl-line); }
 .is-dragging .interaction-zoom { opacity: 0; pointer-events: none; }
+
 .interaction-message {
   position: absolute;
   left: 50%;
-  bottom: 78px;
+  bottom: 64px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 13px;
+  gap: 8px;
+  width: max-content;
   max-width: min(380px, calc(100% - 24px));
-  border: 1.5px solid var(--pl-line, #cbd8ca);
-  border-radius: 12px;
-  color: var(--pl-forest, #245644);
-  background: var(--pl-paper, #fffffb);
+  padding: 8px 12px;
+  border: 1px solid var(--pl-line);
+  border-radius: 8px;
+  color: var(--pl-muted);
+  background: var(--pl-paper);
   font-size: 12px;
-  text-align: center;
-  line-height: 1.6;
+  line-height: 1.5;
   pointer-events: none;
   opacity: 0;
 }
 .interaction-message.shown { opacity: 1; }
-.interaction-storage-error { position: absolute; left: 16px; right: 16px; bottom: 78px; padding: 12px; border: 1.5px solid #d6af84; border-radius: 12px; color: #744c2e; background: #fff2dd; font-size: 12px; }
-@media (max-width: 700px) {
+.interaction-storage-error {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+  padding: 12px;
+  border: 1px solid #dbada9;
+  border-radius: 8px;
+  background: #fff6f5;
+  color: #8a352e;
+  font-size: 12px;
+}
+
+@container (max-width: 500px) {
   .node-touch-area { r: 10px; stroke: transparent; stroke-width: 34px; vector-effect: non-scaling-stroke; }
   .interaction-node .interaction-node-label, .interaction-node[data-label-left=true] .interaction-node-label {
-    transform: translateY(calc(14px + var(--compact-type)));
+    transform: translateY(calc(9px + var(--compact-type)));
     text-anchor: middle;
     font-size: var(--compact-type);
   }
-  .interaction-node.selected .interaction-node-label { font-size: calc(var(--compact-type) + 3px); }
-  .interaction-zoom { left: 12px; bottom: 12px; }
-  .interaction-zoom button { width: 30px; height: 30px; }
-  .interaction-message { bottom: 65px; width: max-content; }
+  .interaction-node.selected .interaction-node-label { font-size: calc(var(--compact-type) + 2px); }
+  .interaction-zoom { left: 10px; bottom: 10px; }
 }

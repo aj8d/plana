@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type PointerEvent as React
 import { forceLink, type Simulation } from 'd3-force';
 import { createInteractionSimulation } from './interaction-layout';
 import TaskNotes from './TaskNotes';
-import { Check, ChevronRight, Crosshair, Expand, Flag, FolderTree, Minus, Pencil, Plus, SlidersHorizontal, Timer, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Crosshair, Expand, FileText, Maximize2, Minimize2, Minus, PanelLeft, PanelRight, Pencil, Plus, SlidersHorizontal, Timer, Trash2, X } from 'lucide-react';
+import { PaneDivider, useWorkspacePanes } from './workspace-panes';
 import { addChild, findTask, getTaskPath, readWorkspace, STORAGE_KEY, toggleTask, updateTask, type Task } from './model';
 import { makePhysicsGraph, type PhysicsLink, type PhysicsNode } from './physics';
 import { formatHour, INTERACTION_STORAGE_KEY, readInteraction, type Point, type SavedInteraction } from './clock-interaction';
@@ -37,7 +38,6 @@ function linkCurve({ source, target }: PhysicsLink) {
   return `M ${x1} ${y1} Q ${(x1 + x2) / 2 - dy * bend} ${(y1 + y2) / 2 + dx * bend} ${x2} ${y2}`;
 }
 
-const branchColors = ['#86b779', '#81abc6', '#dca673', '#b29cc7'];
 const graphemes = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 
 function graphCaption(title: string) {
@@ -47,17 +47,10 @@ function graphCaption(title: string) {
 }
 
 function NodeMark({ selected, root, completed }: { selected: boolean; root: boolean; completed: boolean }) {
-  if (selected) return <g className="node-mark node-planarian" aria-hidden="true">
-    <path className="node-body" d="M-23-4C-25-10-22-16-17-14L-10-11C-6-12-1-12 4-9C10-5 17-7 22-11C26-14 27-11 25-6C21 5 10 13-3 13C-14 14-23 7-23-4Z" />
-    <ellipse className="node-eye" cx="-16" cy="-1.5" rx="2.3" ry="3.1" />
-    <ellipse className="node-eye" cx="-9" cy="-3" rx="2.3" ry="3.1" />
-  </g>;
   return <g className={`node-mark${root ? ' node-goal' : ''}`} aria-hidden="true">
-    {root ? <rect className="node-dot" x="-16" y="-16" width="32" height="32" rx="11" />
-      : <circle className="node-dot" r="11" />}
-    {completed ? <path className="node-symbol" d="m-5 0 3 3 7-7" />
-      : root ? <path className="node-symbol" d="M-5 8V-7c4-3 6 2 12-1v8c-5 3-8-2-12 1" />
-      : <circle className="node-core" r="3.25" />}
+    {root ? <rect className="node-dot" x="-8" y="-8" width="16" height="16" rx="2.5" transform="rotate(45)" />
+      : <circle className="node-dot" r={selected ? 10 : 7.5} />}
+    {completed && <path className="node-check" d="m-3.5 0 2.3 2.4 4.7-5" />}
   </g>;
 }
 
@@ -93,6 +86,14 @@ export default function InteractionPrototype() {
   const unavailableRef = useRef(unavailableRules);
   const [unavailableOpen, setUnavailableOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const panes = useWorkspacePanes();
+  const [memoExpanded, setMemoExpanded] = useState(false);
+  const treeToggle = useRef<HTMLButtonElement>(null);
+  const treeVisible = !memoExpanded && (panes.treeDocked ? panes.treeOpen : drawerOpen);
+  const drawerVisible = treeVisible && !panes.treeDocked;
+  const treeToggleLabel = treeVisible ? '目標と作業を閉じる' : '目標と作業を開く';
+  const memoToggleLabel = panes.memoOpen ? 'メモを閉じる' : 'メモを開く';
+  const expandLabel = memoExpanded ? '元の表示に戻す' : 'メモを広げる';
   const [editor, setEditor] = useState<'add' | 'rename' | null>(null);
   const [editValue, setEditValue] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -104,15 +105,12 @@ export default function InteractionPrototype() {
   const selectedPath = getTaskPath(workspace.root, selectedTask.id);
   const pathIds = new Set(selectedPath.map((task) => task.id));
   const nearIds = new Set([selectedTask.id, ...selectedTask.children.map((task) => task.id), ...selectedPath.slice(-2).map((task) => task.id)]);
-  const branchColor = new Map<string, string>();
   const completedIds = new Set<string>();
-  function colorBranch(task: Task, color: string) {
-    branchColor.set(task.id, color);
+  function collectCompleted(task: Task) {
     if (task.completed) completedIds.add(task.id);
-    task.children.forEach((child) => colorBranch(child, color));
+    task.children.forEach(collectCompleted);
   }
-  if (workspace.root.completed) completedIds.add(workspace.root.id);
-  workspace.root.children.forEach((task, index) => colorBranch(task, branchColors[index % branchColors.length]!));
+  collectCompleted(workspace.root);
   const unavailableToday = blockedHours(unavailableRules, new Date());
 
   function saveUnavailableRules(rules: UnavailableRule[]) {
@@ -252,6 +250,7 @@ export default function InteractionPrototype() {
     let firstSize = true;
     const observer = new ResizeObserver(([entry]) => {
       const next = { width: entry!.contentRect.width, height: entry!.contentRect.height };
+      if (!next.width || !next.height) return;
       const previous = sizeRef.current;
       if (!firstSize && next.width === previous.width && next.height === previous.height) return;
       cancelRef.current();
@@ -278,6 +277,20 @@ export default function InteractionPrototype() {
   }, []);
 
   useEffect(() => { if (editor) editInput.current?.focus(); }, [editor]);
+  useEffect(() => {
+    if (panes.treeDocked) setDrawerOpen(false);
+  }, [panes.treeDocked]);
+  useEffect(() => {
+    if (!drawerVisible) return;
+    function dismissDrawer(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false);
+        treeToggle.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', dismissDrawer);
+    return () => window.removeEventListener('keydown', dismissDrawer);
+  }, [drawerVisible]);
   useEffect(() => {
     const trail = breadcrumb.current;
     if (trail) trail.scrollLeft = trail.scrollWidth;
@@ -335,6 +348,7 @@ export default function InteractionPrototype() {
   }
 
   function startAdd(parentId: string) {
+    panes.setMemoOpen(true);
     focusNode(parentId); setEditor('add'); setEditValue('');
   }
 
@@ -470,18 +484,28 @@ export default function InteractionPrototype() {
 
   return <div className="interaction-app mvp-app">
     <header className="interaction-header">
-      <button type="button" className="mvp-tree-toggle" aria-label="目標と作業を開く" aria-expanded={drawerOpen} aria-controls="mvp-sidebar" onClick={() => setDrawerOpen((open) => !open)}><FolderTree size={20} aria-hidden="true" /></button>
+      <button ref={treeToggle} type="button" className="mvp-panel-toggle" aria-label={treeToggleLabel} title={treeToggleLabel} aria-expanded={treeVisible} aria-controls="mvp-sidebar"
+        onClick={() => {
+          setMemoExpanded(false);
+          if (panes.treeDocked) panes.setTreeOpen(!treeVisible);
+          else setDrawerOpen(!treeVisible);
+        }}><PanelLeft size={18} aria-hidden="true" /></button>
       <nav ref={breadcrumb} className="mvp-stage-context" aria-label="選択中の作業の道筋">
         {selectedPath.map((task, index) => <span key={task.id}>
           {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
           <button type="button" onClick={() => focusNode(task.id)} aria-current={task.id === selectedTask.id ? 'page' : undefined} title={task.title}>
-            {index === 0 && <Flag className="mvp-goal-flag" size={17} aria-hidden="true" />}
             <span>{task.title}</span>
           </button>
         </span>)}
       </nav>
-      <button type="button" className="mvp-timer" aria-label="今日の時間" title="今日の時間" popoverTarget="mvp-today">
-        <Timer size={20} aria-hidden="true" />
+      <button type="button" className="mvp-panel-toggle mvp-memo-toggle" aria-label={memoToggleLabel} title={memoToggleLabel} aria-expanded={panes.memoOpen} aria-controls="mvp-memo"
+        onClick={() => {
+          panes.setMemoOpen(!panes.memoOpen);
+          setMemoExpanded(false);
+          setDrawerOpen(false);
+        }}><PanelRight size={18} aria-hidden="true" /></button>
+      <button type="button" className="mvp-timer" aria-label="今日の時間" title="今日の時間" popoverTarget="mvp-today" onClick={() => setDrawerOpen(false)}>
+        <Timer size={18} aria-hidden="true" />
       </button>
       <section id="mvp-today" className="mvp-today" aria-label="今日の時間" popover="auto"
         onToggle={(event) => { if (event.target === event.currentTarget && event.newState === 'closed') setScheduleMessage(''); }}>
@@ -517,63 +541,75 @@ export default function InteractionPrototype() {
         <UnavailableTimeSettings open={unavailableOpen} rules={unavailableRules} onChange={saveUnavailableRules} onClose={() => setUnavailableOpen(false)} />
       </section>
     </header>
-    <div className="mvp-layout">
-      {drawerOpen && <button className="mvp-sidebar-backdrop" aria-label="目標と作業を閉じる" onClick={() => setDrawerOpen(false)} />}
-      <aside id="mvp-sidebar" className={`mvp-sidebar${drawerOpen ? ' open' : ''}`}>
+    <div ref={panes.layoutRef} className="mvp-layout" data-memo-expanded={memoExpanded} data-memo-open={panes.memoOpen}
+      style={{ '--tree-width': `${panes.treeWidth}px`, '--memo-width': `${panes.memoWidth}px` } as React.CSSProperties}>
+      {drawerVisible && <button className="mvp-sidebar-backdrop" tabIndex={-1} aria-label="ツリーの外側を閉じる" onClick={() => { setDrawerOpen(false); treeToggle.current?.focus(); }} />}
+      <aside id="mvp-sidebar" className="mvp-sidebar" hidden={!treeVisible}>
         <GoalExplorer root={workspace.root} selectedId={selectedTask.id} onSelect={focusNode} onAdd={startAdd} />
       </aside>
-    <div ref={surface} className={`interaction-surface${draggedId ? ' is-dragging' : ''}`}>
-      <svg ref={svg} className={`interaction-svg${nodes.current.length > 30 || zoom < 65 ? ' compact-labels' : ''}`} width="100%" height="100%" aria-label="ノードを動かすグラフ"
-        style={{ '--compact-type': `${Math.min(36, Math.max(14, 1100 / zoom))}px` } as React.CSSProperties}
-        onPointerDown={(event) => {
-          if (event.button !== 0 || dragState.current || panState.current) return;
-          panState.current = { pointerId: event.pointerId, cursor: localPoint(event.clientX, event.clientY), viewport: { ...viewport.current } };
-          svg.current!.setPointerCapture(event.pointerId);
-        }} onPointerMove={pointerMove} onPointerUp={pointerUp}
-        onPointerCancel={(event) => { if (dragState.current?.pointerId === event.pointerId || panState.current?.pointerId === event.pointerId) cancelGesture(); }}
-        onLostPointerCapture={(event) => { if (dragState.current?.pointerId === event.pointerId || panState.current?.pointerId === event.pointerId) cancelGesture(); }}>
-        <defs>
-          <pattern id="interaction-grid" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle className="graph-paper-dot" cx="2" cy="2" r="1" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#interaction-grid)" />
-        <g ref={layer} className="interaction-viewport" transform={`translate(${viewport.current.x},${viewport.current.y}) scale(${viewport.current.k})`}>
-          <g className="interaction-links">{links.current.map((link, index) => {
-            const sourceId = String(endId(link.source)), targetId = String(endId(link.target));
-            const onPath = pathIds.has(sourceId) && pathIds.has(targetId);
-            return <path key={targetId} className={onPath ? 'on-path' : sourceId === selected ? 'from-selection' : undefined}
-              d={linkCurve(link)} ref={(element) => { if (element) edgeElements.current.set(index, element); }} />;
-          })}</g>
-          {nodes.current.map((node) => <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${draggedId === node.id ? ' dragged' : ''}${completedIds.has(node.id) ? ' completed' : ''}`} style={{ '--branch-color': branchColor.get(node.id) || '#eeb869' } as React.CSSProperties} data-node-id={node.id} data-label-left={labelOnLeft(node)} aria-pressed={selected === node.id} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
-            onPointerDown={(event) => beginNodeDrag(event, node)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focusNode(node.id); } }}>
-            <title>{node.title}</title>
-            <circle className="node-touch-area" r="26" />
-            <circle className="node-halo" r={selected === node.id ? 32 : 22} />
-            <NodeMark selected={selected === node.id} root={node.depth === 0} completed={completedIds.has(node.id)} />
-            <text className="interaction-node-label" y="5">{graphCaption(node.title)}</text>
-          </g>)}
-        </g>
-      </svg>
+      {treeVisible && panes.treeDocked && <PaneDivider {...panes.treeDivider} controls="mvp-sidebar" />}
+      <div ref={surface} className={`interaction-surface${draggedId ? ' is-dragging' : ''}`} hidden={memoExpanded} inert={drawerVisible}>
+        <svg ref={svg} className={`interaction-svg${nodes.current.length > 30 || zoom < 65 ? ' compact-labels' : ''}`} width="100%" height="100%" aria-label="ノードを動かすグラフ"
+          style={{ '--compact-type': `${Math.min(36, Math.max(14, 1100 / zoom))}px` } as React.CSSProperties}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || dragState.current || panState.current) return;
+            panState.current = { pointerId: event.pointerId, cursor: localPoint(event.clientX, event.clientY), viewport: { ...viewport.current } };
+            svg.current!.setPointerCapture(event.pointerId);
+          }} onPointerMove={pointerMove} onPointerUp={pointerUp}
+          onPointerCancel={(event) => { if (dragState.current?.pointerId === event.pointerId || panState.current?.pointerId === event.pointerId) cancelGesture(); }}
+          onLostPointerCapture={(event) => { if (dragState.current?.pointerId === event.pointerId || panState.current?.pointerId === event.pointerId) cancelGesture(); }}>
+          <defs>
+            <pattern id="interaction-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <circle className="graph-paper-dot" cx="2" cy="2" r=".8" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#interaction-grid)" />
+          <g ref={layer} className="interaction-viewport" transform={`translate(${viewport.current.x},${viewport.current.y}) scale(${viewport.current.k})`}>
+            <g className="interaction-links">{links.current.map((link, index) => {
+              const sourceId = String(endId(link.source)), targetId = String(endId(link.target));
+              const onPath = pathIds.has(sourceId) && pathIds.has(targetId);
+              return <path key={targetId} className={onPath ? 'on-path' : sourceId === selected ? 'from-selection' : undefined}
+                d={linkCurve(link)} ref={(element) => { if (element) edgeElements.current.set(index, element); }} />;
+            })}</g>
+            {nodes.current.map((node) => <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${draggedId === node.id ? ' dragged' : ''}${completedIds.has(node.id) ? ' completed' : ''}`} data-node-id={node.id} data-label-left={labelOnLeft(node)} aria-pressed={selected === node.id} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
+              onPointerDown={(event) => beginNodeDrag(event, node)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focusNode(node.id); } }}>
+              <title>{node.title}</title>
+              <circle className="node-touch-area" r="26" />
+              <circle className="node-halo" r="16.5" />
+              <NodeMark selected={selected === node.id} root={node.depth === 0} completed={completedIds.has(node.id)} />
+              <text className="interaction-node-label" y="5">{graphCaption(node.title)}</text>
+            </g>)}
+          </g>
+        </svg>
 
-      <div className="interaction-zoom"><button aria-label="縮小" onClick={() => zoomBy(.85)}><Minus size={15} /></button><span>{zoom}%</span><button aria-label="拡大" onClick={() => zoomBy(1.15)}><Plus size={15} /></button><button aria-label="選択中を表示" title="選択中を表示" onClick={() => focusNode(selectedTask.id)}><Crosshair size={15} /></button><button aria-label="全体を見る" title="全体を見る" onClick={fitAll}><Expand size={15} /></button></div>
-      <div className={`interaction-message${message ? ' shown' : ''}`} role="status" aria-live="polite">{message && <Check size={14} />}{message}</div>
-      {storageError && <div className="interaction-storage-error" role="alert">このブラウザに保存できません。閉じる前に保存設定と空き容量を確認してください。</div>}
-    </div>
-      <aside className="interaction-inspector" aria-label="選択中のノード">
-        <header className="mvp-note-heading">
-          <h2>{selectedTask.title}</h2>
-          <div className="mvp-node-actions">
-            <button type="button" aria-label="名前を変える" title="名前を変える" onClick={() => { setEditValue(selectedTask.title); setEditor('rename'); }}><Pencil size={16} aria-hidden="true" /></button>
-            {selectedTask.id !== workspace.root.id && <button type="button" className="mvp-remove-task" aria-label="削除する" title="削除する" onClick={() => setConfirmDelete(true)}><Trash2 size={16} aria-hidden="true" /></button>}
-          </div>
-        </header>
-        {editor && <form className="mvp-edit-form" onSubmit={submitEdit}><label htmlFor="mvp-edit-title">{editor === 'add' ? 'この作業を、どんな一歩に分けますか？' : '作業の名前'}</label><input ref={editInput} id="mvp-edit-title" aria-label={editor === 'add' ? '新しい作業名' : '作業名'} value={editValue} onChange={(event) => setEditValue(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} maxLength={160} placeholder="例：必要な資料を3つ開く" autoComplete="off" /><div><button type="button" onClick={() => setEditor(null)}>キャンセル</button><button type="submit" disabled={!editValue.trim()}>{editor === 'add' ? '追加する' : '変更する'}</button></div></form>}
-        <TaskNotes task={selectedTask}
-          onNoteChange={(note) => saveRoot(updateTask(rootRef.current, selectedTask.id, (task) => ({ ...task, note })))}
-          onToggleChild={(id) => saveRoot(toggleTask(rootRef.current, id))}
-          onSelectChild={focusNode} onAddChild={addSelectedChild} />
+        <div className="interaction-zoom"><button aria-label="縮小" onClick={() => zoomBy(.85)}><Minus size={15} /></button><span>{zoom}%</span><button aria-label="拡大" onClick={() => zoomBy(1.15)}><Plus size={15} /></button><button aria-label="選択中を表示" title="選択中を表示" onClick={() => focusNode(selectedTask.id)}><Crosshair size={15} /></button><button aria-label="全体を見る" title="全体を見る" onClick={fitAll}><Expand size={15} /></button></div>
+        <div className={`interaction-message${message ? ' shown' : ''}`} role="status" aria-live="polite">{message && <Check size={14} />}{message}</div>
+      </div>
+      {panes.memoOpen && !memoExpanded && !panes.stacked && <PaneDivider {...panes.memoDivider} controls="mvp-memo" />}
+      <aside id="mvp-memo" className="interaction-inspector" aria-label="選択中のノード" hidden={!panes.memoOpen} inert={drawerVisible}>
+        <div className="mvp-note-tab">
+          <span><FileText size={15} aria-hidden="true" />メモ</span>
+          <button type="button" aria-label={expandLabel} title={expandLabel} aria-pressed={memoExpanded}
+            onClick={() => setMemoExpanded(!memoExpanded)}>
+            {memoExpanded ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
+          </button>
+        </div>
+        <div className="mvp-document">
+          <header className="mvp-note-heading">
+            <h2>{selectedTask.title}</h2>
+            <div className="mvp-node-actions">
+              <button type="button" aria-label="名前を変える" title="名前を変える" onClick={() => { setEditValue(selectedTask.title); setEditor('rename'); }}><Pencil size={16} aria-hidden="true" /></button>
+              {selectedTask.id !== workspace.root.id && <button type="button" className="mvp-remove-task" aria-label="削除する" title="削除する" onClick={() => setConfirmDelete(true)}><Trash2 size={16} aria-hidden="true" /></button>}
+            </div>
+          </header>
+          {editor && <form className="mvp-edit-form" onSubmit={submitEdit}><label htmlFor="mvp-edit-title">{editor === 'add' ? 'この作業を、どんな一歩に分けますか？' : '作業の名前'}</label><input ref={editInput} id="mvp-edit-title" aria-label={editor === 'add' ? '新しい作業名' : '作業名'} value={editValue} onChange={(event) => setEditValue(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }} maxLength={160} placeholder="例：必要な資料を3つ開く" autoComplete="off" /><div><button type="button" onClick={() => setEditor(null)}>キャンセル</button><button type="submit" disabled={!editValue.trim()}>{editor === 'add' ? '追加する' : '変更する'}</button></div></form>}
+          <TaskNotes task={selectedTask}
+            onNoteChange={(note) => saveRoot(updateTask(rootRef.current, selectedTask.id, (task) => ({ ...task, note })))}
+            onToggleChild={(id) => saveRoot(toggleTask(rootRef.current, id))}
+            onSelectChild={focusNode} onAddChild={addSelectedChild} />
+        </div>
       </aside>
+      {storageError && <div className="interaction-storage-error" role="alert">このブラウザに保存できません。閉じる前に保存設定と空き容量を確認してください。</div>}
     </div>
     <dialog ref={deleteDialog} className="mvp-delete-dialog" aria-labelledby="delete-heading" onCancel={() => setConfirmDelete(false)}><h2 id="delete-heading">この作業を削除しますか？</h2><p>「{selectedTask.title}」{selectedTask.children.length > 0 ? 'と、その下のすべての作業' : ''}を削除します。位置と時刻も削除されます。</p><div><button onClick={() => setConfirmDelete(false)}>キャンセル</button><button className="confirm-remove" onClick={removeSelected}>削除する</button></div></dialog>
   </div>;
