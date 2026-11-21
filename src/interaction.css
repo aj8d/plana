@@ -1,25 +1,22 @@
 .interaction-surface {
-  --graph-paper: #fbfcfd;
   position: relative;
   container-type: inline-size;
   overflow: hidden;
-  background: var(--graph-paper);
+  background: var(--pl-canvas);
   user-select: none;
 }
 .interaction-svg { display: block; cursor: grab; touch-action: none; }
 .interaction-svg:active, .interaction-node.dragged { cursor: grabbing; }
-.graph-paper-dot { fill: #dce2e9; }
-
 .interaction-links path {
   fill: none;
-  stroke: #b6c0cc;
+  stroke: #cbd5e1;
   stroke-width: 1;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
-.interaction-links .from-selection { stroke: #8996a8; stroke-width: 1.25; }
-.interaction-links .on-path { stroke: var(--pl-ink); stroke-width: 2; }
+.interaction-links .from-selection { stroke: #94a3b8; stroke-width: 1.25; }
+.interaction-links .on-path { stroke: var(--pl-accent); stroke-width: 2; }
 
 .interaction-node { --label-offset: 17px; cursor: grab; outline: none; }
 .interaction-node.ancestor { --label-offset: 19px; }
@@ -31,22 +28,22 @@
   pointer-events: none;
 }
 .interaction-node:is(:hover, :focus-visible, .dragged, .selected) .node-halo { opacity: 1; }
-.interaction-node.selected .node-halo { fill: var(--pl-paper); stroke: #657487; stroke-width: 1.25; }
+.interaction-node.selected .node-halo { fill: var(--pl-accent-soft); stroke: #bae6fd; stroke-width: 1.25; }
 .interaction-node:focus-visible .node-halo { fill: var(--pl-paper); stroke: var(--pl-focus); stroke-width: 2.5; stroke-dasharray: 3 2; }
 .node-mark { pointer-events: none; }
-.node-dot { fill: var(--pl-paper); stroke: #6b788a; stroke-width: 1.75; }
-.node-goal .node-dot { fill: #e4e9ef; stroke: #536174; }
-.interaction-node.selected .node-dot { fill: var(--pl-ink); stroke: var(--pl-ink); }
+.node-dot { fill: var(--pl-paper); stroke: #64748b; stroke-width: 1.5; }
+.node-goal .node-dot { fill: #e2e8f0; stroke: #475569; }
+.interaction-node.selected .node-dot { fill: var(--pl-accent); stroke: var(--pl-accent); }
 .node-check { fill: none; stroke: var(--pl-muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .interaction-node.selected .node-check { stroke: var(--pl-paper); }
 
 .interaction-node-label {
   transform: translateX(var(--label-offset));
-  fill: #364153;
+  fill: #334155;
   font-size: 14px;
   font-weight: 500;
   paint-order: stroke;
-  stroke: var(--graph-paper);
+  stroke: var(--pl-canvas);
   stroke-width: 4px;
   stroke-linejoin: round;
 }

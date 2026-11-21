@@ -184,7 +184,7 @@ test('終日使えない日は時刻選択を無効にし、既存予定とメ�
   await expect(page.getByRole('button', { name: '割り当てる', exact: true })).toBeDisabled();
   await expect(page.getByText('今日は選べる時刻がありません。', { exact: true })).toBeVisible();
   await expect(today(page)).toContainText('使えない時間と重なっています');
-  await page.getByRole('searchbox', { name: '作業を探す', exact: true }).click();
+  await page.keyboard.press('Escape');
   await expect(today(page)).toBeHidden();
   await page.getByRole('textbox', { name: 'メモ', exact: true }).fill('翌日に再開するための手がかり');
   await showManualTime(page);

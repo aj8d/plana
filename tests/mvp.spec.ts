@@ -56,9 +56,10 @@ test('目標を分けて名前を整え、明示的に今日の時刻を選び�
   await page.getByRole('textbox', { name: 'メモ', exact: true }).click();
   await expect(today).toBeHidden();
   const childId = await addUnder(page, 'WBSの修正', 'テストの期待結果を書く');
-  await page.getByRole('button', { name: '名前を変える', exact: true }).click();
-  await page.getByRole('textbox', { name: '作業名', exact: true }).fill('保存後の表示を確認する');
-  await page.getByRole('button', { name: '変更する', exact: true }).click();
+  const title = page.getByRole('textbox', { name: '作業名', exact: true });
+  await expect(title).toHaveValue('テストの期待結果を書く');
+  await title.fill('保存後の表示を確認する');
+  await title.press('Enter');
   await expect(item(page, '保存後の表示を確認する')).toHaveAttribute('aria-selected', 'true');
   await expect(graphNode(page, '保存後の表示を確認する')).toHaveAttribute('aria-pressed', 'true');
   await assignHour(page, 18);
@@ -98,28 +99,65 @@ test('ツリーの選択がグラフへ連動し、グラフから選ぶと閉�
   await expect(item(page, 'WBSの修正')).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('深い作業を名前で探し、階層をキーボードでたどれる', async ({ page }) => {
+test('メモのタイトルは直接編集でき、日本語変換・空欄・作業切り替えで既存の名前を失わない', async ({ page }) => {
+  await page.goto('/');
+  const title = page.getByRole('textbox', { name: '作業名', exact: true });
+  const memo = page.getByRole('textbox', { name: 'メモ', exact: true });
+  await expect(title).toHaveValue('WBSの修正');
+  const cdp = await page.context().newCDPSession(page);
+  await title.fill('');
+  const composed = '修正範囲の確認';
+  await cdp.send('Input.imeSetComposition', { text: composed, selectionStart: composed.length, selectionEnd: composed.length });
+  await title.press('Enter');
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue(composed);
+  await expect(item(page, 'WBSの修正')).toHaveAttribute('aria-selected', 'true');
+  await cdp.send('Input.insertText', { text: composed });
+  await title.press('Enter');
+  await expect(memo).toBeFocused();
+  await expect(graphNode(page, '修正範囲の確認')).toHaveAttribute('aria-pressed', 'true');
+  await title.fill('   ');
+  await memo.click();
+  await expect(title).toHaveValue('修正範囲の確認');
+  await title.fill('WBSの最終確認');
+  await selectTreeItem(page, '画面遷移図の修正');
+  await expect(title).toHaveValue('画面遷移図の修正');
+  await expect(item(page, 'WBSの最終確認')).toBeVisible();
+  await title.fill('画面のつながりを見直す');
+  await page.reload();
+  await expect(graphNode(page, 'WBSの最終確認')).toBeVisible();
+  await selectTreeItem(page, '画面のつながりを見直す');
+  await expect(title).toHaveValue('画面のつながりを見直す');
+});
+
+test('深い階層の枝をキーボードで開き、親子の作業をたどれる', async ({ page }) => {
   const workspace = createInitialWorkspace();
   workspace.root = addChild(workspace.root, 'wbs-tests', 'APIレビュー', 'api-review');
   workspace.root = addChild(workspace.root, 'api-review', '戻り先を確認する', 'return-target');
   await seed(page, workspace);
   await page.goto('/');
-  await page.getByRole('button', { name: 'WBSの修正を折りたたむ', exact: true }).click();
-  await page.getByLabel('作業を探す', { exact: true }).fill('api');
-  await expect(item(page, 'APIレビュー')).toBeVisible();
-  await expect(item(page, 'WBSの修正')).toBeVisible();
-  await expect(item(page, '画面遷移図の修正')).toHaveCount(0);
-  await selectTreeItem(page, 'APIレビュー');
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  const parent = item(page, 'テスト内容を具体化する');
+  await parent.focus();
+  await parent.press('ArrowLeft');
+  await expect(parent).toHaveAttribute('aria-expanded', 'false');
+  await expect(item(page, 'APIレビュー')).toHaveCount(0);
+  await parent.press('ArrowRight');
+  await expect(parent).toHaveAttribute('aria-expanded', 'true');
+  await parent.press('ArrowRight');
+  await expect(item(page, 'APIレビュー')).toBeFocused();
   await expect(graphNode(page, 'APIレビュー')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByLabel('作業を探す', { exact: true }).fill('');
-  await expect(item(page, 'APIレビュー')).toBeVisible();
-  await item(page, 'APIレビュー').focus();
-  if (await item(page, 'APIレビュー').getAttribute('aria-expanded') === 'false') await item(page, 'APIレビュー').press('ArrowRight');
   await item(page, 'APIレビュー').press('ArrowRight');
   await expect(item(page, '戻り先を確認する')).toHaveAttribute('aria-selected', 'true');
   await expect(graphNode(page, '戻り先を確認する')).toHaveAttribute('aria-pressed', 'true');
   await item(page, '戻り先を確認する').press('ArrowLeft');
   await expect(item(page, 'APIレビュー')).toHaveAttribute('aria-selected', 'true');
+  await expect(item(page, 'APIレビュー')).toBeFocused();
+  await page.keyboard.press('Tab');
+  const add = page.getByRole('button', { name: 'APIレビューを分ける', exact: true });
+  await expect(add).toBeFocused();
+  await add.press('Enter');
+  await expect(page.getByRole('textbox', { name: '新しい作業名', exact: true })).toBeFocused();
 });
 
 test('枝の削除を確認でき、子と予定を片付けながら無関係な作業は保持する', async ({ page }) => {
@@ -157,7 +195,7 @@ test('狭い画面でもツリーで見つけてグラフへ戻れ、ページ�
   await page.screenshot({ path: testInfo.outputPath('plana-mvp-mobile.png'), fullPage: true });
 });
 
-test('作業が増えても名前で探し、選んだ作業を読める大きさで表示できる', async ({ page }) => {
+test('作業が増えてもツリーの末尾を選ぶとグラフで読める大きさに表示する', async ({ page }) => {
   const workspace = createInitialWorkspace();
   workspace.root.children = [];
   for (let branch = 0; branch < 6; branch++) {
@@ -169,8 +207,10 @@ test('作業が増えても名前で探し、選んだ作業を読める大き�
   await page.goto('/');
   await page.getByRole('button', { name: '全体を見る', exact: true }).click();
   await expect(page.locator('[data-node-id]')).toHaveCount(43);
-  await page.getByLabel('作業を探す', { exact: true }).fill('6-6');
-  await selectTreeItem(page, '確認する作業 6-6');
+  const root = item(page, workspace.root.title);
+  await root.focus();
+  await root.press('End');
+  await expect(item(page, '確認する作業 6-6')).toBeFocused();
   const node = graphNode(page, '確認する作業 6-6');
   await expect(node).toHaveAttribute('aria-pressed', 'true');
   const label = await node.locator('.interaction-node-label').evaluate((element) => ({

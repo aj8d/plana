@@ -32,6 +32,24 @@ async function worldPosition(page: Page, id = 'wbs') {
   });
 }
 
+// The selected WBS branch has a single edge from the goal to WBS. Read the
+// edge and both nodes in the same frame while the simulation is running.
+async function expectStraightWbsEdge(page: Page) {
+  const edge = page.locator('.interaction-links .on-path');
+  await expect.poll(() => edge.evaluate((element) => {
+    const link = element as SVGGeometryElement;
+    const center = (id: string) => link.ownerSVGElement!.querySelector<SVGGElement>(`[data-node-id="${id}"]`)!.transform.baseVal.consolidate()!.matrix;
+    const from = center('graduation'), to = center('wbs');
+    const length = link.getTotalLength();
+    const start = link.getPointAtLength(0), end = link.getPointAtLength(length);
+    return Math.max(
+      Math.hypot(start.x - from.e, start.y - from.f),
+      Math.hypot(end.x - to.e, end.y - to.f),
+      Math.abs(length - Math.hypot(to.e - from.e, to.f - from.f)),
+    );
+  })).toBeLessThan(0.01);
+}
+
 async function screenPosition(page: Page, id = 'wbs') {
   return taskNode(page, id).evaluate((element) => {
     const point = new DOMPoint(0, 0).matrixTransform((element as SVGGraphicsElement).getScreenCTM()!);
@@ -169,13 +187,14 @@ test('狭い幅でもメモと子タスクを入力でき、明示的な時刻�
   await page.screenshot({ path: testInfo.outputPath('notes-mobile.png'), fullPage: true });
 });
 
-test('ドラッグ中は接続された近所が追従し、遠い枝は動かさない', async ({ page }, testInfo) => {
+test('ドラッグ中も親子を直線で結び、接続された近所が追従して遠い枝は動かない', async ({ page }, testInfo) => {
   const workspace = createInitialWorkspace();
   workspace.root = addChild(workspace.root, 'wbs-tests', '離れたレビュー作業', 'distant-review');
   await page.addInitScript(({ key, data }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data));
   }, { key: WORKSPACE_KEY, data: workspace });
   await openPrototype(page, {}, { ...positions, 'distant-review': { x: 380, y: 250 } });
+  await expectStraightWbsEdge(page);
   const beforeNear = await worldPosition(page, 'wbs');
   const beforeFar = await worldPosition(page, 'distant-review');
   const start = await startDrag(page, 'wbs-assignees');
@@ -184,6 +203,7 @@ test('ドラッグ中は接続された近所が追従し、遠い枝は動か�
     const near = await worldPosition(page, 'wbs');
     return Math.hypot(near.x - beforeNear.x, near.y - beforeNear.y);
   }).toBeGreaterThan(1);
+  await expectStraightWbsEdge(page);
   expect(await worldPosition(page, 'distant-review')).toEqual(beforeFar);
   await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.up();

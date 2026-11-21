@@ -1,10 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronRight, Plus } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { Plus } from 'lucide-react';
 import type { Task } from './model';
 import './task-notes.css';
 
 type TaskNotesProps = {
   task: Task;
+  noteInput: RefObject<HTMLTextAreaElement | null>;
   onNoteChange: (note: string) => void;
   onToggleChild: (id: string) => void;
   onSelectChild: (id: string) => void;
@@ -17,10 +18,9 @@ export default function TaskNotes(props: TaskNotesProps) {
   return <TaskNotesEditor key={props.task.id} {...props} />;
 }
 
-function TaskNotesEditor({ task, onNoteChange, onToggleChild, onSelectChild, onAddChild }: TaskNotesProps) {
+function TaskNotesEditor({ task, noteInput, onNoteChange, onToggleChild, onSelectChild, onAddChild }: TaskNotesProps) {
   const id = useId();
   const [childTitle, setChildTitle] = useState('');
-  const noteInput = useRef<HTMLTextAreaElement>(null);
   const childInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
 
@@ -72,7 +72,7 @@ function TaskNotesEditor({ task, onNoteChange, onToggleChild, onSelectChild, onA
       {task.children.length > 0 ? <ul>
         {task.children.map((child) => <li key={child.id} className={child.completed ? 'is-complete' : ''}>
           <input type="checkbox" checked={child.completed} aria-label={`${child.title}を完了`} onChange={() => onToggleChild(child.id)} />
-          <button type="button" onClick={() => onSelectChild(child.id)} className="task-notes-open"><span>{child.title}</span><ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" /></button>
+          <button type="button" onClick={() => onSelectChild(child.id)} className="task-notes-open">{child.title}</button>
         </li>)}
       </ul> : null}
       <form className="task-notes-add" onSubmit={addChild}>
