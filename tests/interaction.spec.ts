@@ -68,6 +68,90 @@ async function startDrag(page: Page, id = 'wbs') {
   return point;
 }
 
+async function openFocusTree(page: Page) {
+  await page.clock.install();
+  await openPrototype(page);
+  await page.getByRole('button', { name: '目標と作業を開く', exact: true }).click();
+  await page.getByRole('button', { name: '拡大', exact: true }).click({ clickCount: 2 });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+}
+
+function selectInTree(page: Page, title: string) {
+  return page.getByRole('treeitem', { name: title, exact: true }).locator(':scope > .goal-tree-row').dispatchEvent('click');
+}
+
+function cameraAt(page: Page, id: string) {
+  return taskNode(page, id).evaluate(element => {
+    const node = element as SVGGElement;
+    const matrix = node.getScreenCTM()!;
+    const area = node.ownerSVGElement!.getBoundingClientRect();
+    return {
+      x: matrix.e, y: matrix.f, zoom: matrix.a,
+      distance: Math.hypot(matrix.e - (area.left + area.width / 2), matrix.f - (area.top + area.height * .46)),
+    };
+  });
+}
+
+test('ツリーの選択は今の倍率から滑らかに移動し、途中で別の作業を選び直せる', async ({ page }) => {
+  await openFocusTree(page);
+  const saved = await savedState(page);
+  const before = await cameraAt(page, 'screen-flow');
+  expect(before.zoom).toBeGreaterThan(1.2);
+  await selectInTree(page, '画面遷移図の修正');
+  expect(await cameraAt(page, 'screen-flow')).toEqual(before);
+  await page.clock.runFor(128);
+  const mid = await cameraAt(page, 'screen-flow');
+  expect(mid.distance).toBeGreaterThan(1);
+  expect(mid.distance).toBeLessThan(before.distance - 1);
+  const nextStart = await cameraAt(page, 'wbs-assignees');
+  await selectInTree(page, '担当者ごとに色を付ける');
+  expect(await cameraAt(page, 'wbs-assignees')).toEqual(nextStart);
+  await page.clock.runFor(1000);
+  const end = await cameraAt(page, 'wbs-assignees');
+  expect(end.distance).toBeLessThan(1);
+  expect(end.zoom).toBe(before.zoom);
+  expect(await savedState(page)).toEqual(saved);
+});
+
+test('移動中にズームや余白のドラッグをしても選択中のノードへ引き戻されない', async ({ page }) => {
+  await openFocusTree(page);
+  await selectInTree(page, '画面遷移図の修正');
+  await page.clock.runFor(112);
+  const mid = await cameraAt(page, 'screen-flow');
+  await page.locator('.interaction-svg').dispatchEvent('wheel', { deltaY: 150, clientX: mid.x, clientY: mid.y });
+  const manual = await cameraAt(page, 'screen-flow');
+  expect(manual.zoom).toBeLessThan(mid.zoom);
+  expect(manual.distance).toBeGreaterThan(1);
+  await page.clock.runFor(1000);
+  expect(await cameraAt(page, 'screen-flow')).toEqual(manual);
+
+  await selectInTree(page, '担当者ごとに色を付ける');
+  await page.clock.runFor(96);
+  const area = (await page.locator('.interaction-svg').boundingBox())!;
+  const beforePan = await cameraAt(page, 'wbs-assignees');
+  await page.mouse.move(area.x + 12, area.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 82, area.y + 52);
+  await page.mouse.up();
+  const panned = await cameraAt(page, 'wbs-assignees');
+  expect(panned.x - beforePan.x).toBeCloseTo(70);
+  expect(panned.y - beforePan.y).toBeCloseTo(40);
+  await page.clock.runFor(1000);
+  expect(await cameraAt(page, 'wbs-assignees')).toEqual(panned);
+});
+
+test('動きを減らす設定では選択したノードへ即時に移り、倍率を保つ', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openFocusTree(page);
+  const before = await cameraAt(page, 'screen-flow');
+  await selectInTree(page, '画面遷移図の修正');
+  const end = await cameraAt(page, 'screen-flow');
+  expect(end.distance).toBeLessThan(1);
+  expect(end.zoom).toBe(before.zoom);
+  await page.clock.runFor(1000);
+  expect(await cameraAt(page, 'screen-flow')).toEqual(end);
+});
+
 test('作業名は移動や選択でノードの右側からずれず、狭い全体表示にも収まる', async ({ page }) => {
   await openPrototype(page);
   const node = taskNode(page, 'wbs');

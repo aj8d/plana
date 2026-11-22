@@ -37,6 +37,7 @@ function linkPath({ source, target }: PhysicsLink) {
 }
 
 const graphemes = new Intl.Segmenter('ja', { granularity: 'grapheme' });
+const branchColors = ['#768e79', '#728da0', '#a18a72', '#92849e'] as const;
 
 function graphCaption(title: string) {
   if (title.length <= 18) return title;
@@ -44,10 +45,9 @@ function graphCaption(title: string) {
   return characters.length > 18 ? characters.slice(0, 17).join('') + '…' : title;
 }
 
-function NodeMark({ selected, root, completed }: { selected: boolean; root: boolean; completed: boolean }) {
-  return <g className={`node-mark${root ? ' node-goal' : ''}`} aria-hidden="true">
-    {root ? <rect className="node-dot" x="-8" y="-8" width="16" height="16" rx="2.5" transform="rotate(45)" />
-      : <circle className="node-dot" r={selected ? 10 : 7.5} />}
+function NodeMark({ root, completed, color }: { root: boolean; completed: boolean; color: string }) {
+  return <g className="node-mark" aria-hidden="true">
+    <circle className="node-dot" r={root ? 11 : 9} fill={color} />
     {completed && <path className="node-check" d="m-3.5 0 2.3 2.4 4.7-5" />}
   </g>;
 }
@@ -74,6 +74,7 @@ export default function InteractionPrototype() {
   const dragState = useRef<NodeDrag | null>(null);
   const panState = useRef<{ pointerId: number; cursor: Point; viewport: Viewport } | null>(null);
   const viewport = useRef<Viewport>({ x: 500, y: 280, k: 1 });
+  const focusFrame = useRef<number | null>(null);
   const [zoom, setZoom] = useState(100);
   const [message, setMessage] = useState('');
   const [storageErrors, setStorageErrors] = useState({ workspace: false, interaction: false, unavailability: false });
@@ -108,12 +109,16 @@ export default function InteractionPrototype() {
   const selectedPath = getTaskPath(workspace.root, selectedTask.id);
   const pathIds = new Set(selectedPath.map((task) => task.id));
   const nearIds = new Set([selectedTask.id, ...selectedTask.children.map((task) => task.id), ...selectedPath.slice(-2).map((task) => task.id)]);
-  const completedIds = new Set<string>();
-  function collectCompleted(task: Task) {
-    if (task.completed) completedIds.add(task.id);
-    task.children.forEach(collectCompleted);
-  }
-  collectCompleted(workspace.root);
+  const graphTasks = useMemo(() => {
+    const tasks = new Map<string, { completed: boolean; color: string }>();
+    function visit(task: Task, color: string) {
+      tasks.set(task.id, { completed: task.completed, color });
+      task.children.forEach(child => visit(child, color));
+    }
+    tasks.set(workspace.root.id, { completed: workspace.root.completed, color: '#64748b' });
+    workspace.root.children.forEach((child, index) => visit(child, branchColors[index % branchColors.length]!));
+    return tasks;
+  }, [workspace.root]);
   const unavailableToday = blockedHours(unavailableRules, new Date());
 
   function saveUnavailableRules(rules: UnavailableRule[]) {
@@ -133,15 +138,49 @@ export default function InteractionPrototype() {
     links.current.forEach((link, index) => edgeElements.current.get(index)?.setAttribute('d', linkPath(link)));
   }
 
-  function sizeCompactLabels(scale: number) {
-    svg.current?.style.setProperty('--compact-type', `${Math.min(36, Math.max(14, 11 / scale))}px`);
+  function sizeLabels(scale: number) {
+    svg.current?.style.setProperty('--graph-label-size', `${Math.max(14, 11 / scale)}px`);
   }
 
   function paintViewport(value: Viewport) {
+    if (value.k !== viewport.current.k) {
+      sizeLabels(value.k);
+      setZoom(Math.round(value.k * 100));
+    }
     viewport.current = value;
-    sizeCompactLabels(value.k);
     layer.current?.setAttribute('transform', `translate(${value.x},${value.y}) scale(${value.k})`);
-    setZoom(Math.round(value.k * 100));
+  }
+
+  function stopFocusPan() {
+    if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
+    focusFrame.current = null;
+  }
+
+  function panToNode(node: PhysicsNode) {
+    const start = viewport.current;
+    const destination = () => ({
+      x: sizeRef.current.width * .5 - (node.x ?? 0) * start.k,
+      y: sizeRef.current.height * .46 - (node.y ?? 0) * start.k,
+      k: start.k,
+    });
+    const target = destination();
+    const distance = Math.hypot(target.x - start.x, target.y - start.y);
+    if (distance < 1 || surface.current?.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      paintViewport(target);
+      return;
+    }
+    const duration = Math.min(720, 240 + distance * .55);
+    let started: number | undefined;
+    function advance(time: number) {
+      started ??= time;
+      const t = Math.min(1, (time - started) / duration);
+      const eased = t * t * (3 - 2 * t);
+      // A newly added node can still be settling as the camera approaches it.
+      const target = destination();
+      paintViewport({ x: start.x + (target.x - start.x) * eased, y: start.y + (target.y - start.y) * eased, k: start.k });
+      focusFrame.current = t < 1 ? requestAnimationFrame(advance) : null;
+    }
+    focusFrame.current = requestAnimationFrame(advance);
   }
 
   function localPoint(clientX: number, clientY: number): Point {
@@ -212,6 +251,7 @@ export default function InteractionPrototype() {
   }
 
   function cancelGesture() {
+    stopFocusPan();
     const active = dragState.current;
     dragState.current = null;
     if (active) {
@@ -258,16 +298,18 @@ export default function InteractionPrototype() {
       if (!next.width || !next.height) return;
       const previous = sizeRef.current;
       if (!firstSize && next.width === previous.width && next.height === previous.height) return;
-      cancelRef.current();
+      if (dragState.current || panState.current) cancelRef.current();
       sizeRef.current = next; setSize(next);
       if (firstSize) {
         frameGraph(1);
         firstSize = false;
-      } else paintViewport({ ...viewport.current, x: viewport.current.x + (next.width - previous.width) / 2, y: viewport.current.y + (next.height - previous.height) * .4 });
+      } else if (focusFrame.current === null) {
+        paintViewport({ ...viewport.current, x: viewport.current.x + (next.width - previous.width) / 2, y: viewport.current.y + (next.height - previous.height) * .4 });
+      }
     });
     observer.observe(surface.current!);
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && (dragState.current || panState.current)) {
+      if (event.key === 'Escape' && (dragState.current || panState.current || focusFrame.current !== null)) {
         event.preventDefault();
         cancelRef.current();
       }
@@ -278,12 +320,16 @@ export default function InteractionPrototype() {
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       if (dragState.current || panState.current) return;
+      stopFocusPan();
       const point = localPoint(event.clientX, event.clientY), world = worldPoint(point);
       const k = Math.max(.45, Math.min(2, viewport.current.k * Math.exp(-event.deltaY * .0015)));
       paintViewport({ x: point.x - world.x * k, y: point.y - world.y * k, k });
     };
     element.addEventListener('wheel', wheel, { passive: false });
-    return () => { clearInterval(interval); observer.disconnect(); simulation.stop(); sim.current = null; window.removeEventListener('keydown', keydown); window.removeEventListener('blur', blur); element.removeEventListener('wheel', wheel); };
+    return () => {
+      stopFocusPan(); clearInterval(interval); observer.disconnect(); simulation.stop(); sim.current = null;
+      window.removeEventListener('keydown', keydown); window.removeEventListener('blur', blur); element.removeEventListener('wheel', wheel);
+    };
   }, []);
 
   useEffect(() => { if (addingTask) addInput.current?.focus(); }, [addingTask]);
@@ -321,10 +367,7 @@ export default function InteractionPrototype() {
   function focusNode(id: string) {
     cancelGesture(); setSelected(id); setAddingTask(false); setDrawerOpen(false);
     const node = nodes.current.find((item) => item.id === id);
-    if (node) {
-      const k = Math.max(.85, Math.min(1.2, viewport.current.k));
-      paintViewport({ x: sizeRef.current.width * .5 - (node.x || 0) * k, y: sizeRef.current.height * .46 - (node.y || 0) * k, k });
-    }
+    if (node) panToNode(node);
   }
 
   function synchronizeGraph(root: Task) {
@@ -378,8 +421,7 @@ export default function InteractionPrototype() {
     cancelGesture();
     const id = crypto.randomUUID();
     saveRoot(addChild(rootRef.current, selectedTask.id, value, id));
-    setSelected(id); setAddingTask(false);
-    requestAnimationFrame(() => focusNode(id));
+    focusNode(id);
     setMessage('作業を追加しました。');
   }
 
@@ -390,8 +432,7 @@ export default function InteractionPrototype() {
     const root = updateTask(rootRef.current, parent.id, (task) => ({ ...task, children: task.children.filter((child) => child.id !== selectedTask.id) }));
     const alive = new Set(makePhysicsGraph(root, root.id, 'all').nodes.map((node) => node.id));
     persist({ ...savedRef.current, positions: Object.fromEntries(Object.entries(savedRef.current.positions).filter(([id]) => alive.has(id))), hours: Object.fromEntries(Object.entries(savedRef.current.hours).filter(([id]) => alive.has(id))) });
-    saveRoot(root); setConfirmDelete(false); setAddingTask(false); setSelected(parent.id);
-    requestAnimationFrame(() => focusNode(parent.id));
+    saveRoot(root); setConfirmDelete(false); focusNode(parent.id);
     setMessage('作業と、その下の作業を削除しました。');
   }
 
@@ -402,19 +443,20 @@ export default function InteractionPrototype() {
     if (!graph) return;
     const top = height < 450 ? 25 : 76, bottom = height < 450 ? 62 : 74;
     const availableHeight = Math.max(1, height - top - bottom);
-    const fitScale = (bounds: DOMRect) => Math.min(maxScale, Math.max(1, width - 32) / bounds.width, availableHeight / bounds.height);
-    // On narrow canvases labels grow as the graph zooms out. Starting at their
-    // largest size gives a fit that can safely expand, with room on the right.
-    const compact = width <= 500;
-    if (compact) sizeCompactLabels(0);
-    let bounds = graph.getBBox();
+    const availableWidth = Math.max(1, width - 32);
+    // Labels keep a minimum screen size. Measure them at the candidate zoom,
+    // so framing large or widely spaced graphs also includes their right edges.
+    const measure = (scale: number) => {
+      sizeLabels(scale);
+      return graph.getBBox();
+    };
+    let k = maxScale;
+    let bounds = measure(k);
     if (!bounds.width || !bounds.height) return;
-    let k = fitScale(bounds);
-    if (compact) {
-      sizeCompactLabels(k);
-      k = fitScale(graph.getBBox());
-      sizeCompactLabels(k);
-      bounds = graph.getBBox();
+    for (let pass = 0; pass < 8; pass++) {
+      if (bounds.width * k <= availableWidth + 1 && bounds.height * k <= availableHeight + 1) break;
+      k = Math.min(availableWidth / bounds.width, availableHeight / bounds.height);
+      bounds = measure(k);
     }
     paintViewport({
       x: width / 2 - (bounds.x + bounds.width / 2) * k,
@@ -424,11 +466,13 @@ export default function InteractionPrototype() {
   }
 
   function fitAll() {
+    stopFocusPan();
     if (!dragState.current) frameGraph(1.1);
   }
 
   function beginNodeDrag(event: ReactPointerEvent<SVGGElement>, node: PhysicsNode) {
     if (event.button !== 0 || dragState.current || panState.current) return;
+    stopFocusPan();
     event.preventDefault(); event.stopPropagation();
     const origin = localPoint(event.clientX, event.clientY);
     const gesture = { id: node.id, pointerId: event.pointerId, origin, moved: false };
@@ -508,6 +552,7 @@ export default function InteractionPrototype() {
 
   function zoomBy(factor: number) {
     if (dragState.current) return;
+    stopFocusPan();
     const { width, height } = sizeRef.current, view = viewport.current;
     const point = { x: width / 2, y: height / 2 }, world = worldPoint(point);
     const k = Math.max(.45, Math.min(2, view.k * factor));
@@ -584,6 +629,7 @@ export default function InteractionPrototype() {
         <svg ref={svg} className={`interaction-svg${nodes.current.length > 30 || zoom < 65 ? ' compact-labels' : ''}`} width="100%" height="100%" aria-label="ノードを動かすグラフ"
           onPointerDown={(event) => {
             if (event.button !== 0 || dragState.current || panState.current) return;
+            stopFocusPan();
             panState.current = { pointerId: event.pointerId, cursor: localPoint(event.clientX, event.clientY), viewport: { ...viewport.current } };
             svg.current!.setPointerCapture(event.pointerId);
           }} onPointerMove={pointerMove} onPointerUp={pointerUp}
@@ -596,13 +642,16 @@ export default function InteractionPrototype() {
               return <path key={targetId} className={onPath ? 'on-path' : sourceId === selected ? 'from-selection' : undefined}
                 d={linkPath(link)} ref={(element) => { if (element) edgeElements.current.set(index, element); }} />;
             })}</g>
-            {nodes.current.map((node) => <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${draggedId === node.id ? ' dragged' : ''}${completedIds.has(node.id) ? ' completed' : ''}`} data-node-id={node.id} aria-pressed={selected === node.id} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
-              onPointerDown={(event) => beginNodeDrag(event, node)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focusNode(node.id); } }}>
-              <circle className="node-touch-area" r="26" />
-              <circle className="node-halo" r="16.5" />
-              <NodeMark selected={selected === node.id} root={node.depth === 0} completed={completedIds.has(node.id)} />
-              <text className="interaction-node-label" x="24" y="0" dominantBaseline="central">{graphCaption(node.title)}</text>
-            </g>)}
+            {nodes.current.map((node) => {
+              const { color, completed } = graphTasks.get(node.id)!;
+              return <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${draggedId === node.id ? ' dragged' : ''}${completed ? ' completed' : ''}`} data-node-id={node.id} aria-pressed={selected === node.id} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
+                onPointerDown={(event) => beginNodeDrag(event, node)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focusNode(node.id); } }}>
+                <circle className="node-touch-area" r="26" />
+                <circle className="node-halo" r="16.5" />
+                <NodeMark root={node.depth === 0} color={color} completed={completed} />
+                <text className="interaction-node-label" x="24" y="0" dominantBaseline="central">{graphCaption(node.title)}</text>
+              </g>;
+            })}
           </g>
         </svg>
 
