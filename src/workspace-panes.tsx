@@ -6,14 +6,14 @@ type PaneSettings = {
   treeOpen: boolean;
   memoOpen: boolean;
   treeWidth: number;
-  memoWidth: number;
+  memoWidth: number | null;
   lastResized: Pane;
 };
 
 const storageKey = 'plana.panes.v1';
 const limits = { tree: { min: 190, max: 440 }, memo: { min: 260, max: 800 } };
 const defaultSettings: PaneSettings = {
-  treeOpen: true, memoOpen: true, treeWidth: 245, memoWidth: 380, lastResized: 'tree',
+  treeOpen: false, memoOpen: true, treeWidth: 245, memoWidth: null, lastResized: 'tree',
 };
 const graphMinWidth = 260;
 const dividerWidth = 12;
@@ -25,7 +25,7 @@ function clamp(value: number, min: number, max: number) {
 function readWidth(value: unknown, pane: Pane) {
   return typeof value === 'number' && Number.isFinite(value)
     ? clamp(value, limits[pane].min, limits[pane].max)
-    : defaultSettings[`${pane}Width`];
+    : null;
 }
 
 function loadSettings(): PaneSettings {
@@ -35,7 +35,7 @@ function loadSettings(): PaneSettings {
     return {
       treeOpen: typeof raw.treeOpen === 'boolean' ? raw.treeOpen : defaultSettings.treeOpen,
       memoOpen: typeof raw.memoOpen === 'boolean' ? raw.memoOpen : defaultSettings.memoOpen,
-      treeWidth: readWidth(raw.treeWidth, 'tree'),
+      treeWidth: readWidth(raw.treeWidth, 'tree') ?? defaultSettings.treeWidth,
       memoWidth: readWidth(raw.memoWidth, 'memo'),
       lastResized: raw.lastResized === 'memo' ? 'memo' : 'tree',
     };
@@ -56,7 +56,8 @@ function sizesFor(settings: PaneSettings, width: number, treeVisible: boolean, m
   const maxTree = clamp(available - (memoVisible ? limits.memo.min : 0), limits.tree.min, limits.tree.max);
   const maxMemo = clamp(available - (treeVisible ? limits.tree.min : 0), limits.memo.min, limits.memo.max);
   let tree = Math.min(settings.treeWidth, maxTree);
-  let memo = Math.min(settings.memoWidth, maxMemo);
+  const preferredMemo = settings.memoWidth ?? clamp(width / 3, limits.memo.min, 448);
+  let memo = Math.min(preferredMemo, maxMemo);
   if (treeVisible && memoVisible && tree + memo > available) {
     // Preserve the width the user last adjusted when both preferences cannot fit.
     if (settings.lastResized === 'tree') memo = Math.max(limits.memo.min, available - tree);
@@ -74,7 +75,7 @@ type DividerOptions = {
   onCancel: () => void;
 };
 
-export function useWorkspacePanes() {
+export function useWorkspacePanes(timelineOpen = false) {
   const layoutRef = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState(loadSettings);
   const [preview, setPreview] = useState<{ pane: Pane; value: number } | null>(null);
@@ -107,7 +108,7 @@ export function useWorkspacePanes() {
   }, [settings]);
 
   const current = preview ? { ...settings, [`${preview.pane}Width`]: preview.value, lastResized: preview.pane } : settings;
-  const sizes = sizesFor(current, layout.width, settings.treeOpen && layout.treeDocked, settings.memoOpen && !layout.stacked);
+  const sizes = sizesFor(current, layout.width, settings.treeOpen && layout.treeDocked, (settings.memoOpen || timelineOpen) && !layout.stacked);
   const cancelPreview = useCallback(() => setPreview(null), []);
 
   function divider(pane: Pane, max: number): DividerOptions {
@@ -133,11 +134,10 @@ export function useWorkspacePanes() {
   };
 }
 
-export function PaneDivider({ pane, value, max, controls, onPreview, onCommit, onCancel }: DividerOptions & { controls: string }) {
+export function PaneDivider({ pane, value, max, controls, label, onPreview, onCommit, onCancel }: DividerOptions & { controls: string; label?: string }) {
   const drag = useRef<{ id: number; x: number; width: number } | null>(null);
   const min = limits[pane].min;
   const direction = pane === 'tree' ? 1 : -1;
-  const label = pane === 'tree' ? 'ツリーの幅' : 'メモの幅';
 
   useEffect(() => () => { if (drag.current) onCancel(); }, [onCancel]);
 
@@ -185,7 +185,7 @@ export function PaneDivider({ pane, value, max, controls, onPreview, onCommit, o
   }
 
   return <div className={`mvp-pane-divider ${pane}`} role="separator" tabIndex={0}
-    aria-label={label} aria-controls={controls} aria-orientation="vertical"
+    aria-label={label ?? (pane === 'tree' ? 'ツリーの幅' : 'メモの幅')} aria-controls={controls} aria-orientation="vertical"
     aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value}ピクセル`}
     style={{ touchAction: 'none' }} onKeyDown={keyDown} onPointerDown={start}
     onPointerMove={event => { const width = dragWidth(event); if (width !== undefined && width !== value) onPreview(width); }}

@@ -68,6 +68,40 @@ async function startDrag(page: Page, id = 'wbs') {
   return point;
 }
 
+test('作業名は移動や選択でノードの右側からずれず、狭い全体表示にも収まる', async ({ page }) => {
+  await openPrototype(page);
+  const node = taskNode(page, 'wbs');
+  const offset = () => node.evaluate((element) => {
+    const matrix = (element as SVGGraphicsElement).getScreenCTM()!;
+    const rect = element.querySelector('text')!.getBoundingClientRect();
+    return { x: (rect.left - matrix.e) / matrix.a, y: ((rect.top + rect.bottom) / 2 - matrix.f) / matrix.d };
+  });
+  const anchor = await offset();
+  const expectSameOffset = async () => {
+    const current = await offset();
+    expect(Math.hypot(current.x - anchor.x, current.y - anchor.y)).toBeLessThan(0.5);
+  };
+  expect(anchor.x).toBeGreaterThan(16);
+  expect(Math.abs(anchor.y)).toBeLessThan(2);
+  const start = await startDrag(page);
+  await page.mouse.move(start.x + 180, start.y, { steps: 10 });
+  await expectSameOffset();
+  await page.mouse.up();
+  await taskNode(page, 'screen-flow').press('Enter');
+  await expectSameOffset();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '全体を見る', exact: true }).click();
+  expect((await offset()).x).toBeCloseTo(anchor.x, 1);
+  await expect.poll(() => page.locator('.interaction-svg').evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return [...element.querySelectorAll('text')].every(text => {
+      const label = text.getBoundingClientRect();
+      return label.left >= bounds.left && label.right <= bounds.right;
+    });
+  })).toBe(true);
+});
+
 test('単クリックでメモを切り替え、小さな手ぶれでは座標を変更しない', async ({ page }) => {
   await openPrototype(page);
   const before = await savedState(page);
@@ -92,6 +126,7 @@ test('別のノードをドラッグしてもメモを切り替えず、固定�
   await expect(notes(page)).toHaveValue('先生のレビューに向けて、作業の内容と進め方を具体的にする。');
   await page.mouse.up();
   await expect.poll(async () => (await savedState(page)).positions['screen-flow']).not.toEqual(before);
+  await expect(page.locator('.interaction-message.shown')).toHaveCount(0);
   await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: '固定を解除', exact: true })).toHaveCount(0);
   expect((await savedState(page)).hours).toEqual({ 'screen-flow': 9 });
@@ -131,6 +166,7 @@ test('Escでドラッグを取り消すと位置・メモの選択・既存予�
   await page.mouse.move(start.x - 90, start.y + 60, { steps: 7 });
   await page.keyboard.press('Escape');
   await page.mouse.up();
+  await expect(page.locator('.interaction-message.shown')).toHaveCount(0);
   expect(await worldPosition(page, 'screen-flow')).toEqual(before);
   expect(await savedState(page)).toEqual(savedBefore);
   await expect(taskNode(page)).toHaveAttribute('aria-pressed', 'true');
@@ -175,10 +211,7 @@ test('狭い幅でもメモと子タスクを入力でき、明示的な時刻�
   await expect(today).toBeHidden();
   await page.getByRole('button', { name: '今日の時間', exact: true }).click();
   await expect(today).toBeVisible();
-  const summary = page.getByText('時刻を選んで割り当てる', { exact: true });
-  await summary.click();
-  await page.getByRole('combobox', { name: '割り当てる時刻', exact: true }).selectOption('18');
-  await page.getByRole('button', { name: '割り当てる', exact: true }).click();
+  await today.getByRole('button', { name: '18:00に割り当てる', exact: true }).click();
   expect((await savedState(page)).hours.wbs).toBe(18);
   const popupBounds = (await today.boundingBox())!;
   expect(popupBounds.x).toBeGreaterThanOrEqual(0);

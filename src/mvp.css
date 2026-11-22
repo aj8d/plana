@@ -10,7 +10,7 @@
   --pl-canvas: #fcfcfd;
   --pl-rail: #f8fafc;
   --pl-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --toolbar-height: 48px;
+  --toolbar-height: 56px;
   display: grid;
   grid-template-rows: var(--toolbar-height) minmax(0, 1fr);
   height: 100dvh;
@@ -28,12 +28,12 @@
 .mvp-app .interaction-header {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 clamp(16px, 2vw, 28px);
   border-bottom: 1px solid var(--pl-line);
 }
-.mvp-panel-toggle, .mvp-timer, .mvp-remove-task, .today-remove {
+.mvp-panel-toggle, .mvp-timer, .mvp-remove-task {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -43,13 +43,14 @@
   border-radius: 5px;
   color: var(--pl-muted);
 }
-.mvp-panel-toggle:hover, .mvp-timer:hover, .today-remove:hover {
+.mvp-panel-toggle:hover, .mvp-timer:hover {
   color: var(--pl-ink);
   background: var(--pl-soft);
 }
 .mvp-panel-toggle[aria-expanded=true] { color: var(--pl-ink); }
-.mvp-panel-toggle[aria-pressed=true], .mvp-timer:has(+ :popover-open) { color: var(--pl-ink); background: var(--pl-soft); }
+.mvp-panel-toggle[aria-pressed=true], .mvp-timer[aria-expanded=true] { color: var(--pl-ink); background: var(--pl-soft); }
 .mvp-memo-toggle { margin-left: auto; }
+.mvp-panel-toggle, .mvp-timer { width: 36px; height: 36px; }
 .mvp-stage-context {
   display: flex;
   gap: 2px;
@@ -122,7 +123,7 @@
   flex: 1 0 auto;
   flex-direction: column;
   min-width: 0;
-  padding: 32px clamp(18px, 2vw, 32px) 24px;
+  padding: clamp(28px, 5vh, 48px) clamp(20px, 2.4vw, 40px) clamp(20px, 3.5vh, 36px);
 }
 .mvp-layout[data-memo-expanded=true] .mvp-document { padding-inline: clamp(20px, 5vw, 80px); }
 .mvp-note-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -148,7 +149,7 @@
   border-block: 1px solid var(--pl-line);
 }
 .mvp-edit-form label { display: block; margin-bottom: 7px; color: var(--pl-muted); font-size: 13px; font-weight: 500; }
-.mvp-edit-form input, .mvp-assign-hour select {
+.mvp-edit-form input {
   width: 100%;
   min-width: 0;
   padding: 8px 10px;
@@ -160,7 +161,7 @@
   font-size: 14px;
 }
 .mvp-edit-form > div, .mvp-delete-dialog > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-top: 12px; }
-.mvp-edit-form button, .mvp-assign-hour form button, .mvp-delete-dialog button {
+.mvp-edit-form button, .mvp-delete-dialog button {
   min-height: 34px;
   padding: 6px 12px;
   border: 1px solid var(--pl-line);
@@ -170,14 +171,14 @@
   font-size: 13px;
   font-weight: 500;
 }
-.mvp-edit-form button[type=submit], .mvp-assign-hour form button { background: var(--pl-ink); border-color: var(--pl-ink); color: white; }
-.mvp-edit-form button:hover:enabled, .mvp-assign-hour form button:hover:enabled, .mvp-delete-dialog button:hover { border-color: #7d8999; }
+.mvp-edit-form button[type=submit] { background: var(--pl-ink); border-color: var(--pl-ink); color: white; }
+.mvp-edit-form button:hover:enabled, .mvp-delete-dialog button:hover { border-color: #7d8999; }
 
-.mvp-today, .mvp-delete-dialog {
+.mvp-delete-dialog {
   box-sizing: border-box;
-  width: min(360px, calc(100% - 20px));
+  width: min(410px, calc(100% - 24px));
   max-height: calc(100dvh - 66px);
-  padding: 20px;
+  padding: 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--pl-line);
@@ -186,56 +187,24 @@
   color: var(--pl-ink);
   box-shadow: 0 5px 20px #0f172a14, 0 1px 3px #0f172a0a;
 }
-.mvp-today { position: fixed; inset: calc(var(--toolbar-height) - 1px) 10px auto auto; margin: 0; }
-.mvp-today > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.mvp-today > header h2, .mvp-delete-dialog h2 { margin: 0; font-size: 18px; line-height: 1.5; font-weight: 650; }
-.mvp-today > header small { color: var(--pl-muted); font-size: 12px; }
-.mvp-today > p { color: var(--pl-muted); margin: 0; font-size: 14px; }
-.mvp-today > ul { list-style: none; padding: 0; margin: 0; }
-.mvp-today > ul > li { display: flex; align-items: center; gap: 4px; border-radius: 4px; }
-.mvp-today > ul > li:hover { background: var(--pl-soft); }
-.mvp-today > ul > li > button:first-child {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 12px;
-  align-items: baseline;
-  flex: 1;
-  min-width: 0;
-  padding: 8px 4px;
-  text-align: left;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.mvp-today time { color: var(--pl-muted); font: 500 12px var(--pl-mono); font-variant-numeric: tabular-nums; }
-.today-time-conflict { color: #8a4b13; font-size: 12px; grid-column: 1 / -1; }
-.mvp-assign-hour {
-  margin: 16px 0 5px;
-  padding: 0 2px;
-  border-block: 1px solid var(--pl-line);
+.mvp-delete-dialog h2 { margin: 0; font-size: 18px; line-height: 1.5; font-weight: 650; }
+.mvp-schedule-ghost {
+  position: fixed;
+  z-index: 15;
+  transform: translate(12px, 12px);
+  max-width: min(240px, 70vw);
+  padding: 6px 12px;
+  overflow: hidden;
+  border: 1px solid var(--pl-line);
+  border-radius: 6px;
+  background: var(--pl-paper);
+  color: var(--pl-ink);
+  box-shadow: 0 2px 8px #0f172a14;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
   font-size: 13px;
 }
-.mvp-assign-hour summary, .mvp-unavailable-button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 38px;
-  color: var(--pl-ink);
-  font-weight: 550;
-  cursor: pointer;
-}
-.mvp-assign-hour summary { justify-content: space-between; list-style: none; }
-.mvp-assign-hour summary::-webkit-details-marker { display: none; }
-.mvp-assign-hour[open] { padding-bottom: 12px; }
-.mvp-assign-hour[open] summary > svg { transform: rotate(90deg); }
-.mvp-assign-hour p { margin: 6px 0; overflow-wrap: anywhere; color: var(--pl-muted); }
-.mvp-assign-hour form { display: flex; gap: 8px; }
-.mvp-assign-hour form button { flex: none; }
-.mvp-unavailable-button { width: 100%; padding: 4px; border-radius: 4px; font-size: 13px; }
-.mvp-unavailable-button:hover { background: var(--pl-soft); }
-.mvp-unavailable-button small { margin-left: auto; color: var(--pl-muted); }
-.mvp-schedule-message { color: var(--pl-muted); font-size: 13px; }
-.mvp-schedule-message:not(:empty) { margin-top: 10px; }
-.mvp-delete-dialog { width: min(410px, calc(100% - 24px)); padding: 24px; }
 .mvp-delete-dialog::backdrop { background: #0f172a55; }
 .mvp-delete-dialog p { margin: 12px 0 20px; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
 .mvp-delete-dialog .confirm-remove { background: #982e36; border-color: #982e36; color: #fff; }
@@ -254,6 +223,7 @@
 @media (max-width: 700px) {
   .mvp-app { --toolbar-height: 44px; }
   .mvp-app .interaction-header { gap: 3px; padding: 0 7px; }
+  .mvp-panel-toggle, .mvp-timer { width: 32px; height: 32px; }
   .mvp-stage-context { margin-left: 0; padding-inline: 4px; }
   .mvp-stage-context > span { gap: 0; }
   .mvp-stage-context button { padding: 2px 3px; font-size: 12px; }

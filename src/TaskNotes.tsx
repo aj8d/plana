@@ -42,15 +42,21 @@ function TaskNotesEditor({ task, noteInput, onNoteChange, onToggleChild, onSelec
     if (!input) return;
     const panel = input.closest<HTMLElement>('.interaction-inspector');
     if (panel) panel.scrollTop = 0;
-    let width = input.getBoundingClientRect().width;
+    let width = 0;
+    let frame = 0;
     const observer = new ResizeObserver(([entry]) => {
       const nextWidth = entry!.contentRect.width;
       if (nextWidth === width) return;
       width = nextWidth;
-      fitNote();
+      cancelAnimationFrame(frame);
+      // Resize the observed textarea after the observer finishes delivery.
+      if (width > 0) frame = requestAnimationFrame(fitNote);
     });
     observer.observe(input);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   function addChild(event: FormEvent<HTMLFormElement>) {

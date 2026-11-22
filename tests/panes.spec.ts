@@ -41,6 +41,14 @@ async function dragSeparator(page: Page, separator: Locator, dx: number) {
 test('ツリーとメモを独立して開閉し、再表示後もメモ・子タスク・予定を保つ', async ({ page }) => {
   await seed(page);
   await page.goto('/');
+  await expect(tree(page)).toBeHidden();
+  await expect(memo(page)).toBeVisible();
+  expect(await paneWidth(memoPane(page))).toBeGreaterThanOrEqual(430);
+  expect(await paneWidth(graph(page))).toBeGreaterThan(940);
+  await page.setViewportSize({ width: 1080, height: 800 });
+  await expect.poll(() => paneWidth(memoPane(page))).toBeCloseTo(360, 0);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: '目標と作業を開く', exact: true }).click();
   await expect(tree(page)).toBeVisible();
   await memo(page).fill('次は担当者の色を確認する');
   const childInput = page.getByRole('textbox', { name: '子タスク名', exact: true });
@@ -85,6 +93,12 @@ test('ツリーとメモを独立して開閉し、再表示後もメモ・子�
 
 test('両ペインをポインターとキーボードで伸縮し、幅を復元しながらグラフを操作できる', async ({ page }) => {
   await seed(page);
+  // Layouts saved before the two-pane default keep their expanded tree and widths.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('plana.panes.v1')) localStorage.setItem('plana.panes.v1', JSON.stringify({
+      treeOpen: true, memoOpen: true, treeWidth: 265, memoWidth: 375, lastResized: 'tree',
+    }));
+  });
   await page.goto('/');
   await expect(memo(page)).toBeVisible();
   const treeResize = page.getByRole('separator', { name: 'ツリーの幅', exact: true });
@@ -93,6 +107,8 @@ test('両ペインをポインターとキーボードで伸縮し、幅を復�
   await expect(memoResize).toHaveAttribute('aria-orientation', 'vertical');
   const originalTreeWidth = await paneWidth(treePane(page));
   const originalMemoWidth = await paneWidth(memoPane(page));
+  expect(originalTreeWidth).toBe(265);
+  expect(originalMemoWidth).toBe(375);
   await dragSeparator(page, treeResize, 45);
   await expect.poll(() => paneWidth(treePane(page))).toBeGreaterThan(originalTreeWidth + 20);
   await dragSeparator(page, memoResize, -55);
@@ -138,6 +154,26 @@ test('両ペインをポインターとキーボードで伸縮し、幅を復�
   expect(await paneWidth(memoPane(page))).toBeCloseTo(resizedMemoWidth, 0);
   await page.getByRole('button', { name: '目標と作業を開く', exact: true }).click();
   expect(await paneWidth(treePane(page))).toBeCloseTo(resizedTreeWidth, 0);
+});
+
+test('メモを閉じた状態でも予定を一時表示でき、グラフと保存済みの幅を保つ', async ({ page }) => {
+  const savedLayout = { treeOpen: true, memoOpen: false, treeWidth: 400, memoWidth: 700, lastResized: 'memo' };
+  await page.setViewportSize({ width: 1150, height: 800 });
+  await page.addInitScript((settings) => localStorage.setItem('plana.panes.v1', JSON.stringify(settings)), savedLayout);
+  await page.goto('/');
+  await expect(memo(page)).toBeHidden();
+  const initial = await paneWidth(graph(page));
+  const timer = page.getByRole('button', { name: '今日の時間', exact: true });
+  await timer.click();
+  await expect(page.getByRole('region', { name: '今日の時間', exact: true })).toBeVisible();
+  await expect(memo(page)).toBeHidden();
+  const withTimeline = await paneWidth(graph(page));
+  expect(withTimeline).toBeGreaterThanOrEqual(260);
+  expect(withTimeline).toBeLessThan(initial);
+  await page.getByRole('button', { name: '今日の時間を閉じる', exact: true }).click();
+  await expect(memo(page)).toBeHidden();
+  expect(await paneWidth(graph(page))).toBeCloseTo(initial, 0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plana.panes.v1')!))).toEqual(savedLayout);
 });
 
 test('狭い画面ではツリーをドロワーで選び、閉じたメモを選択操作で勝手に開かない', async ({ page }) => {

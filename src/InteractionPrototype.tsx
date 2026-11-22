@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { forceLink, type Simulation } from 'd3-force';
 import { createInteractionSimulation } from './interaction-layout';
 import TaskNotes from './TaskNotes';
 import TaskTitle from './TaskTitle';
-import { Check, ChevronRight, Crosshair, Expand, Maximize2, Minimize2, Minus, PanelLeft, PanelRight, Plus, SlidersHorizontal, Timer, Trash2, X } from 'lucide-react';
+import TodayTimeline, { scheduleHourAtPoint } from './TodayTimeline';
+import { Check, ChevronRight, Crosshair, Expand, Maximize2, Minimize2, Minus, PanelLeft, PanelRight, Plus, Timer, Trash2 } from 'lucide-react';
 import { PaneDivider, useWorkspacePanes } from './workspace-panes';
 import { addChild, findTask, getTaskPath, readWorkspace, STORAGE_KEY, toggleTask, updateTask, type Task } from './model';
 import { makePhysicsGraph, type PhysicsLink, type PhysicsNode } from './physics';
@@ -17,9 +18,8 @@ import './mvp.css';
 
 type Snapshot = { node: PhysicsNode; x: number; y: number };
 type NodeDrag = {
-  id: string; pointerId: number; origin: Point; offset: Point; snapshots: Snapshot[];
-  moved: boolean;
-};
+  id: string; pointerId: number; origin: Point; moved: boolean;
+} & ({ mode: 'layout'; offset: Point; snapshots: Snapshot[] } | { mode: 'schedule' });
 type Viewport = { x: number; y: number; k: number };
 
 function initialState() {
@@ -57,11 +57,11 @@ export default function InteractionPrototype() {
   const [workspace, setWorkspace] = useState(initial.workspace);
   const rootRef = useRef(workspace.root);
   rootRef.current = workspace.root;
-  const nodes = useRef(structuredClone(initial.graph.nodes));
-  const links = useRef(structuredClone(initial.graph.links));
+  const nodes = useRef(initial.graph.nodes);
+  const links = useRef(initial.graph.links);
   const [saved, setSaved] = useState(initial.saved);
   const savedRef = useRef(saved);
-  const [selected, setSelected] = useState(initial.graph.nodes.find((node) => node.id === 'wbs')?.id || initial.graph.nodes[0]!.id);
+  const [selected, setSelected] = useState(() => initial.graph.nodes.find((node) => node.id === 'wbs')?.id || initial.graph.nodes[0]!.id);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 1000, height: 700 });
   const sizeRef = useRef(size);
@@ -78,19 +78,23 @@ export default function InteractionPrototype() {
   const [message, setMessage] = useState('');
   const [storageErrors, setStorageErrors] = useState({ workspace: false, interaction: false, unavailability: false });
   const storageError = Object.values(storageErrors).some(Boolean);
-  const [manualHour, setManualHour] = useState('9');
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [scheduleDrag, setScheduleDrag] = useState<({ id: string } & Point) | null>(null);
+  const timerToggle = useRef<HTMLButtonElement>(null);
   const [scheduleMessage, setScheduleMessage] = useState('');
   const [unavailableRules, setUnavailableRules] = useState(initial.unavailable.rules);
   const unavailableRef = useRef(unavailableRules);
   const [unavailableOpen, setUnavailableOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const panes = useWorkspacePanes();
+  const panes = useWorkspacePanes(plannerOpen);
   const [memoExpanded, setMemoExpanded] = useState(false);
+  const memoVisible = panes.memoOpen && !plannerOpen;
+  const memoOnly = memoExpanded && memoVisible;
   const treeToggle = useRef<HTMLButtonElement>(null);
-  const treeVisible = !memoExpanded && (panes.treeDocked ? panes.treeOpen : drawerOpen);
+  const treeVisible = !memoOnly && (panes.treeDocked ? panes.treeOpen : drawerOpen);
   const drawerVisible = treeVisible && !panes.treeDocked;
   const treeToggleLabel = treeVisible ? '目標と作業を閉じる' : '目標と作業を開く';
-  const memoToggleLabel = panes.memoOpen ? 'メモを閉じる' : 'メモを開く';
+  const memoToggleLabel = memoVisible ? 'メモを閉じる' : 'メモを開く';
   const expandLabel = memoExpanded ? '元の表示に戻す' : 'メモを広げる';
   const [addingTask, setAddingTask] = useState(false);
   const [newTaskName, setNewTaskName] = useState('');
@@ -122,23 +126,20 @@ export default function InteractionPrototype() {
     setStorageErrors((current) => current[key] === failed ? current : { ...current, [key]: failed });
   }
 
-  function labelOnLeft(node: PhysicsNode) {
-    const parent = links.current.find((link) => String(endId(link.target)) === node.id)?.source;
-    return typeof parent === 'object' && (node.x || 0) < (parent.x || 0) - 20;
-  }
-
   function draw() {
-    const parents = new Map(links.current.map((link) => [String(endId(link.target)), link.source]));
     for (const node of nodes.current) {
-      const element = nodeElements.current.get(node.id), parent = parents.get(node.id);
-      element?.setAttribute('transform', `translate(${node.x || 0},${node.y || 0})`);
-      element?.setAttribute('data-label-left', String(typeof parent === 'object' && (node.x || 0) < (parent.x || 0) - 20));
+      nodeElements.current.get(node.id)?.setAttribute('transform', `translate(${node.x || 0},${node.y || 0})`);
     }
     links.current.forEach((link, index) => edgeElements.current.get(index)?.setAttribute('d', linkPath(link)));
   }
 
+  function sizeCompactLabels(scale: number) {
+    svg.current?.style.setProperty('--compact-type', `${Math.min(36, Math.max(14, 11 / scale))}px`);
+  }
+
   function paintViewport(value: Viewport) {
     viewport.current = value;
+    sizeCompactLabels(value.k);
     layer.current?.setAttribute('transform', `translate(${value.x},${value.y}) scale(${value.k})`);
     setZoom(Math.round(value.k * 100));
   }
@@ -186,17 +187,18 @@ export default function InteractionPrototype() {
   }
 
   function assignHour(id: string, hour: number) {
-    if (!Number.isInteger(hour) || hour < 0 || hour > 23) return false;
+    const task = findTask(rootRef.current, id);
+    if (!task || !Number.isInteger(hour) || hour < 0 || hour > 23) return;
     const conflicts = blockingRules(unavailableRef.current, new Date(), hour);
     if (conflicts.length) {
       setScheduleMessage(`${formatHour(hour)}は「${conflicts.map((rule) => rule.label).join('・')}」のため選べません。`);
-      return false;
+      return;
     }
     const today = localDay();
     const current = forToday(savedRef.current, dayRef.current, today);
     dayRef.current = today;
     persist({ ...current, hours: { ...current.hours, [id]: hour } });
-    return true;
+    setScheduleMessage(`「${task.title}」を${formatHour(hour)}に割り当てました。`);
   }
 
   function restore(snapshots: Snapshot[]) {
@@ -212,7 +214,11 @@ export default function InteractionPrototype() {
   function cancelGesture() {
     const active = dragState.current;
     dragState.current = null;
-    if (active) { restore(active.snapshots); setDraggedId(null); releaseCapture(active.pointerId); setMessage('移動を取り消しました。'); }
+    if (active) {
+      if (active.mode === 'layout') restore(active.snapshots);
+      else setScheduleDrag(null);
+      setDraggedId(null); releaseCapture(active.pointerId);
+    }
     const pan = panState.current;
     panState.current = null;
     if (pan) { paintViewport(pan.viewport); releaseCapture(pan.pointerId); }
@@ -243,7 +249,7 @@ export default function InteractionPrototype() {
     if (missingPositions) simulation.tick(150);
     releaseTemporary(); draw(); persistLayout();
     simulation.on('tick', draw).on('end', () => {
-      if (!dragState.current) { releaseTemporary(); persistLayout(); }
+      if (dragState.current?.mode !== 'layout') { releaseTemporary(); persistLayout(); }
     });
 
     let firstSize = true;
@@ -260,7 +266,12 @@ export default function InteractionPrototype() {
       } else paintViewport({ ...viewport.current, x: viewport.current.x + (next.width - previous.width) / 2, y: viewport.current.y + (next.height - previous.height) * .4 });
     });
     observer.observe(surface.current!);
-    const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape') cancelRef.current(); };
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && (dragState.current || panState.current)) {
+        event.preventDefault();
+        cancelRef.current();
+      }
+    };
     const blur = () => cancelRef.current();
     window.addEventListener('keydown', keydown); window.addEventListener('blur', blur);
     const element = surface.current!;
@@ -276,6 +287,14 @@ export default function InteractionPrototype() {
   }, []);
 
   useEffect(() => { if (addingTask) addInput.current?.focus(); }, [addingTask]);
+  useEffect(() => {
+    if (!plannerOpen || unavailableOpen || drawerVisible) return;
+    function dismissPlanner(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) closePlanner();
+    }
+    window.addEventListener('keydown', dismissPlanner);
+    return () => window.removeEventListener('keydown', dismissPlanner);
+  }, [plannerOpen, unavailableOpen, drawerVisible]);
   useEffect(() => {
     if (panes.treeDocked) setDrawerOpen(false);
   }, [panes.treeDocked]);
@@ -347,6 +366,7 @@ export default function InteractionPrototype() {
   }
 
   function startAdd(parentId: string) {
+    setPlannerOpen(false);
     panes.setMemoOpen(true);
     focusNode(parentId); setAddingTask(true); setNewTaskName('');
   }
@@ -378,11 +398,24 @@ export default function InteractionPrototype() {
   // Frame coordinates wherever they were saved; moving the camera never moves tasks.
   function frameGraph(maxScale: number) {
     const { width, height } = sizeRef.current;
-    const bounds = layer.current?.getBBox();
-    if (!bounds || !bounds.width || !bounds.height) return;
+    const graph = layer.current;
+    if (!graph) return;
     const top = height < 450 ? 25 : 76, bottom = height < 450 ? 62 : 74;
     const availableHeight = Math.max(1, height - top - bottom);
-    const k = Math.min(maxScale, (width - 32) / bounds.width, availableHeight / bounds.height);
+    const fitScale = (bounds: DOMRect) => Math.min(maxScale, Math.max(1, width - 32) / bounds.width, availableHeight / bounds.height);
+    // On narrow canvases labels grow as the graph zooms out. Starting at their
+    // largest size gives a fit that can safely expand, with room on the right.
+    const compact = width <= 500;
+    if (compact) sizeCompactLabels(0);
+    let bounds = graph.getBBox();
+    if (!bounds.width || !bounds.height) return;
+    let k = fitScale(bounds);
+    if (compact) {
+      sizeCompactLabels(k);
+      k = fitScale(graph.getBBox());
+      sizeCompactLabels(k);
+      bounds = graph.getBBox();
+    }
     paintViewport({
       x: width / 2 - (bounds.x + bounds.width / 2) * k,
       y: top + availableHeight / 2 - (bounds.y + bounds.height / 2) * k,
@@ -397,10 +430,17 @@ export default function InteractionPrototype() {
   function beginNodeDrag(event: ReactPointerEvent<SVGGElement>, node: PhysicsNode) {
     if (event.button !== 0 || dragState.current || panState.current) return;
     event.preventDefault(); event.stopPropagation();
-    sim.current?.stop(); releaseTemporary(); persistLayout();
-    const cursor = localPoint(event.clientX, event.clientY), world = worldPoint(cursor);
-    const snapshots = nodes.current.map((item) => ({ node: item, x: item.x || 0, y: item.y || 0 }));
-    dragState.current = { id: node.id, pointerId: event.pointerId, origin: cursor, offset: { x: (node.x || 0) - world.x, y: (node.y || 0) - world.y }, snapshots, moved: false };
+    const origin = localPoint(event.clientX, event.clientY);
+    const gesture = { id: node.id, pointerId: event.pointerId, origin, moved: false };
+    if (plannerOpen) {
+      dragState.current = { ...gesture, mode: 'schedule' };
+    } else {
+      sim.current?.stop(); releaseTemporary(); persistLayout();
+      const world = worldPoint(origin);
+      const offset = { x: (node.x || 0) - world.x, y: (node.y || 0) - world.y };
+      const snapshots = nodes.current.map((item) => ({ node: item, x: item.x || 0, y: item.y || 0 }));
+      dragState.current = { ...gesture, mode: 'layout', offset, snapshots };
+    }
     svg.current!.setPointerCapture(event.pointerId);
   }
 
@@ -410,8 +450,15 @@ export default function InteractionPrototype() {
     if (active && active.pointerId === event.pointerId) {
       if (!active.moved) {
         if (Math.hypot(cursor.x - active.origin.x, cursor.y - active.origin.y) <= 5) return;
-        active.moved = true; holdDistant([active.id]); setDraggedId(active.id); setMessage('');
-        sim.current?.alpha(.18).alphaTarget(.06).restart();
+        active.moved = true; setDraggedId(active.id); setMessage('');
+        if (active.mode === 'layout') {
+          holdDistant([active.id]);
+          sim.current?.alpha(.18).alphaTarget(.06).restart();
+        }
+      }
+      if (active.mode === 'schedule') {
+        setScheduleDrag({ id: active.id, x: event.clientX, y: event.clientY });
+        return;
       }
       const node = nodes.current.find((item) => item.id === active.id)!;
       const world = worldPoint(cursor);
@@ -428,6 +475,18 @@ export default function InteractionPrototype() {
     if (active?.pointerId === event.pointerId) {
       const cursor = localPoint(event.clientX, event.clientY), bounds = sizeRef.current;
       dragState.current = null; setDraggedId(null); releaseCapture(event.pointerId);
+      if (active.mode === 'schedule') {
+        setScheduleDrag(null);
+        if (!active.moved) {
+          setSelected(active.id);
+          setAddingTask(false);
+          setScheduleMessage('');
+        } else {
+          const hour = scheduleHourAtPoint(event.clientX, event.clientY);
+          if (hour !== null) assignHour(active.id, hour);
+        }
+        return;
+      }
       if (cursor.x < 0 || cursor.x > bounds.width || cursor.y < 0 || cursor.y > bounds.height) {
         restore(active.snapshots); return;
       }
@@ -444,7 +503,6 @@ export default function InteractionPrototype() {
       persistLayout();
       // Let attached nodes settle gently; no node remains permanently fixed.
       sim.current?.alphaTarget(0).alpha(.035).restart(); draw();
-      setMessage(`「${node.title}」を移動しました。`);
     } else if (panState.current?.pointerId === event.pointerId) { panState.current = null; releaseCapture(event.pointerId); }
   }
 
@@ -457,24 +515,27 @@ export default function InteractionPrototype() {
   }
 
   function clearHour(id: string) {
-    const hours = { ...savedRef.current.hours };
+    const today = localDay();
+    const current = forToday(savedRef.current, dayRef.current, today);
+    dayRef.current = today;
+    const hours = { ...current.hours };
     delete hours[id];
-    persist({ ...savedRef.current, hours });
+    persist({ ...current, hours });
     setScheduleMessage('時刻を解除しました。');
   }
 
-  function submitHour(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const hour = Number(manualHour);
-    if (assignHour(selectedTask.id, hour)) setScheduleMessage(`${formatHour(hour)}を割り当てました。`);
+  function closePlanner() {
+    cancelGesture();
+    setPlannerOpen(false);
+    timerToggle.current?.focus({ preventScroll: true });
   }
 
-  const schedule = Object.entries(saved.hours)
+  const schedule = useMemo(() => Object.entries(saved.hours)
     .flatMap(([id, hour]) => {
       const task = findTask(workspace.root, id);
       return task ? [{ task, hour }] : [];
     })
-    .sort((a, b) => a.hour - b.hour);
+    .sort((a, b) => a.hour - b.hour), [saved.hours, workspace.root]);
 
   return <div className="interaction-app mvp-app">
     <header className="interaction-header">
@@ -492,63 +553,35 @@ export default function InteractionPrototype() {
           </button>
         </span>)}
       </nav>
-      <button type="button" className="mvp-panel-toggle mvp-memo-toggle" aria-label={memoToggleLabel} title={memoToggleLabel} aria-expanded={panes.memoOpen} aria-controls="mvp-memo"
+      <button type="button" className="mvp-panel-toggle mvp-memo-toggle" aria-label={memoToggleLabel} title={memoToggleLabel} aria-expanded={memoVisible} aria-controls="mvp-memo"
         onClick={() => {
-          panes.setMemoOpen(!panes.memoOpen);
+          cancelGesture();
+          setPlannerOpen(false);
+          panes.setMemoOpen(!memoVisible);
           setMemoExpanded(false);
           setDrawerOpen(false);
         }}><PanelRight size={18} aria-hidden="true" /></button>
-      {panes.memoOpen && !drawerVisible && <button type="button" className="mvp-panel-toggle" aria-label={expandLabel} title={expandLabel}
+      {memoVisible && !drawerVisible && <button type="button" className="mvp-panel-toggle" aria-label={expandLabel} title={expandLabel}
         aria-pressed={memoExpanded} aria-controls="mvp-memo" onClick={() => setMemoExpanded(!memoExpanded)}>
         {memoExpanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
       </button>}
-      <button type="button" className="mvp-timer" aria-label="今日の時間" title="今日の時間" popoverTarget="mvp-today" onClick={() => setDrawerOpen(false)}>
-        <Timer size={18} aria-hidden="true" />
-      </button>
-      <section id="mvp-today" className="mvp-today" aria-label="今日の時間" popover="auto"
-        onToggle={(event) => { if (event.target === event.currentTarget && event.newState === 'closed') setScheduleMessage(''); }}>
-        <header>
-          <h2>今日の時間</h2>
-          <small>{new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' })}</small>
-        </header>
-        {schedule.length ? <ul>{schedule.map(({ task, hour }) => <li key={task.id}>
-          <button type="button" onClick={() => { focusNode(task.id); setScheduleMessage(''); }}>
-            <time dateTime={formatHour(hour)}>{formatHour(hour)}</time>
-            <span>{task.title}</span>
-            {unavailableToday.has(hour) && <small className="today-time-conflict">使えない時間と重なっています</small>}
-          </button>
-          <button type="button" className="today-remove" aria-label={`${task.title}の時刻を解除`} onClick={() => clearHour(task.id)}><X size={14} aria-hidden="true" /></button>
-        </li>)}</ul> : <p>予定はまだありません。</p>}
-        <details className="mvp-assign-hour">
-          <summary>時刻を選んで割り当てる<ChevronRight size={17} aria-hidden="true" /></summary>
-          <p>{selectedTask.title}</p>
-          <form onSubmit={submitHour}>
-            <select aria-label="割り当てる時刻" value={manualHour} disabled={unavailableToday.size === 24}
-              onChange={(event) => { setManualHour(event.target.value); setScheduleMessage(''); }}>
-              {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour} disabled={unavailableToday.has(hour)}>{formatHour(hour)}{unavailableToday.has(hour) ? '（使えない時間）' : ''}</option>)}
-            </select>
-            <button type="submit" disabled={unavailableToday.has(Number(manualHour))}>割り当てる</button>
-          </form>
-          {unavailableToday.size === 24 && <p>今日は選べる時刻がありません。</p>}
-        </details>
-        <button type="button" className="mvp-unavailable-button" aria-label="使えない時間を設定" onClick={() => { cancelGesture(); setUnavailableOpen(true); }}>
-          <SlidersHorizontal size={14} aria-hidden="true" />使えない時間
-          {unavailableRules.some((rule) => rule.enabled) && <small>{unavailableToday.size}時間</small>}
-        </button>
-        <div className="mvp-schedule-message" role="status">{scheduleMessage}</div>
-        <UnavailableTimeSettings open={unavailableOpen} rules={unavailableRules} onChange={saveUnavailableRules} onClose={() => setUnavailableOpen(false)} />
-      </section>
+      <button ref={timerToggle} type="button" className="mvp-timer" aria-label="今日の時間" title="今日の時間"
+        aria-expanded={plannerOpen} aria-controls="mvp-today" onClick={() => {
+          cancelGesture();
+          setScheduleMessage('');
+          setDrawerOpen(false);
+          setPlannerOpen(!plannerOpen);
+        }}><Timer size={18} aria-hidden="true" /></button>
     </header>
-    <div ref={panes.layoutRef} className="mvp-layout" data-memo-expanded={memoExpanded} data-memo-open={panes.memoOpen}
+    <div ref={panes.layoutRef} className="mvp-layout" data-memo-expanded={memoOnly} data-memo-open={memoVisible || plannerOpen}
       style={{ '--tree-width': `${panes.treeWidth}px`, '--memo-width': `${panes.memoWidth}px` } as React.CSSProperties}>
       {drawerVisible && <button className="mvp-sidebar-backdrop" tabIndex={-1} aria-label="ツリーの外側を閉じる" onClick={() => { setDrawerOpen(false); treeToggle.current?.focus(); }} />}
       <aside id="mvp-sidebar" className="mvp-sidebar" hidden={!treeVisible}>
         <GoalExplorer root={workspace.root} selectedId={selectedTask.id} onSelect={focusNode} onAdd={startAdd} />
       </aside>
       {treeVisible && panes.treeDocked && <PaneDivider {...panes.treeDivider} controls="mvp-sidebar" />}
-      <div ref={surface} className={`interaction-surface${draggedId ? ' is-dragging' : ''}`} hidden={memoExpanded} inert={drawerVisible}>
+      <div ref={surface} className={`interaction-surface${draggedId ? ' is-dragging' : ''}`} hidden={memoOnly} inert={drawerVisible}>
         <svg ref={svg} className={`interaction-svg${nodes.current.length > 30 || zoom < 65 ? ' compact-labels' : ''}`} width="100%" height="100%" aria-label="ノードを動かすグラフ"
-          style={{ '--compact-type': `${Math.min(36, Math.max(14, 1100 / zoom))}px` } as React.CSSProperties}
           onPointerDown={(event) => {
             if (event.button !== 0 || dragState.current || panState.current) return;
             panState.current = { pointerId: event.pointerId, cursor: localPoint(event.clientX, event.clientY), viewport: { ...viewport.current } };
@@ -563,13 +596,12 @@ export default function InteractionPrototype() {
               return <path key={targetId} className={onPath ? 'on-path' : sourceId === selected ? 'from-selection' : undefined}
                 d={linkPath(link)} ref={(element) => { if (element) edgeElements.current.set(index, element); }} />;
             })}</g>
-            {nodes.current.map((node) => <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${draggedId === node.id ? ' dragged' : ''}${completedIds.has(node.id) ? ' completed' : ''}`} data-node-id={node.id} data-label-left={labelOnLeft(node)} aria-pressed={selected === node.id} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
+            {nodes.current.map((node) => <g key={node.id} ref={(element) => { if (element) nodeElements.current.set(node.id, element); }} className={`interaction-node${selected === node.id ? ' selected' : ''}${pathIds.has(node.id) ? ' ancestor' : ''}${nearIds.has(node.id) ? ' near' : ' distant'}${draggedId === node.id ? ' dragged' : ''}${completedIds.has(node.id) ? ' completed' : ''}`} data-node-id={node.id} aria-pressed={selected === node.id} role="button" tabIndex={0} aria-label={`${node.title}を動かす`} transform={`translate(${node.x || 0},${node.y || 0})`}
               onPointerDown={(event) => beginNodeDrag(event, node)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focusNode(node.id); } }}>
-              <title>{node.title}</title>
               <circle className="node-touch-area" r="26" />
               <circle className="node-halo" r="16.5" />
               <NodeMark selected={selected === node.id} root={node.depth === 0} completed={completedIds.has(node.id)} />
-              <text className="interaction-node-label" y="5">{graphCaption(node.title)}</text>
+              <text className="interaction-node-label" x="24" y="0" dominantBaseline="central">{graphCaption(node.title)}</text>
             </g>)}
           </g>
         </svg>
@@ -577,8 +609,15 @@ export default function InteractionPrototype() {
         <div className="interaction-zoom"><button aria-label="縮小" onClick={() => zoomBy(.85)}><Minus size={15} /></button><span>{zoom}%</span><button aria-label="拡大" onClick={() => zoomBy(1.15)}><Plus size={15} /></button><button aria-label="選択中を表示" title="選択中を表示" onClick={() => focusNode(selectedTask.id)}><Crosshair size={15} /></button><button aria-label="全体を見る" title="全体を見る" onClick={fitAll}><Expand size={15} /></button></div>
         <div className={`interaction-message${message ? ' shown' : ''}`} role="status" aria-live="polite">{message && <Check size={14} />}{message}</div>
       </div>
-      {panes.memoOpen && !memoExpanded && !panes.stacked && <PaneDivider {...panes.memoDivider} controls="mvp-memo" />}
-      <aside id="mvp-memo" className="interaction-inspector" aria-label="選択中のノード" hidden={!panes.memoOpen} inert={drawerVisible}>
+      {(plannerOpen || memoVisible) && !memoOnly && !panes.stacked && <PaneDivider {...panes.memoDivider}
+        controls={plannerOpen ? 'mvp-today' : 'mvp-memo'} label={plannerOpen ? '今日の時間の幅' : undefined} />}
+      {plannerOpen && <aside className="interaction-inspector mvp-planner" inert={drawerVisible}>
+        <TodayTimeline selectedTask={selectedTask} schedule={schedule} unavailableToday={unavailableToday}
+          onAssign={assignHour} onClear={clearHour} onSelect={(id) => { focusNode(id); setScheduleMessage(''); }}
+          onSettings={() => { cancelGesture(); setUnavailableOpen(true); }} onClose={closePlanner}
+          message={scheduleMessage} draggingGraph={scheduleDrag} />
+      </aside>}
+      <aside id="mvp-memo" className="interaction-inspector" aria-label="選択中のノード" hidden={!memoVisible} inert={drawerVisible}>
         <div className="mvp-document">
           <header className="mvp-note-heading">
             <TaskTitle key={selectedTask.id} title={selectedTask.title}
@@ -606,6 +645,11 @@ export default function InteractionPrototype() {
       </aside>
       {storageError && <div className="interaction-storage-error" role="alert">このブラウザに保存できません。閉じる前に保存設定と空き容量を確認してください。</div>}
     </div>
+    {scheduleDrag && <div className="mvp-schedule-ghost" aria-hidden="true"
+      style={{ left: scheduleDrag.x, top: scheduleDrag.y }}>
+      {findTask(workspace.root, scheduleDrag.id)?.title}
+    </div>}
+    <UnavailableTimeSettings open={unavailableOpen} rules={unavailableRules} onChange={saveUnavailableRules} onClose={() => setUnavailableOpen(false)} />
     <dialog ref={deleteDialog} className="mvp-delete-dialog" aria-labelledby="delete-heading" onCancel={() => setConfirmDelete(false)}><h2 id="delete-heading">この作業を削除しますか？</h2><p>「{selectedTask.title}」{selectedTask.children.length > 0 ? 'と、その下のすべての作業' : ''}を削除します。位置と時刻も削除されます。</p><div><button onClick={() => setConfirmDelete(false)}>キャンセル</button><button className="confirm-remove" onClick={removeSelected}>削除する</button></div></dialog>
   </div>;
 }

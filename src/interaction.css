@@ -18,9 +18,7 @@
 .interaction-links .from-selection { stroke: #94a3b8; stroke-width: 1.25; }
 .interaction-links .on-path { stroke: var(--pl-accent); stroke-width: 2; }
 
-.interaction-node { --label-offset: 17px; cursor: grab; outline: none; }
-.interaction-node.ancestor { --label-offset: 19px; }
-.interaction-node.selected { --label-offset: 25px; }
+.interaction-node { cursor: grab; outline: none; }
 .node-touch-area { fill: transparent; }
 .node-halo {
   fill: var(--pl-soft);
@@ -38,7 +36,6 @@
 .interaction-node.selected .node-check { stroke: var(--pl-paper); }
 
 .interaction-node-label {
-  transform: translateX(var(--label-offset));
   fill: #334155;
   font-size: 14px;
   font-weight: 500;
@@ -47,12 +44,8 @@
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-.interaction-node[data-label-left=true] .interaction-node-label {
-  transform: translateX(calc(-1 * var(--label-offset)));
-  text-anchor: end;
-}
 .interaction-node.ancestor .interaction-node-label { fill: var(--pl-ink); font-weight: 600; }
-.interaction-node.selected .interaction-node-label { font-size: 16px; font-weight: 700; }
+.interaction-node.selected .interaction-node-label { font-weight: 700; }
 .interaction-node.distant .interaction-node-label { fill: var(--pl-muted); }
 .interaction-node.completed .interaction-node-label { fill: var(--pl-muted); stroke: none; text-decoration: line-through; text-decoration-thickness: 1px; }
 .compact-labels .interaction-node.distant:not(:hover, :focus-visible, .ancestor) .interaction-node-label { opacity: 0; pointer-events: none; }
@@ -136,11 +129,6 @@
 
 @container (max-width: 500px) {
   .node-touch-area { r: 10px; stroke: transparent; stroke-width: 34px; vector-effect: non-scaling-stroke; }
-  .interaction-node .interaction-node-label, .interaction-node[data-label-left=true] .interaction-node-label {
-    transform: translateY(calc(9px + var(--compact-type)));
-    text-anchor: middle;
-    font-size: var(--compact-type);
-  }
-  .interaction-node.selected .interaction-node-label { font-size: calc(var(--compact-type) + 2px); }
+  .interaction-node-label { font-size: var(--compact-type); }
   .interaction-zoom { left: 10px; bottom: 10px; }
 }

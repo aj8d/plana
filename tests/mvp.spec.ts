@@ -8,6 +8,12 @@ const item = (page: Page, title: string) => tree(page).getByRole('treeitem', { n
 const selectTreeItem = async (page: Page, title: string) => item(page, title).getByText(title, { exact: true }).click();
 const graphNode = (page: Page, title: string) => page.getByRole('button', { name: `${title}を動かす`, exact: true });
 
+async function openWorkspaceWithTree(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: '目標と作業を開く', exact: true }).click();
+  await expect(tree(page)).toBeVisible();
+}
+
 async function seed(page: Page, workspace: Workspace, positions: Record<string, { x: number; y: number }> = {}, hours: Record<string, number> = {}) {
   await page.addInitScript(({ workspaceKey, interactionKey, data, pinned, assigned }) => {
     if (!localStorage.getItem(workspaceKey)) localStorage.setItem(workspaceKey, JSON.stringify(data));
@@ -34,17 +40,13 @@ async function openToday(page: Page) {
 
 async function assignHour(page: Page, hour: number) {
   await openToday(page);
-  const select = page.getByRole('combobox', { name: '割り当てる時刻', exact: true });
-  if (!(await select.isVisible())) await page.getByText('時刻を選んで割り当てる', { exact: true }).click();
-  await select.selectOption(String(hour));
-  await page.getByRole('button', { name: '割り当てる', exact: true }).click();
+  await page.getByRole('button', { name: `${String(hour).padStart(2, '0')}:00に割り当てる`, exact: true }).click();
 }
 
 test('目標を分けて名前を整え、明示的に今日の時刻を選び、再表示できる', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
-  await expect(tree(page)).toBeVisible();
+  await openWorkspaceWithTree(page);
   const todayToggle = page.getByRole('button', { name: '今日の時間', exact: true });
   const today = page.getByRole('region', { name: '今日の時間', exact: true });
   await expect(today).toBeHidden();
@@ -53,8 +55,11 @@ test('目標を分けて名前を整え、明示的に今日の時刻を選び�
   await page.keyboard.press('Escape');
   await expect(today).toBeHidden();
   await todayToggle.click();
-  await page.getByRole('textbox', { name: 'メモ', exact: true }).click();
-  await expect(today).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'メモ', exact: true })).toBeHidden();
+  await selectTreeItem(page, 'WBSの修正');
+  await expect(today).toBeVisible();
+  await today.getByRole('button', { name: '今日の時間を閉じる', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'メモ', exact: true })).toBeVisible();
   const childId = await addUnder(page, 'WBSの修正', 'テストの期待結果を書く');
   const title = page.getByRole('textbox', { name: '作業名', exact: true });
   await expect(title).toHaveValue('テストの期待結果を書く');
@@ -63,14 +68,14 @@ test('目標を分けて名前を整え、明示的に今日の時刻を選び�
   await expect(item(page, '保存後の表示を確認する')).toHaveAttribute('aria-selected', 'true');
   await expect(graphNode(page, '保存後の表示を確認する')).toHaveAttribute('aria-pressed', 'true');
   await assignHour(page, 18);
-  await expect(today).toContainText('保存後の表示を確認する');
-  await expect(today).toContainText('18:00');
+  const assignedRow = today.locator('[data-schedule-hour="18"]');
+  await expect(assignedRow).toContainText('保存後の表示を確認する');
   await page.reload();
   await expect(item(page, '保存後の表示を確認する')).toBeVisible();
   await expect(graphNode(page, '保存後の表示を確認する')).toBeVisible();
   await expect(today).toBeHidden();
   await openToday(page);
-  await expect(today).toContainText('18:00');
+  await expect(assignedRow).toContainText('保存後の表示を確認する');
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), WORKSPACE_KEY);
   expect(saved.root.children.find((child: { id: string }) => child.id === 'wbs').children.some((child: { id: string; title: string }) => child.id === childId && child.title === '保存後の表示を確認する')).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('plana-mvp.png'), fullPage: true });
@@ -78,7 +83,7 @@ test('目標を分けて名前を整え、明示的に今日の時刻を選び�
 });
 
 test('ツリーの選択がグラフへ連動し、グラフから選ぶと閉じた枝も開いて現在地が分かる', async ({ page }) => {
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   await selectTreeItem(page, '画面遷移図の修正');
   await expect(item(page, '画面遷移図の修正')).toHaveAttribute('aria-selected', 'true');
   await expect(graphNode(page, '画面遷移図の修正')).toHaveAttribute('aria-pressed', 'true');
@@ -100,7 +105,7 @@ test('ツリーの選択がグラフへ連動し、グラフから選ぶと閉�
 });
 
 test('メモのタイトルは直接編集でき、日本語変換・空欄・作業切り替えで既存の名前を失わない', async ({ page }) => {
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   const title = page.getByRole('textbox', { name: '作業名', exact: true });
   const memo = page.getByRole('textbox', { name: 'メモ', exact: true });
   await expect(title).toHaveValue('WBSの修正');
@@ -135,7 +140,7 @@ test('深い階層の枝をキーボードで開き、親子の作業をたど�
   workspace.root = addChild(workspace.root, 'wbs-tests', 'APIレビュー', 'api-review');
   workspace.root = addChild(workspace.root, 'api-review', '戻り先を確認する', 'return-target');
   await seed(page, workspace);
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   const parent = item(page, 'テスト内容を具体化する');
   await parent.focus();
@@ -162,7 +167,7 @@ test('深い階層の枝をキーボードで開き、親子の作業をたど�
 
 test('枝の削除を確認でき、子と予定を片付けながら無関係な作業は保持する', async ({ page }) => {
   await seed(page, createInitialWorkspace(), { 'wbs-tests': { x: 100, y: 60 }, 'screen-flow': { x: 200, y: 70 } }, { 'wbs-tests': 6, 'screen-flow': 9 });
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   await selectTreeItem(page, 'WBSの修正');
   await page.getByRole('button', { name: '削除する', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -183,9 +188,7 @@ test('枝の削除を確認でき、子と予定を片付けながら無関係�
 
 test('狭い画面でもツリーで見つけてグラフへ戻れ、ページがはみ出さない', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await page.getByRole('button', { name: '目標と作業を開く', exact: true }).click();
-  await expect(tree(page)).toBeVisible();
+  await openWorkspaceWithTree(page);
   await selectTreeItem(page, 'テスト内容を具体化する');
   const close = page.getByRole('button', { name: '目標と作業を閉じる', exact: true });
   if (await close.isVisible()) await close.click();
@@ -204,7 +207,7 @@ test('作業が増えてもツリーの末尾を選ぶとグラフで読める�
     for (let leaf = 0; leaf < 6; leaf++) workspace.root = addChild(workspace.root, id, `確認する作業 ${branch + 1}-${leaf + 1}`, `${id}-${leaf}`);
   }
   await seed(page, workspace);
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   await page.getByRole('button', { name: '全体を見る', exact: true }).click();
   await expect(page.locator('[data-node-id]')).toHaveCount(43);
   const root = item(page, workspace.root.title);
@@ -229,7 +232,7 @@ test('既存のメモと親子関係を保ち、自由文はタスク化せず�
   parent.note = '既存メモ\n- この行もメモのまま\n資料へのリンク：https://example.com';
   findTask(workspace.root, 'existing-step')!.note = '子孫に書いた記録';
   await seed(page, workspace, { wbs: { x: 310, y: -120 } }, { wbs: 11 });
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   const memo = page.getByRole('textbox', { name: 'メモ', exact: true });
   await expect(memo).toHaveValue(parent.note);
   const count = await page.locator('svg [data-node-id]').count();
@@ -250,7 +253,7 @@ test('既存のメモと親子関係を保ち、自由文はタスク化せず�
 });
 
 test('メモパネルから子タスクを続けて追加でき、ツリー・グラフ・完了状態へ反映する', async ({ page }) => {
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   const panel = page.getByRole('complementary', { name: '選択中のノード', exact: true });
   const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
   await expect(input).toBeVisible();
@@ -289,7 +292,7 @@ test('メモパネルから子タスクを続けて追加でき、ツリー・�
 });
 
 test('子タスク入力は日本語の変換確定で追加せず、切り替え先へ未入力の下書きを持ち込まない', async ({ page }) => {
-  await page.goto('/');
+  await openWorkspaceWithTree(page);
   const cdp = await page.context().newCDPSession(page);
   const input = page.getByRole('textbox', { name: '子タスク名', exact: true });
   await expect(input).toBeVisible();
