@@ -40,7 +40,7 @@ async function dragSeparator(page: Page, separator: Locator, dx: number) {
 
 test('ツリーとメモを独立して開閉し、再表示後もメモ・子タスク・予定を保つ', async ({ page }) => {
   await seed(page);
-  await page.goto('/');
+  await page.goto('/interaction');
   await expect(tree(page)).toBeHidden();
   await expect(memo(page)).toBeVisible();
   expect(await paneWidth(memoPane(page))).toBeGreaterThanOrEqual(430);
@@ -99,7 +99,7 @@ test('両ペインをポインターとキーボードで伸縮し、幅を復�
       treeOpen: true, memoOpen: true, treeWidth: 265, memoWidth: 375, lastResized: 'tree',
     }));
   });
-  await page.goto('/');
+  await page.goto('/interaction');
   await expect(memo(page)).toBeVisible();
   const treeResize = page.getByRole('separator', { name: 'ツリーの幅', exact: true });
   const memoResize = page.getByRole('separator', { name: 'メモの幅', exact: true });
@@ -160,7 +160,7 @@ test('メモを閉じた状態でも予定を一時表示でき、グラフと�
   const savedLayout = { treeOpen: true, memoOpen: false, treeWidth: 400, memoWidth: 700, lastResized: 'memo' };
   await page.setViewportSize({ width: 1150, height: 800 });
   await page.addInitScript((settings) => localStorage.setItem('plana.panes.v1', JSON.stringify(settings)), savedLayout);
-  await page.goto('/');
+  await page.goto('/interaction');
   await expect(memo(page)).toBeHidden();
   const initial = await paneWidth(graph(page));
   const timer = page.getByRole('button', { name: '今日の時間', exact: true });
@@ -179,7 +179,7 @@ test('メモを閉じた状態でも予定を一時表示でき、グラフと�
 test('狭い画面ではツリーをドロワーで選び、閉じたメモを選択操作で勝手に開かない', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page);
-  await page.goto('/');
+  await page.goto('/interaction');
   await memo(page).fill('狭い画面でも続きから再開する');
   await expect(tree(page)).toBeHidden();
   await expect(page.getByRole('separator', { name: 'ツリーの幅', exact: true })).toBeHidden();

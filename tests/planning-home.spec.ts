@@ -1,0 +1,112 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { PLAN_KEY } from '../src/day-plan';
+
+const event = (p: Page, id: string) => p.locator('[data-event-id="' + id + '"]');
+const node = (p: Page, id: string) => p.locator('[data-map-id="' + id + '"]');
+const saved = (p: Page) => p.evaluate(k => JSON.parse(localStorage.getItem(k)!), PLAN_KEY);
+async function point(page: Page, minute: number) {
+  const grid = (await page.locator('[data-clock-grid]').boundingBox())!;
+  return { x:grid.x+grid.width*.6, y:grid.y + grid.height * (minute+2)/1440 };
+}
+async function dragTo(page: Page, source: Locator, minute: number) {
+  const box = (await source.boundingBox())!;
+  await page.mouse.move(box.x + 20,box.y + 5);
+  await page.mouse.down();
+  const to = await point(page,minute);
+  await page.mouse.move(to.x,to.y,{steps:10});
+}
+test('空白と予定の間へ実際にドロップし、挿入結果・移動・再読込・翌日の時刻を確認する', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror',e => errors.push(e.message));
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'ポートフォリオを制作する',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'今日の予定'})).toBeVisible();
+  await expect(event(page,'research')).toHaveAttribute('data-start','540');
+  expect((await event(page,'design').boundingBox())!.height).toBeGreaterThan((await event(page,'works').boundingBox())!.height * 1.9);
+  await node(page,'readme').click();
+  await dragTo(page,node(page,'readme'),570);
+  await expect(page.locator('[data-insertion="570"]')).toBeVisible();
+  expect((await saved(page)).slots).toHaveLength(3);
+  await page.mouse.up();
+  await expect(event(page,'readme')).toHaveText(/09:30 – 10:00/);
+  await dragTo(page,node(page,'outline'),600);
+  await expect(page.locator('[data-insertion="600"]')).toHaveText(/10:45/);
+  await expect(event(page,'works')).toHaveAttribute('data-start','645');
+  expect((await saved(page)).slots.find((s: {id: string}) => s.id === 'works').start).toBe(600);
+  await page.mouse.up();
+  await expect(event(page,'outline')).toHaveText(/10:00 – 10:45/);
+  await expect(event(page,'design')).toHaveAttribute('data-start','780');
+  await dragTo(page,event(page,'outline'),690); await page.mouse.up();
+  await expect(event(page,'outline')).toHaveText(/11:30 – 12:15/);
+  await event(page,'outline').click();
+  await page.getByLabel('所要時間（分）').fill('60');
+  await page.getByRole('button',{name:'変更を保存'}).click();
+  await expect(event(page,'outline')).toHaveText(/11:30 – 12:30/);
+  await event(page,'outline').click();
+  await page.getByRole('button',{name:'翌日へ移す'}).click();
+  await expect(event(page,'outline')).toHaveCount(0);
+  await page.getByRole('button',{name:'次の日'}).click();
+  await expect(page.getByRole('heading',{name:'明日の予定'})).toBeVisible();
+  await expect(event(page,'outline')).toHaveText(/11:30 – 12:30/);
+  await page.reload(); await page.getByRole('button',{name:'次の日'}).click();
+  await event(page,'outline').click();
+  await page.getByRole('button',{name:'予定から外す'}).click();
+  await expect(event(page,'outline')).toHaveCount(0);
+  await page.getByRole('button',{name:'予定の変更を元に戻す'}).click();
+  await expect(event(page,'outline')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test('固定予定、Escと範囲外でのドロップは既存の予定を変えない', async ({page}) => {
+  await page.goto('/');
+  await event(page,'works').click();
+  await page.getByLabel('開始時刻を固定する').check();
+  await page.getByRole('button',{name:'変更を保存'}).click();
+  const before = await saved(page);
+  await dragTo(page,node(page,'outline'),600);
+  await expect(page.getByRole('status')).toContainText('固定された予定');
+  await page.mouse.up(); expect(await saved(page)).toEqual(before);
+  await dragTo(page,node(page,'outline'),660);
+  await page.keyboard.press('Escape'); await page.mouse.up();
+  await expect(page.locator('[data-insertion]')).toHaveCount(0);
+  expect(await saved(page)).toEqual(before);
+  await dragTo(page,node(page,'outline'),660);
+  await page.mouse.move(40,40); await page.mouse.up();
+  expect(await saved(page)).toEqual(before);
+});
+test('ドラッグを使わず子タスクとメモを作り、時刻未定から時間を指定できる', async ({page}) => {
+  await page.setViewportSize({width:390,height:844}); await page.goto('/');
+  await page.getByRole('button',{name:'目標の一覧を開く'}).press('Enter');
+  await page.getByRole('treeitem',{name:'READMEを書く',exact:true}).press('Enter');
+  await page.getByRole('button',{name:'細分化',exact:true}).press('Enter');
+  await page.getByLabel('作業名',{exact:true}).fill('掲載順を決める');
+  await page.getByLabel('メモ',{exact:true}).fill('新しい作品を先にする');
+  await page.getByRole('button',{name:'追加する',exact:true}).press('Enter');
+  await expect(page.locator('.selection-note')).toHaveText('新しい作品を先にする');
+  await page.getByRole('button',{name:'予定に置く',exact:true}).press('Enter');
+  await page.getByRole('button',{name:'配置する',exact:true}).press('Enter');
+  await page.locator('[data-untimed] [data-event-id]').press('Enter');
+  await page.getByLabel('時刻はあとで決める').uncheck();
+  await page.getByLabel('開始時刻',{exact:true}).fill('11:00');
+  await page.getByRole('button',{name:'変更を保存'}).press('Enter');
+  await expect(page.locator('.clock-event').filter({hasText:'掲載順を決める'})).toHaveText(/11:00 – 11:30/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('時刻未定から予定の後ろへドラッグでき、以前のワークスペースのメモが残る', async ({page}) => {
+  const old = {version:1,root:{id:'legacy',title:'卒業制作の記録',note:'保存済みのメモ',completed:false,children:[]}};
+  await page.addInitScript(data => { if (!localStorage.getItem('plana.workspace.v1')) localStorage.setItem('plana.workspace.v1', JSON.stringify(data)); }, old);
+  await page.goto('/');
+  const source = (await node(page,'readme').boundingBox())!;
+  const loose = (await page.locator('[data-untimed]').boundingBox())!;
+  await page.mouse.move(source.x+16,source.y+9); await page.mouse.down();
+  await page.mouse.move(loose.x+35,loose.y+12,{steps:12}); await page.mouse.up();
+  await expect(page.locator('[data-untimed] [data-event-id=readme]')).toBeVisible();
+  await dragTo(page,event(page,'readme'),620);
+  await expect(page.locator('[data-insertion="630"]')).toBeVisible();
+  await page.mouse.up();
+  await expect(event(page,'readme')).toHaveText(/10:30 – 11:00/);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('plana.workspace.v1')!))).toEqual(old);
+  await page.getByRole('link',{name:'以前のワークスペース'}).click();
+  await expect(page).toHaveURL(/\/interaction$/);
+  await expect(page.getByRole('textbox',{name:'メモ',exact:true})).toHaveValue(old.root.note);
+});

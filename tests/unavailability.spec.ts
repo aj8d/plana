@@ -81,7 +81,7 @@ async function expectHours(page: Page, blocked: number[], available: number[]) {
 test('使えない時間を追加・変更・無効化・削除でき、既存の予定は警告付きで保持する', async ({ page }, testInfo) => {
   await fixedDate(page, 16); // Monday.
   await seed(page, [], { wbs: 10 });
-  await page.goto('/');
+  await page.goto('/interaction');
   await addRule(page, { label: '授業', days: [1, 2, 3, 4, 5], startHour: 9, endHour: 16, preset: '平日（月〜金）' });
   expect((await storedRules(page))[0]).toMatchObject({ label: '授業', days: [1, 2, 3, 4, 5], startHour: 9, endHour: 16, enabled: true });
   await page.screenshot({ path: testInfo.outputPath('unavailable-settings-desktop.png'), fullPage: true });
@@ -126,7 +126,7 @@ test('使えない時間を追加・変更・無効化・削除でき、既存�
 test('毎日・平日・土日・指定曜日と、開始曜日を基準とする日またぎを適用する', async ({ page }) => {
   await fixedDate(page, 16);
   await seed(page);
-  await page.goto('/');
+  await page.goto('/interaction');
   await addRule(page, { label: '夕食', days: [0, 1, 2, 3, 4, 5, 6], startHour: 18, endHour: 19, preset: '毎日' });
   await addRule(page, { label: '授業', days: [1, 2, 3, 4, 5], startHour: 9, endHour: 16, preset: '平日（月〜金）' });
   await addRule(page, { label: '週末の用事', days: [0, 6], startHour: 10, endHour: 12, preset: '土日' });
@@ -152,7 +152,7 @@ test('毎日・平日・土日・指定曜日と、開始曜日を基準とす�
 test('時刻行をキーボードで選び、使えない時間を飛ばして割り当てる', async ({ page }) => {
   await fixedDate(page, 16);
   await seed(page, [{ id: 'school', label: '授業', days: [1, 2, 3, 4, 5], startHour: 9, endHour: 17, enabled: true }]);
-  await page.goto('/');
+  await page.goto('/interaction');
   await expectHours(page, [9, 10, 16], [8, 17]);
   await hourSlot(page, 8).focus();
   await page.keyboard.press('Tab');
@@ -165,7 +165,7 @@ test('時刻行をキーボードで選び、使えない時間を飛ばして�
 test('終日使えない日は各時刻を無効にし、既存予定とメモは保ったまま編集できる', async ({ page }) => {
   await fixedDate(page, 16);
   await seed(page, [{ id: 'day-off', label: '終日の用事', days: [1], startHour: 0, endHour: 24, enabled: true }], { wbs: 8 });
-  await page.goto('/');
+  await page.goto('/interaction');
   await openToday(page);
   await expect(today(page).getByRole('button', { name: /に割り当てる$/, disabled: true })).toHaveCount(24);
   await expect(today(page)).toContainText('今日は選べる時刻がありません。');
@@ -193,7 +193,7 @@ test('終日使えない日は各時刻を無効にし、既存予定とメモ�
 test('予定表を開いて作業をドラッグすると開始時刻だけが変わり、対象外のドロップや取り消しでは何も変わらない', async ({ page }) => {
   await fixedDate(page, 16);
   await seed(page, [{ id: 'class', label: '授業', days: [1], startHour: 10, endHour: 11, enabled: true }], { wbs: 8 });
-  await page.goto('/');
+  await page.goto('/interaction');
   await openToday(page);
   const node = page.locator('[data-node-id="screen-flow"]');
   const graph = page.getByLabel('ノードを動かすグラフ', { exact: true });
@@ -250,7 +250,7 @@ test('予定表を開いて作業をドラッグすると開始時刻だけが�
 test('予定表の作業を別の時刻へ移せて、解除や翌日の再開でも作業と配置を保てる', async ({ page }) => {
   await fixedDate(page, 16);
   await seed(page, [], { wbs: 8, 'screen-flow': 8 });
-  await page.goto('/');
+  await page.goto('/interaction');
   await openToday(page);
   const assigned = hourRow(page, 8).getByRole('button', { name: 'WBSの修正', exact: true });
   const coordinates = (await savedInteraction(page)).positions;
@@ -275,7 +275,7 @@ test('390pxの画面でも設定の曜日と時刻を変更でき、ダイアロ
   await page.setViewportSize({ width: 390, height: 844 });
   await fixedDate(page, 16);
   await seed(page);
-  await page.goto('/');
+  await page.goto('/interaction');
   await addRule(page, { label: '睡眠', days: [0, 1, 2, 3, 4, 5, 6], startHour: 23, endHour: 7, preset: '毎日' });
   await openSettings(page);
   await settings(page).getByRole('button', { name: '睡眠を編集', exact: true }).click();
@@ -293,7 +293,7 @@ test('390pxの画面でも設定の曜日と時刻を変更でき、ダイアロ
 test('曜日なしや同じ開始・終了時刻を保存せず、Escapeで閉じると設定ボタンへ戻る', async ({ page }) => {
   await fixedDate(page, 16);
   await seed(page);
-  await page.goto('/');
+  await page.goto('/interaction');
   await openSettings(page);
   await fillRule(page, { label: '予定', days: [], startHour: 9, endHour: 17 });
   await settings(page).getByRole('button', { name: '追加する', exact: true }).click();

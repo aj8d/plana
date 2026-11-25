@@ -9,7 +9,7 @@ const selectTreeItem = async (page: Page, title: string) => item(page, title).ge
 const graphNode = (page: Page, title: string) => page.getByRole('button', { name: `${title}を動かす`, exact: true });
 
 async function openWorkspaceWithTree(page: Page) {
-  await page.goto('/');
+  await page.goto('/interaction');
   await page.getByRole('button', { name: '目標と作業を開く', exact: true }).click();
   await expect(tree(page)).toBeVisible();
 }
@@ -314,7 +314,7 @@ test('子タスク入力は日本語の変換確定で追加せず、切り替�
 });
 
 test('メモの保存失敗は座標保存で隠さず、作業データを書き直せた時だけ警告を消す', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/interaction');
   const memo = page.getByRole('textbox', { name: 'メモ', exact: true });
   await memo.fill('保存済みのメモ');
   await page.evaluate((workspaceKey) => {

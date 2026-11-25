@@ -84,7 +84,7 @@ export function toggleTask(root: Task, id: string): Task {
   return updateTask(root, id, (current) => ({ ...current, completed: !current.completed }));
 }
 
-function isWorkspace(value: unknown): value is Workspace {
+export function isWorkspace(value: unknown): value is Workspace {
   if (typeof value !== 'object' || value === null) return false;
   const workspace = value as Record<string, unknown>;
   if (workspace.version !== 1) return false;
