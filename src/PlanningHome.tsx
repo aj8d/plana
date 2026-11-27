@@ -1,18 +1,30 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { ArrowRight, CalendarPlus, Clock3, CornerDownRight, GitFork, GripVertical, Map as MapIcon, NotebookPen, PanelLeft, PanelsTopLeft, Waypoints, X } from 'lucide-react';
+import { ArrowRight, ListPlus, CornerDownRight, GitFork, GripVertical, Map as MapIcon, NotebookPen, PanelLeft, PanelsTopLeft, Waypoints, X } from 'lucide-react';
 import GoalExplorer from './GoalExplorer';
 import { addChild, findTask, getTaskPath, updateTask } from './model';
 import { localDay } from './today-schedule';
-import { PLAN_KEY, clockTime, durationOf, loadPlan, nextDay, placeSlot, type Plan, type Slot, type Placement } from './day-plan';
+import { PLAN_KEY, nextDay } from './day-plan';
+import {
+  ORDERED_PLAN_KEY, cueLabel, insertItem, loadOrderedPlan, makeTaskItem, removeItem,
+  setEffort, transferItems, updateCueItem, updateTaskItem, type OrderedPlan,
+} from './ordered-plan';
 import PlanMap, { taskColor } from './PlanMap';
-import SpatialTimeline, { dropAt, type Dragging, type Drop } from './SpatialTimeline';
-import { SlotEditor, TaskEditor } from './PlanEditors';
+import OrderedAgenda, { insertionAt, planTransferDay } from './OrderedAgenda';
+import { CueEditor, TaskPlanEditor } from './OrderEditors';
+import { TaskEditor } from './PlanEditors';
 import './planning-home.css';
 
-type Editor = { type: 'note' | 'child'; id: string } | { type: 'slot'; initial: Slot };
+type Editor = { type: 'note' | 'child' | 'item'; id: string } | { type: 'newCue' };
+type Dragging = { id: string; x: number; y: number };
 type Gesture = Dragging & { pointer: number; originX: number; originY: number; active: boolean; source: HTMLElement };
+type HistoryEntry = Pick<OrderedPlan, 'days' | 'efforts'>;
+
 function readPlan() {
-  try { return loadPlan(localStorage.getItem(PLAN_KEY)); } catch { return loadPlan(null); }
+  try {
+    return loadOrderedPlan(localStorage.getItem(ORDERED_PLAN_KEY), localStorage.getItem(PLAN_KEY));
+  } catch {
+    return loadOrderedPlan(null, null);
+  }
 }
 export default function PlanningHome() {
   const [plan, setPlan] = useState(readPlan);
@@ -23,11 +35,11 @@ export default function PlanningHome() {
   const [date, setDate] = useState<string | null>(null);
   const day = date ?? today;
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [undo, setUndo] = useState<Pick<Plan, 'slots' | 'estimates'> | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [message, setMessage] = useState('');
   const [saveError, setSaveError] = useState(false);
   const [drag, setDrag] = useState<Dragging | null>(null);
-  const [target, setTarget] = useState<Drop | null>(null);
+  const [target, setTarget] = useState<number | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const scrollEdge = useRef({ direction: 0, since: 0 });
   const swallowClick = useRef(false);
@@ -36,21 +48,23 @@ export default function PlanningHome() {
   const drawerWasOpen = useRef(false);
   const task = findTask(plan.root, selected) ?? plan.root;
   const path = getTaskPath(plan.root, task.id);
-  const slots = plan.slots.filter(s => s.day === day);
-  const taskSlot = slots.find(s => s.id === task.id);
-  function persist(next: Plan) {
+  const items = plan.days[day] ?? [];
+  const taskItem = items.find(item => item.id === task.id);
+  const dayName = day === today ? '今日' : day === nextDay(today) ? '明日' : 'この日';
+
+  function persist(next: OrderedPlan) {
     setPlan(next);
-    try { localStorage.setItem(PLAN_KEY, JSON.stringify(next)); setSaveError(false); }
+    try { localStorage.setItem(ORDERED_PLAN_KEY, JSON.stringify(next)); setSaveError(false); }
     catch { setSaveError(true); }
   }
   useEffect(() => {
-    try { if (!localStorage.getItem(PLAN_KEY)) localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); }
+    try { if (!localStorage.getItem(ORDERED_PLAN_KEY)) localStorage.setItem(ORDERED_PLAN_KEY, JSON.stringify(plan)); }
     catch { setSaveError(true); }
     const refreshDay = () => setToday(localDay());
     const timer = setInterval(refreshDay, 30000);
     function sync(e: StorageEvent) {
-      if (e.key !== PLAN_KEY && e.key !== null) return;
-      cancel(); setEditor(null); setUndo(null); setPlan(readPlan());
+      if (e.key !== ORDERED_PLAN_KEY && e.key !== null) return;
+      cancel(); setEditor(null); setHistory([]); setPlan(readPlan()); setMessage('');
     }
     window.addEventListener('focus', refreshDay); window.addEventListener('storage', sync);
     window.addEventListener('blur', cancel);
@@ -79,26 +93,55 @@ export default function PlanningHome() {
     setSelected(id); setDrawer(false);
     if (center) setFocus(n => n + 1);
   }
-  function slotFor(id: string, start?: number | null): Slot {
-    const existing = slots.find(s => s.id === id);
-    return { id, day, start: start === undefined ? (existing ? existing.start : null) : start,
-      duration: existing?.duration ?? durationOf(plan,id), fixed: existing?.fixed ?? false };
+  function commit(next: OrderedPlan, feedback: string) {
+    if (next === plan) return;
+    setHistory(entries => [...entries.slice(-19), { days: plan.days, efforts: plan.efforts }]);
+    persist(next);
+    setMessage(feedback);
   }
-  function editSlot(id: string, start?: number | null) {
-    select(id);
-    const initial = slotFor(id,start);
-    setEditor({ type:'slot', initial });
+
+  function undo() {
+    const previous = history.at(-1);
+    if (!previous) return;
+    persist({ ...plan, ...previous });
+    setHistory(history.slice(0, -1));
+    setMessage('元に戻しました');
   }
-  function commit(result: Placement) {
-    if ('error' in result) { setMessage(result.error); return; }
-    if (result.slots === plan.slots) { setEditor(null); return; }
-    setUndo({ slots: plan.slots, estimates: plan.estimates });
-    persist({ ...plan, slots: result.slots, estimates: { ...plan.estimates, [result.slot.id]: result.slot.duration } });
-    const { slot, shifted } = result;
-    const when = slot.start === null ? '時刻未定' : clockTime(slot.start) + '–' + clockTime(slot.start + slot.duration);
-    setMessage((slot.day !== day ? '翌日へ · ' : '') + when + (shifted ? ' · 後ろの予定を' + shifted + '件移動' : ' に配置'));
+
+  function editItem(id: string) {
+    if (findTask(plan.root, id)) select(id);
+    setEditor({ type: 'item', id });
+  }
+
+  function addOrEdit() {
+    if (taskItem) editItem(task.id);
+    else commit(insertItem(plan, day, makeTaskItem(task.id)), dayName + 'のプランに追加しました');
+  }
+
+  function moveBy(id: string, delta: number) {
+    const index = items.findIndex(item => item.id === id);
+    const item = items[index];
+    const newIndex = index + delta;
+    if (!item || newIndex < 0 || newIndex >= items.length) return;
+    const anchor = items[delta < 0 ? newIndex : newIndex + 1];
+    commit(insertItem(plan, day, item, anchor?.id), '順番を変更しました');
     setEditor(null);
   }
+
+  function transfer(ids: string[], toDay: string) {
+    const next = transferItems(plan, day, toDay, ids);
+    const moved = items.length - (next.days[day]?.length ?? 0);
+    const destination = toDay === today ? '今日' : toDay === nextDay(today) ? '明日' : '翌日';
+    if (moved) {
+      const skipped = ids.length - moved;
+      const feedback = moved + '件を' + destination + 'へ移しました';
+      commit(next, skipped ? feedback + '（' + skipped + '件は移動先に登録済み）' : feedback);
+    } else {
+      setMessage('移動先に同じ項目があります');
+    }
+    setEditor(null);
+  }
+
   function cancel() {
     const g = gesture.current;
     gesture.current = null;
@@ -107,34 +150,34 @@ export default function PlanningHome() {
     if (g?.source.hasPointerCapture(g.pointer)) g.source.releasePointerCapture(g.pointer);
     setDrag(null); setTarget(null);
   }
-  function grab(e: PointerEvent<HTMLElement>, id: string, offset = 0) {
+  function grab(e: PointerEvent<HTMLElement>, id: string) {
     if (e.button !== 0 || !e.isPrimary || gesture.current) return;
     swallowClick.current = false;
-    gesture.current = { id, x:e.clientX, y:e.clientY, offset, originX:e.clientX, originY:e.clientY,
+    gesture.current = { id, x:e.clientX, y:e.clientY, originX:e.clientX, originY:e.clientY,
       pointer:e.pointerId, active:false, source:e.currentTarget };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function track(g: Gesture) {
-    setDrag({id:g.id, x:g.x, y:g.y, offset:g.offset});
-    setTarget(dropAt(g.x,g.y,g.offset,slots,g.id));
+    setDrag({id:g.id, x:g.x, y:g.y});
+    setTarget(insertionAt(g.x, g.y));
   }
   function move(e: PointerEvent) {
     const g = gesture.current;
     if (!g || g.pointer !== e.pointerId) return;
     g.x = e.clientX; g.y = e.clientY;
     if (!g.active && Math.hypot(g.x - g.originX, g.y - g.originY) < 5) return;
-    if (!g.active) { g.active = true; setSelected(g.id); setMessage(''); }
+    if (!g.active) { g.active = true; setMessage(''); }
     track(g);
   }
   const autoScroll = useRef(() => {});
   autoScroll.current = () => {
     const g = gesture.current;
     if (!g?.active) return;
-    const el = document.elementFromPoint(g.x,g.y)?.closest<HTMLElement>('[data-clock-scroll]');
+    const el = document.elementFromPoint(g.x,g.y)?.closest<HTMLElement>('[data-order-scroll]');
     if (!el) { scrollEdge.current.direction = 0; return; }
     const r = el.getBoundingClientRect(), edge = Math.min(44, r.height / 5);
     const delta = g.y < r.top + edge ? g.y - r.top - edge : Math.max(0, g.y - r.bottom + edge);
-    // Crossing the top edge from the untimed shelf should not shift the target.
+    // Wait briefly at the edge so moving across a short list does not scroll it.
     const direction = Math.sign(delta);
     if (direction !== scrollEdge.current.direction) scrollEdge.current = { direction, since: performance.now() };
     if (!direction || performance.now() - scrollEdge.current.since < 220) return;
@@ -152,12 +195,28 @@ export default function PlanningHome() {
   function up(e: PointerEvent) {
     const g = gesture.current;
     if (!g || g.pointer !== e.pointerId) return;
-    const drop = g.active ? dropAt(e.clientX,e.clientY,g.offset,slots,g.id) : null;
+    const index = g.active ? insertionAt(e.clientX, e.clientY) : null;
     cancel();
-    if (drop) commit(placeSlot(plan.slots,slotFor(g.id,drop.start)));
+    if (index === null) return;
+    const existing = items.find(item => item.id === g.id);
+    const item = existing ?? makeTaskItem(g.id);
+    commit(insertItem(plan, day, item, items[index]?.id), existing ? '順番を変更しました' : dayName + 'のプランに追加しました');
+    if (item.kind === 'task') select(item.id);
   }
-  const preview = drag && target ? placeSlot(plan.slots,slotFor(drag.id,target.start)) : null;
-  const editedTask = editor && findTask(plan.root, editor.type === 'slot' ? editor.initial.id : editor.id);
+  const editedItem = editor?.type === 'item' ? items.find(item => item.id === editor.id) : undefined;
+  const editedTask = editor && (editor.type === 'note' || editor.type === 'child') ? findTask(plan.root, editor.id) : null;
+  const draggedItem = drag && items.find(item => item.id === drag.id);
+  const dragTitle = draggedItem?.kind === 'cue' ? cueLabel(draggedItem, plan.root) : drag && findTask(plan.root, drag.id)?.title;
+  const closeEditor = () => setEditor(null);
+  const editorActions = {
+    plan, day, today, close: closeEditor,
+    onMove: (delta: number) => { if (editedItem) moveBy(editedItem.id, delta); },
+    onTransfer: () => { if (editedItem) transfer([editedItem.id], planTransferDay(day, today)); },
+    onRemove: () => {
+      if (editedItem) commit(removeItem(plan, day, editedItem.id), 'プランから外しました');
+      closeEditor();
+    },
+  };
   return <main className="planning-home" onPointerMove={move} onPointerUp={up}
     onLostPointerCapture={e => { if (gesture.current?.pointer === e.pointerId) cancel(); }}
     onPointerCancel={e => { if (gesture.current?.pointer === e.pointerId) cancel(); }}
@@ -178,22 +237,35 @@ export default function PlanningHome() {
         <div className="selection-title"><i className="branch-dot" style={{'--branch':taskColor(plan.root,task.id)} as CSSProperties}/><h2>{task.title}</h2></div>
         <div className="selection-bottom"><div className="selection-actions"><button onClick={() => setEditor({type:'note',id:task.id})}><NotebookPen size={15}/>メモ</button>
           <button onClick={() => setEditor({type:'child',id:task.id})}><GitFork size={15}/>細分化</button></div>
-          <button className="plan-primary" onClick={() => editSlot(task.id)}><CalendarPlus size={15}/>{taskSlot ? '予定を編集' : '予定に置く'}</button></div>
+          <button className="plan-primary" onClick={addOrEdit}><ListPlus size={15}/>{taskItem ? 'プランの詳細' : dayName + 'のプランに追加'}</button></div>
         {task.note && <p className="selection-note">{task.note}</p>}
       </div>
-      <div className="map-help"><GripVertical size={14}/>ノードを時間軸へドラッグして配置</div>
+      <div className="map-help"><GripVertical size={14}/>ノードをプランにドラッグして追加</div>
     </section>
-    <SpatialTimeline inert={drawer} plan={plan} day={day} today={today} slots={slots} selected={task.id} drag={drag} target={target} preview={preview}
-      message={message} canUndo={!!undo} onDate={n => setDate(n === 'today' ? null : nextDay(day,n))}
-      onUndo={() => {if (undo) {persist({...plan,...undo}); setUndo(null); setMessage('元に戻しました');}}} onGrab={grab} onEdit={editSlot}/>
-    {drag && <div className={'plan-ghost' + (target || drag.x > innerWidth - 260 ? ' left' : '')} style={{left:drag.x,top:drag.y}} aria-hidden="true"><GripVertical size={15}/>{findTask(plan.root,drag.id)?.title}<Clock3 size={12}/>{slotFor(drag.id).duration}分</div>}
+    <OrderedAgenda inert={drawer} plan={plan} day={day} today={today} dragId={drag?.id ?? null} insertion={target}
+      message={message} canUndo={history.length > 0} onDay={value => setDate(value === today ? null : value)}
+      onUndo={undo} onGrab={grab} onEdit={editItem} onCue={() => setEditor({ type: 'newCue' })} onTransfer={transfer}
+      onToggle={id => {
+        const item = items.find(entry => entry.id === id);
+        if (item?.kind === 'task') {
+          commit(updateTaskItem(plan, day, id, { done: !item.done }), item.done ? '未完了に戻しました' : '完了しました');
+        }
+      }}/>
+    {drag && <div className={'plan-ghost' + (target !== null || drag.x > innerWidth - 260 ? ' left' : '')}
+      style={{left:drag.x,top:drag.y}} aria-hidden="true"><GripVertical size={15}/>{dragTitle}</div>}
     {saveError && <div className="plan-save-error" role="alert">ブラウザに保存できません。変更はこの画面に保持しています。</div>}
-    {editor?.type === 'slot' && editedTask && <SlotEditor plan={plan} task={editedTask} initial={editor.initial} existing={slots.some(s => s.id === editedTask.id)}
-      close={() => setEditor(null)} save={s => commit(placeSlot(plan.slots,s,day))} remove={() => {
-        setUndo({slots:plan.slots,estimates:plan.estimates}); persist({...plan,slots:plan.slots.filter(s => !(s.day === day && s.id === editedTask.id))});
-        setMessage('予定から外しました'); setEditor(null);
+    {editedItem?.kind === 'task' && <TaskPlanEditor key={editedItem.id} {...editorActions} item={editedItem} onSave={(item, effort) => {
+      const next = updateTaskItem(plan, day, item.id, { start: item.start, cueId: item.cueId });
+      commit(setEffort(next, item.id, effort), '詳細を保存しました');
+      closeEditor();
+    }}/>}
+    {(editor?.type === 'newCue' || editedItem?.kind === 'cue') &&
+      <CueEditor key={editedItem?.id ?? 'new'} {...editorActions} item={editedItem?.kind === 'cue' ? editedItem : null} onSave={cue => {
+        if (editedItem) commit(updateCueItem(plan, day, cue.id, cue.cueType, cue.value), 'きっかけを更新しました');
+        else commit(insertItem(plan, day, cue), 'きっかけを追加しました');
+        closeEditor();
       }}/>}
-    {editor && editor.type !== 'slot' && editedTask && <TaskEditor mode={editor.type} task={editedTask} close={() => setEditor(null)} save={(title,note) => {
+    {editor && (editor.type === 'note' || editor.type === 'child') && editedTask && <TaskEditor mode={editor.type} task={editedTask} close={() => setEditor(null)} save={(title,note) => {
       const id = editor.type === 'child' ? crypto.randomUUID() : editedTask.id;
       const root = editor.type === 'child' ? addChild(plan.root,editedTask.id,title,id) : plan.root;
       persist({...plan,root:updateTask(root,id,t => ({...t,title,note}))}); select(id,true); setEditor(null);

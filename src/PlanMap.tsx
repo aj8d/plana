@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { Clock3, Focus, GitBranch, GripVertical, Minus, Plus, Flag } from 'lucide-react';
+import { Gauge, Focus, GitBranch, GripVertical, Minus, Plus, Flag } from 'lucide-react';
 import { createFocusLayout } from './focus-layout';
 import { getTaskPath, type Task } from './model';
-import { durationOf, type Plan } from './day-plan';
+import { effortLabel, type OrderedPlan } from './ordered-plan';
 
 const colors = ['#53889b', '#698473', '#9b805a', '#83709f', '#b57575', '#597faa'];
 export function taskColor(root: Task, id: string) {
@@ -33,7 +33,7 @@ function mapLayout(root: Task, selected: string) {
   return { nodes: visibleNodes.map(n => ({ ...n, x: n.x * .73, y: n.y * .55 })), edges };
 }
 
-type Props = { plan: Plan; selected: string; focus: number; onSelect: (id: string) => void;
+type Props = { plan: Pick<OrderedPlan, 'root' | 'efforts'>; selected: string; focus: number; onSelect: (id: string) => void;
   onGrab: (event: PointerEvent<HTMLElement>, id: string) => void };
 export default function PlanMap({ plan, selected, focus, onSelect, onGrab }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -74,7 +74,7 @@ export default function PlanMap({ plan, selected, focus, onSelect, onGrab }: Pro
               data-map-id={task.id} aria-label={task.title} aria-pressed={selected === task.id} onClick={() => onSelect(task.id)}
               onPointerDown={event => onGrab(event, task.id)}>
               <span className="map-node-name">{root ? <Flag size={15} /> : <i className="branch-dot" />}{task.title}</span>
-              <span className="map-node-meta">{root ? <><GitBranch size={12} />目標</> : <><Clock3 size={12} />{durationOf(plan, task.id)}分</>}</span>
+              <span className="map-node-meta">{root ? <><GitBranch size={12} />目標</> : <><Gauge size={12} />負担・{effortLabel(plan.efforts[task.id] ?? 'medium')}</>}</span>
               <GripVertical size={13} className="map-grip" />
             </button>;
           })}

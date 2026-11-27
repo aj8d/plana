@@ -1,0 +1,43 @@
+.plan-dialog select {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #c5d0d4;
+  border-radius: 5px;
+  background: white;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.plan-dialog select:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.order-dialog-footer {
+  flex-wrap: wrap;
+}
+
+.order-dialog-footer .plan-primary {
+  margin-left: auto;
+}
+
+.order-item-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.order-item-actions button {
+  padding-inline: 6px;
+}
+
+.order-item-actions button:not(:disabled):hover {
+  background: var(--pl-soft);
+}
+
+.plan-dialog h3 {
+  overflow-wrap: anywhere;
+}
