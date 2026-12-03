@@ -2,7 +2,7 @@
 
 2026年12月3日。現行のメモ中心のホームを対象にする。Firebase AuthenticationとCloud Firestoreを使う方向で、初版の同期は本人の複数端末に限定する。本文などを端末で暗号化してから送り、すべての端末を失った場合は本人が保管した復旧コードで開き直せるようにする。ログイン方式と端末での保存方法は検討を続ける。
 
-現行の試作は `plana.notebook.v1` に日別メモ、今日の流れ、締め済みの日、目標を保存している。ここで定義するのは、それらをWeb SDKから同期するための保存形式。Obsidian Syncからはアカウントへのログインと暗号化データを開く手段の分け方を参照する。[Obsidian Syncのセキュリティとプライバシー](https://help.obsidian.md/sync/security)
+現行の試作は `plana.notebook.v1` に日別メモ、今日の流れ、締め済みの日、目標を保存している。同期版はメモをファイル単位で保存する。開いているファイルに日をまたいで書き足せる。同じ日に複数のファイルを作ることもできる。Obsidian Syncからはアカウントへのログインと暗号化データを開く手段の分け方を参照する。[Obsidian Syncのセキュリティとプライバシー](https://help.obsidian.md/sync/security)
 
 ## コレクションとドキュメント
 
@@ -11,16 +11,16 @@ Firestore Standard editionの `(default)` データベースを想定する。Fi
 | ドキュメントのパス | 単位 | 用途 |
 | --- | --- | --- |
 | `users/{uid}/workspaces/{workspaceId}` | 本人のワークスペース | 形式の版と、現在使う鍵の識別子。試作時は1人1件。 |
-| `…/notes/{noteId}` | 1日1メモ | 左の日別一覧と中央の本文。 |
+| `…/notes/{noteId}` | 1メモファイル | 左のファイル一覧と中央の本文。 |
 | `…/plans/{planId}` | 1日分の流れ | 目標を横断する順序、完了、翌日への持ち越し、締め済みの記録。 |
-| `…/goals/{goalId}` | 1目標 | 目標の内容と、関連する日別メモへの参照。 |
+| `…/goals/{goalId}` | 1目標 | 目標の内容と、関連するメモファイルへの参照。 |
 | `…/keyEnvelopes/{keyId}` | 1世代の暗号鍵につき1件 | 復旧コードから導いた鍵で包んだ、ワークスペース用の鍵一式。 |
 
-`uid` はFirebase Authenticationが発行するUID。`users/{uid}` 自体にプロフィールを保存する必要が出るまでは、配下のパスとして使う。ワークスペースID・目標ID・鍵IDはランダムな識別子を使う。
+`uid` はFirebase Authenticationが発行するUID。`users/{uid}` 自体にプロフィールを保存する必要が出るまでは、配下のパスとして使う。ワークスペースID・ファイルID（`noteId`）・目標ID・鍵IDはランダムな識別子を使う。ファイル名を変更しても `noteId` は維持し、今日の流れや目標から同じファイルを開けるようにする。
 
-`noteId` と `planId` は、クライアントが専用の秘密鍵と日付から計算する。種類と日付をHMAC-SHA-256の入力に含め、同じ日でもメモとプランのIDを分ける。ID用の鍵は本文用の鍵と分け、本文用の鍵を更新しても同じIDが得られるようワークスペース単位で維持する。これにより、2台が同じ日のメモを初めて開いても書き込み先が一致し、Firestoreのパスに日付を出さずに済む。下端の一週間を表示する場合は、対象の7日分のプランIDを端末で計算して読む。左のメモ一覧はMVPでは取得したメモを端末で復号して日付順に並べる。件数が増えた時点で取得範囲や暗号化した目録を検討する。
+`planId` は、クライアントが専用の秘密鍵で日付をHMAC-SHA-256にかけて計算する。ID用の鍵は本文用の鍵と分け、本文用の鍵を更新しても同じIDが得られるようワークスペース単位で維持する。これにより、2台が同じ日のプランを初めて作るときも書き込み先が一致し、Firestoreのパスに日付を出さずに済む。下端の一週間を表示する場合は、対象の7日分のプランIDを端末で計算して読む。左のファイル一覧は、取得したメモを復号して表示する。作成日や最終編集日は、必要に応じてファイルを探したり並べ替えたりする手がかりとして使う。
 
-日付の項目は `YYYY-MM-DD`。現在の試作は端末のローカル日付を使う。同期版では、端末のタイムゾーンが違っても同じ「今日」になるよう、ワークスペースに時刻帯を一つ持たせる案とする。日本向け試作の初期値は `Asia/Tokyo`。設定値も暗号化する。
+プランの日付は `YYYY-MM-DD`。現在の試作は端末のローカル日付を使う。同期版では、端末のタイムゾーンが違っても同じ「今日」になるよう、ワークスペースに時刻帯を一つ持たせる案とする。日本向け試作の初期値は `Asia/Tokyo`。設定値も暗号化する。
 
 ## Firestoreから見える項目
 
@@ -30,18 +30,21 @@ Firestore Standard editionの `(default)` データベースを想定する。Fi
 | メモ・プラン・目標の共通形式 | `envelopeVersion: integer`、`keyId: string`、`revision: integer`、`updatedAt: timestamp`、`nonce: bytes`、`ciphertext: bytes`。暗号文には認証タグを含める。 |
 | 復旧用の鍵エンベロープ | `envelopeVersion: integer`、`kdfVersion: integer`、`salt: bytes`、`nonce: bytes`、`wrappedKeys: bytes`、`createdAt: timestamp`。 |
 
-Firestore側からはUID、コレクションの種類、件数、更新日時、サイズなどが分かる。目標名、メモの本文と日付、作業の順序・完了・持ち越し、メモへの参照、復旧コードは平文のフィールドに含めない。FirestoreのクエリやSecurity Rulesで暗号文の中身を検査できないため、内容の検索や日付別のグループ化は、端末で復号した後に行う。1ドキュメントの上限は1 MiBなので、試作では暗号化前の各JSONを例えば256 KiB以下に制限し、超える前に通知する。暗号文とnonceを検索に使わないなら、自動インデックスの除外対象にできる。[Firestoreの上限](https://firebase.google.com/docs/firestore/quotas) · [インデックスの除外](https://firebase.google.com/docs/firestore/query-data/index-overview#single-field_index_exemptions)
+Firestore側からはUID、コレクションの種類、件数、同期時の更新日時、サイズなどが分かる。目標名、ファイル名・本文・作成日時・最終編集日時、プランの対象日、作業の順序・完了・持ち越し、メモへの参照、復旧コードは平文のフィールドに含めない。FirestoreのクエリやSecurity Rulesで暗号文の中身を検査できないため、内容の検索や日付別のグループ化は、端末で復号した後に行う。1ドキュメントの上限は1 MiBなので、試作では暗号化前の各JSONを例えば256 KiB以下に制限し、超える前に通知する。暗号文とnonceを検索に使わないなら、自動インデックスの除外対象にできる。[Firestoreの上限](https://firebase.google.com/docs/firestore/quotas) · [インデックスの除外](https://firebase.google.com/docs/firestore/query-data/index-overview#single-field_index_exemptions)
 
 ## 復号後のフィールド
 
 | 種類 | 項目 |
 | --- | --- |
-| メモ | `schemaVersion`、`day`、`body`。既存の自由文と字下げをそのまま保存する。 |
+| メモ | `schemaVersion`、`title`、`body`、`createdAt: string \| null`、`editedAt: string \| null`。日時はISO 8601形式。ファイル本文の自由文と字下げを保存する。 |
 | プラン | `schemaVersion`、`day`、`closedAt: string \| null`、`items[]`。項目は `id`、`quote`、`source`、`done`、`movedTo: string \| null` を持つ。配列の順番を画面に使う。 |
 | 目標 | `schemaVersion`、`title`、`noteRefs[]`。各参照に `quote` と `source` を持たせる。 |
 | 元の一節を指す `source` | `noteId`、`noteRevision`、`start`、`end`。試作に合わせて位置はJavaScript文字列のUTF-16単位。 |
 
 元のメモの版が変わったら、保存した引用と位置を照合する。同じ引用が一箇所に見つかった場合はその位置を開ける。位置が確かめられなければメモ全体を開き、保存した引用を保持する。メモ編集のたびに、参照元のプランや目標をすべて書き直す必要はない。
+
+
+既存の日別メモを取り込む場合は、各メモを独立したファイルにし、元の日付を初期のファイル名に使う。正確な作成・編集日時が分からないものは `null` とし、プランと目標にある参照は移行時に日付から新しい `noteId` に置き換える。
 
 プランの持ち越しは、今日の持ち越し記録と締め済みの時刻、明日の並びへの追加を一つのトランザクションで確定する。メモ編集も、編集中に取得した `revision` と最新の値を照合してから書く。競合したときは両方の内容を残して本人が確認できるようにする。Firestoreのトランザクションはオフライン中に使えないので、オフライン編集と再同期の扱いはローカル保存の設計で決める。[Firestoreのトランザクション](https://firebase.google.com/docs/firestore/manage-data/transactions)
 
