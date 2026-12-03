@@ -32,7 +32,7 @@ async function dragBefore(page: Page, source: Locator, target: Locator) {
 }
 
 test('ノードを行の間に挿入し、一覧内のドラッグとキャンセル後も順序を保つ', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plan-map');
   await expect(page.getByRole('heading', { name: 'ポートフォリオを制作する', exact: true })).toBeVisible();
   await expect.poll(() => order(page)).toEqual(initialOrder);
 
@@ -58,7 +58,7 @@ test('ノードを行の間に挿入し、一覧内のドラッグとキャン�
 
 test('キーボードで細分化し、時刻を入力せずに追加、移動、取り外しと取り消しができる', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 850 });
-  await page.goto('/');
+  await page.goto('/plan-map');
   await button(page, '目標の一覧を開く').press('Enter');
   await page.getByRole('treeitem', { name: 'READMEを書く', exact: true }).press('Enter');
   await button(page, '細分化').press('Enter');
@@ -98,7 +98,7 @@ test('キーボードで細分化し、時刻を入力せずに追加、移動�
 });
 
 test('きっかけの隣に並べた作業には明示的に関連付けできる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plan-map');
   const cueTitle = '帰宅して机に座る';
   await button(page, 'きっかけを追加').click();
   await select(page, 'きっかけの種類').selectOption({ label: '生活習慣・出来事' });
@@ -129,7 +129,7 @@ test('きっかけの隣に並べた作業には明示的に関連付けでき�
 });
 
 test('順番にかかわらず完了でき、残りをまとめて明日に移して元に戻せる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plan-map');
   await expect(row(page, 'research')).toHaveAttribute('data-next', 'true');
   await page.getByRole('checkbox', { name: 'デザインを作成するを完了', exact: true }).check();
   await expect(row(page, 'research')).toHaveAttribute('data-next', 'true');
@@ -157,7 +157,7 @@ test('順番にかかわらず完了でき、残りをまとめて明日に移�
 });
 
 test('時刻や前の作業をきっかけに選べ、順番や開始時刻に関係なく完了できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plan-map');
   const cueSelect = select(page, 'きっかけ');
   await button(page, 'きっかけを追加').click();
   await select(page, 'きっかけの種類').selectOption('time');
@@ -193,7 +193,7 @@ test('時刻や前の作業をきっかけに選べ、順番や開始時刻に�
 });
 
 test('空の明日へノードをドロップして今日へ戻し、時刻を保ったまま並べ替えられる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plan-map');
   await button(page, '明日').click();
   const surface = page.locator('[data-order-list]');
   await expect(surface.locator('[data-order-id]')).toHaveCount(0);
@@ -234,7 +234,7 @@ test('保存済みの時間軸を時刻順に引き継ぎ、以前のワーク�
       localStorage.setItem('plana.workspace.v1', JSON.stringify(workspace));
     }
   }, { v1, workspace });
-  await page.goto('/');
+  await page.goto('/plan-map');
   await expect(page.getByRole('heading', { name: root.title, exact: true }).first()).toBeVisible();
   await expect.poll(() => order(page)).toEqual(['draft', 'fix']);
   await expect(row(page, 'fix')).toContainText('11:00');
