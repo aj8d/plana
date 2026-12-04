@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const missing = [...Object.keys(dependencies), 'vite'].filter((name) => {
-  try { require.resolve(name); return false; } catch { return true; }
+  // Firebase exposes service entry points through subpath exports.
+  const entry = name === 'firebase' ? 'firebase/app' : name;
+  try { require.resolve(entry); return false; } catch { return true; }
 });
 
 if (missing.length) {
