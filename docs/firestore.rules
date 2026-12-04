@@ -92,16 +92,18 @@ service cloud.firestore {
         allow get: if isOwner(uid);
         allow create: if createEncrypted(uid);
         allow update: if updateEncrypted(uid);
+      }
 
-        match /items/{itemId} {
-          allow read, delete: if isOwner(uid);
-          allow create: if isId(itemId)
-            && createEncrypted(uid)
-            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/flows/main);
-          allow update: if isId(itemId)
-            && updateEncrypted(uid)
-            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/flows/main);
-        }
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isId(taskId) && createEncrypted(uid);
+        allow update: if isId(taskId) && updateEncrypted(uid);
+      }
+
+      match /taskDependencies/{dependencyId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isId(dependencyId) && createEncrypted(uid);
+        allow update: if isId(dependencyId) && updateEncrypted(uid);
       }
 
       match /goals/{goalId} {

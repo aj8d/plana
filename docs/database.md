@@ -8,19 +8,20 @@
 
 Firestore Standard editionの `(default)` データベースを想定する。Firestoreでは、アプリや管理画面から最初のドキュメントを書くと、そのコレクションが現れる。型や必須項目はデータ定義書に置き、暗号文の外側はSecurity Rules、復号後のデータはクライアントで検証する。
 
-初版では本人のワークスペースを一つとし、そのIDを `personal` とする。2台で最初に開いても、同じUIDなら同じワークスペースを参照する。ファイル、作業、目標、引用の関連付け、鍵には個別のランダムIDを振る。
+初版では本人のワークスペースを一つとし、そのIDを `personal` とする。2台で最初に開いても、同じUIDなら同じワークスペースを参照する。ファイル、タスク、依存関係、目標、引用の関連付け、鍵には個別のランダムIDを振る。
 
 ```text
 users/{uid}/workspaces/personal
 ├─ notes/{noteId}                     メモファイル
-├─ flows/main                         未完了項目の並び順
-│  └─ items/{itemId}                  右側の作業1件とその状態
+├─ flows/main                         右側に並べた未完了タスクの順番
+├─ tasks/{taskId}                     タスク本体
+├─ taskDependencies/{dependencyId}    タスク同士の依存関係
 ├─ goals/{goalId}                     目標
 │  └─ noteRefs/{refId}                目標とメモの一節を結ぶ1件
 └─ keyEnvelopes/{keyId}                復旧コードで開く鍵
 ```
 
-`uid` はFirebase Authenticationが発行するアカウントID。Firestoreではこのパスを所有者の境界として使う。メールアドレスはAuthentication側で管理する。たとえば `users/{uid}` のドキュメントは、プロフィールを保存する要件が出たときに追加できる。
+`uid` はFirebase Authenticationが発行するアカウントID。Firestoreではこのパスを所有者の境界として使う。メールアドレスはAuthentication側で管理する。`users/{uid}` は親パスとして使う。ログイン中のUIDとパスの `{uid}` をルールで照合する。
 
 ## E-R図
 
@@ -33,11 +34,15 @@ erDiagram
     WORKSPACE ||--o| FLOW : "作業の並び"
     WORKSPACE ||--o{ GOAL : "目標"
     WORKSPACE ||--|| KEY_ENVELOPE : "初版の復旧用"
-    FLOW ||--o{ FLOW_ITEM : "作業の記録"
+    WORKSPACE ||--o{ TASK : "タスク"
+    WORKSPACE ||--o{ TASK_DEPENDENCY : "依存関係"
+    FLOW o|..o{ TASK : "未完了の並び"
     GOAL ||--o{ GOAL_NOTE_REF : "引用"
-    FLOW_ITEM }o..o| NOTE : "元の一節"
+    TASK }o..o| NOTE : "元の一節"
     GOAL_NOTE_REF }o..o| NOTE : "元の一節"
-    FLOW_ITEM }o..o| GOAL : "任意の目標"
+    TASK }o..o| GOAL : "任意の目標"
+    TASK_DEPENDENCY }o..|| TASK : "先に行うタスク"
+    TASK_DEPENDENCY }o..|| TASK : "後に行うタスク"
 ```
 
 Firestore Security Rulesの全文とBunでの初期設定は、次の手順を参照する。[Firebase初期設定とルール](firestore-setup.md)
@@ -50,11 +55,31 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 | --- | --- | --- |
 | ワークスペースの設定 | `schemaVersion: integer`、`timeZone: string` | カレンダーや「明日」の基準に使うIANA時刻帯。日本向け試作の初期値は `Asia/Tokyo`。 |
 | メモファイル | `schemaVersion: integer`、`title: string`、`body: string`、`createdAt: string \| null`、`editedAt: string \| null` | タイトルと自由文。字下げや空行は本文にそのまま保存する。日付をまたいで編集できる。作成・編集日時は一覧やカレンダーから探す手がかり。 |
-| 作業の流れ | `schemaVersion: integer`、`activeItemIds: string[]` | 右側に並ぶ未完了の作業ID。配列で順番を表し、保留中の作業も並びを維持できる。 |
-| 流れの項目 | `schemaVersion: integer`、`quote: string`、`source: map`、`goalId: string \| null`、`addedAt: string`、`completedAt: string \| null`、`resumeOn: string \| null` | 引用、元の位置、任意の目標、追加・完了日時、任意の再開日。完了済みの項目も履歴として同じコレクションに残る。 |
-| 目標 | `schemaVersion: integer`、`title: string`、`createdAt: string`、`editedAt: string` | ロードマップに表示する目標。 |
+| 作業の流れ | `schemaVersion: integer`、`activeTaskIds: string[]` | 右側に置いた未完了タスクのID。配列で順番を表す。 |
 | 目標への関連付け | `schemaVersion: integer`、`quote: string`、`source: map`、`createdAt: string` | 目標に関連付けたメモの一節。どの目標への関連付けかは親のパスで分かる。 |
 | 元の一節を指す `source` | `noteId: string`、`noteRevision: integer`、`start: integer`、`end: integer` | 元のファイルIDと引用した時点の版。位置はJavaScript文字列のUTF-16単位で、`end` は選択範囲の直後。 |
+
+### タスクと目標の作成
+
+タスク作成ボタンと目標作成ボタンの資料をもとに定義する。タスクは `tasks/{taskId}`、目標は `goals/{goalId}` に保存する。どちらも、ドキュメントIDには自動IDを使い、復号後のJSONには `schemaVersion: 1` を付ける。
+
+| フィールド | 型 | 作成時 |
+| --- | --- | --- |
+| `title` | 文字列 | タスク名または目標名。空白だけの名前は受け付けない。 |
+| `description` | 文字列 | 内容。未入力は空文字。 |
+| タスクの `scheduledOn` ／ 目標の `targetOn` | 日付文字列または `null` | 着手予定日または達成予定日。未指定は `null`。 |
+| `reminder` | マップ | `enabled: boolean` と `notifyAt: 日時文字列または null`。初期値はOFF・日時なし。ONにするには日時が必要。 |
+| `completedAt` | 日時文字列または `null` | 初期値は `null`。日時が入っていれば完了と表示する。 |
+| `planarian` | マップ | `health: integer` は0〜100で初期値100。`size: number` は大きさで、初期値は仮に1。 |
+| `createdAt`、`editedAt` | 日時文字列 | 初回は同じ日時をアプリが入れる。 |
+| タスクの `goalId` | 文字列または `null` | 結び付けた目標のID。目標を選ぶ前にも作れるよう、未指定は `null` とする。 |
+| タスクの `source` | マップまたは `null` | メモから作った場合は、上の `source` に元の引用 `quote: string` を加える。作成ボタンから入力した場合の初期値は `null`。 |
+
+目標の資料では作成処理にもリマインドが出てくるため、目標にもタスクと同じフィールドを用意する。リマインドを実際に配信する方法と、完了時に何のプラナリアへどれだけ大きさを加算するかは別途決める。
+
+### タスクの依存関係
+
+`taskDependencies/{dependencyId}` は依存関係1件を表す。復号後のフィールドは `schemaVersion: 1`、`prerequisiteTaskId: string`、`dependentTaskId: string`。「Aが終わってからBを始める」なら、Aを `prerequisiteTaskId` に、Bを `dependentTaskId` に入れる。両方とも同じワークスペースのタスクを参照する。依存関係の保存処理では、同じタスクを両端に指定したり、重複や循環が生じたりしないかをクライアントで確認する。
 
 ファイルを改名しても `noteId` は維持する。対象行が編集された場合は保存した引用と位置を照合し、一意に見つかった箇所を開く。見つからない場合はメモ全体を開く。元ファイルが削除されたときも、右側や目標の引用から何を書いていたか確認できる。
 
@@ -63,16 +88,16 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 | 操作 | 保存する内容 |
 | --- | --- |
 | ファイルに追記・改名 | 対象の `notes/{noteId}` を更新する。右側や目標の引用は追加時の本文を保持する。 |
-| 一節を右側へ追加 | 作業ドキュメントを作り、`activeItemIds` の選んだ位置にIDを入れる。作業名から引用元を開ける。 |
-| 並べ替え | `activeItemIds` の順序を変更する。 |
+| タスクを作成する | タスク本体を保存する。右側にも置く場合は `activeTaskIds` の選んだ位置にIDを入れる。メモから作ったタスクは引用元を開ける。 |
+| 並べ替え | `activeTaskIds` の順序を変更する。 |
 | 完了・未完了に戻す | `completedAt` と並び順を同時に更新する。完了ならIDを並びから外し、再開なら並びへ戻す。 |
-| 明日へ | 同じ項目の `resumeOn` に再開日を入れる。その日までは保留として表示できる。 |
+| 明日へ | 同じタスクの `scheduledOn` を翌日に変更する。その日までは保留として表示できる。 |
 | 目標に関連付ける | 対象の目標の `noteRefs` に一節を追加する。 |
 | 関連付けを解除する | 対象の `noteRefs/{refId}` を消す。 |
-| 右側の項目を外す | 並び順からIDを外し、その項目のドキュメントも同じトランザクションで消す。 |
+| 右側の項目を外す | 並び順からタスクIDを外す。タスクは目標やタスク一覧から開ける。 |
 | ファイルや週の振り返り | ファイルの作成・編集日時や作業の完了日時から表示を組み立てる。「一日の締め」の保存は、その操作を採用する段階で設計する。 |
 
-作業の追加と完了では、作業ドキュメントと並び順を一つのトランザクションで書く。並びにあるIDは重複せず、未完了の作業を参照する。メモ編集や順番変更の前には、編集中に読んだ `revision` と最新を照合し、競合時は手元の変更と同期済みの版を保持する。Firestoreは暗号文の中にある参照や並び順を検査できないため、これらの整合性はクライアントで検証する。トランザクションはオフライン中に使えないので、編集を端末に保持して再送するかはローカル保存の設計で決める。[Firestoreのトランザクション](https://firebase.google.com/docs/firestore/manage-data/transactions)
+タスク本体と並び順を同時に変える場合は、一つのトランザクションで書く。並びにあるIDは重複せず、未完了の作業を参照する。メモ編集や順番変更の前には、編集中に読んだ `revision` と最新を照合し、競合時は手元の変更と同期済みの版を保持する。Firestoreは暗号文の中にある参照や並び順を検査できないため、これらの整合性はクライアントで検証する。トランザクションはオフライン中に使えないので、編集を端末に保持して再送するかはローカル保存の設計で決める。[Firestoreのトランザクション](https://firebase.google.com/docs/firestore/manage-data/transactions)
 
 個々の作業を分けると、完了履歴が増えても未完了の並び順だけを小さく保てる。初期表示に必要な読み取りの件数は増える。右側の初期表示では `flows/main` と、並び順が指す未完了項目を読む。完了履歴や目標の引用は、該当画面を開いたときに取得する。ファイル一覧は取得したメモを端末で復号して並べる。本文が増えて初期読み込みが重くなる場合は、暗号化した目録や取得範囲の設計を検討する。
 
@@ -81,7 +106,7 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 | 対象 | 保存するフィールド |
 | --- | --- |
 | ワークスペース | `formatVersion: integer`、`activeKeyId: string`、`createdAt: timestamp`、`settings: map`。設定は下記の共通形式で暗号化する。 |
-| メモ・並び順・作業・目標・関連付けの共通形式 | `envelopeVersion: integer`、`keyId: string`、`revision: integer`、`updatedAt: timestamp`、`nonce: bytes`、`ciphertext: bytes`。暗号文に認証タグを含め、`updatedAt` は同期時のサーバー時刻を使う。 |
+| メモ・並び順・タスク・依存関係・目標・関連付けの共通形式 | `envelopeVersion: integer`、`keyId: string`、`revision: integer`、`updatedAt: timestamp`、`nonce: bytes`、`ciphertext: bytes`。暗号文に認証タグを含め、`updatedAt` は同期時のサーバー時刻を使う。 |
 | 復旧用の鍵エンベロープ | `envelopeVersion: integer`、`kdfVersion: integer`、`salt: bytes`、`nonce: bytes`、`wrappedKeys: bytes`、`createdAt: timestamp`。 |
 
 Firestore側から分かるのはUID、パス、コレクションごとの件数、目標に関連する引用の件数、同期時の更新日時、暗号文のサイズなど。ファイル名・本文・目標名・引用・作業の順序や状態は端末で暗号化する。日付別の表示や検索は、クライアントで復号した後に行う。1ドキュメントの上限は1 MiBなので、試作では暗号化前の各JSONを例えば256 KiB以下に制限し、超える前に通知する。暗号文とnonceは自動インデックスから除外できる。[Firestoreの上限](https://firebase.google.com/docs/firestore/quotas) · [インデックスの除外](https://firebase.google.com/docs/firestore/query-data/index-overview#single-field_index_exemptions)
@@ -106,7 +131,7 @@ Firestore側から分かるのはUID、パス、コレクションごとの件�
 2. **Firestore Database → データベースを作成**を開き、**Standard edition** と **`(default)`** を選ぶ。日本中心なら東京の `asia-northeast1` が候補。既存プロジェクトの設定によって選択が固定されている場合があるので、作成前に確認する。開始モードは**本番環境モード**を選び、クライアントからのアクセスはRulesを用意した後に開ける。[作成手順](https://firebase.google.com/docs/firestore/quickstart#create) · [ロケーション一覧](https://firebase.google.com/docs/firestore/locations)
 3. **プロジェクトの設定 → 全般 → マイアプリ**の **Web（`</>`）** でWebアプリを登録し、表示された `firebaseConfig` を控える。Hostingの設定はこの登録と別に決められる。[Webアプリの登録](https://firebase.google.com/docs/web/setup#register-app)
 4. **Authentication → 始める → Sign-in method** で、方式を決めたら選んだものを有効化する。メールリンク方式では **Email/Password** を有効にしたうえで **Email link (passwordless sign-in)** を有効にし、送信先リンクのドメインを **Settings → Authorized domains** で確認する。メールリンク採用は検討中。[メールリンク認証の手順](https://firebase.google.com/docs/auth/web/email-link-auth)
-5. **Firestore Database → データ**で見た目を確認する場合は、`users` にダミーUIDの親ドキュメントを作成し、その下に `workspaces`、ワークスペースのダミードキュメント `personal` へ `formatVersion` を数値の `1` として入れると階層を確認できる。図にあるコレクションとサブコレクションは、暗号化とログインが通ったアプリの最初の書き込みで作成する。コンソールの表示はクライアント権限のテストにはならない。[Firestoreのデータモデル](https://firebase.google.com/docs/firestore/data-model)
-6. **Firestore Database → ルール**で、許可するパスごとに `request.auth.uid == uid` を確認し、書き込みフィールドと型、暗号文などの上限サイズを制限する。Emulator Suiteで未ログイン、本人、別UIDの読み書きを検証してから適用する。CLIのセットアップとローカル検証手順は初期設定ガイドを参照する。[Firebase初期設定とルール](firestore-setup.md)アカウント退会の実装では、Authのアカウント削除に加えてサブコレクションの削除も設計する。[Security Rules](https://firebase.google.com/docs/firestore/security/get-started) · [Firestore Emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) · [ユーザーデータの削除](https://firebase.google.com/docs/extensions/official/delete-user-data)
+5. **Firestore Database → データ**では、アプリが書き込んだドキュメントを確認する。初回ログイン後、アプリがAuthのUIDを使ってワークスペースと復旧用の鍵を作る。タスク・目標などのコレクションは各作成処理の最初の書き込みで現れる。所有者の判定にはパスのUIDを使う。[Firestoreのデータモデル](https://firebase.google.com/docs/firestore/data-model)
+6. **Firestore Database → ルール**で、許可するパスごとに `request.auth.uid == uid` を確認し、書き込みフィールドと型、暗号文などの上限サイズを制限する。Emulator Suiteで未ログイン、本人、別UIDの読み書きを検証してから適用する。CLIのセットアップとローカル検証手順は初期設定ガイドを参照する。[Firebase初期設定とルール](firestore-setup.md) アカウント退会の実装では、Authのアカウント削除に加えてサブコレクションの削除も設計する。[Security Rules](https://firebase.google.com/docs/firestore/security/get-started) · [Firestore Emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) · [ユーザーデータの削除](https://firebase.google.com/docs/extensions/official/delete-user-data)
 
 初版の同期ではクライアントのWeb SDK、Authentication、Firestore、Security Rulesで読み書きできる形を目指す。実装前に残る決定は、ログイン方式、端末上の鍵・キャッシュの保持、オフライン編集、既存の試作データをどう取り込むか。
