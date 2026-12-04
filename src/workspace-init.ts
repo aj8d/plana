@@ -3,10 +3,10 @@ import {
   type WithFieldValue,
 } from 'firebase/firestore';
 import { decryptWorkspaceSettings, prepareEncryption, recoverWorkspaceKey } from './crypto/prepareEncryption';
-import { getFirebaseServices } from './firebase';
 import type { KeyEnvelopeDocument, WorkspaceDocument, WorkspaceSettings } from './firestore-types';
 
 async function signedInWorkspace() {
+  const { getFirebaseServices } = await import('./firebase');
   const { auth, db, projectId } = getFirebaseServices();
   await auth.authStateReady();
   const user = auth.currentUser;

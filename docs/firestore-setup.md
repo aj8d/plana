@@ -8,7 +8,7 @@ Planaのリポジトリのルートで実行する。
 
 | 目的 | コマンド |
 | --- | --- |
-| アプリからFirebase AuthとFirestoreを使うWeb SDK | `bun install`。SDKのバージョンはリポジトリで固定済み |
+| アプリからFirebase AuthとFirestoreを使うWeb SDK | `bun install`。SDKのバージョンはロックファイルに記録済み |
 | 初期化・Emulator・デプロイ用のFirebase CLI | `bun add -d firebase-tools` |
 | 本人と別ユーザーを使い分けてルールを自動検証するライブラリ | `bun add -d @firebase/rules-unit-testing` |
 
@@ -45,6 +45,14 @@ service cloud.firestore {
 
 暗号文が実際に復号できるか、引用が元のメモを指しているか、作業の並び順が正しいかは、端末で検証する。
 
+## Authenticationの設定
+
+1. FirebaseコンソールでPlanaのプロジェクトを開き、**Authentication → 始める → ログイン方法**に進む。
+2. **Google** を選んで有効にする。プロジェクトの公開名とサポートメールを求められたら設定して保存する。[Googleログイン](https://firebase.google.com/docs/auth/web/google-signin)
+3. **メール / パスワード**を選び、**メール / パスワード**のスイッチを有効にして保存する。認証画面ではメールアドレスとパスワードを入力する方式を使う。[メールアドレスとパスワードでの認証](https://firebase.google.com/docs/auth/web/password-auth)
+
+同じ利用者が両方式を使う場合は、既存のFirebaseアカウントにログインしてから認証情報を連携する。UIDを共通にすることで、同じ `users/{uid}/workspaces/personal` を開ける。パスワード再設定はFirebaseアカウントへのアクセスに使い、E2EEの復旧は別途、本人が保管した復旧コードを使う。[アカウント連携](https://firebase.google.com/docs/auth/web/account-linking)
+
 ## Web SDKからの初期化と復旧
 
 FirebaseコンソールのWebアプリ設定を、プロジェクト直下の `.env.local` に入れる。
@@ -56,12 +64,12 @@ VITE_FIREBASE_PROJECT_ID=
 VITE_FIREBASE_APP_ID=
 ```
 
-- [Firebase接続](../src/firebase.ts) は、接続関数を呼んだ時点で上の設定を読み込む。
+- [Firebase接続](../src/firebase.ts) は、ワークスペースの初期化または復旧で読み込まれ、上の設定を使って接続する。
 - [Firestoreの型定義](../src/firestore-types.ts) は、暗号文の外側の `Bytes`・`Timestamp` 型と、復号後のメモ・作業の流れ・目標の型を定義する。
 - [暗号化と復旧コードの処理](../src/crypto/prepareEncryption.ts) は、AES-256-GCMで設定を暗号化する。復旧コードは32バイトの乱数を8組の16進文字列にしたもの。初版の `kdfVersion: 1` では、32バイトのsaltを使ったHKDF-SHA-256で復旧コードから鍵を導き、その鍵でワークスペース鍵を包む。認証付き暗号の追加データにはバージョン、用途、Firebaseプロジェクト、パス、鍵ID、版番号を含める。
 - [ワークスペースの初期化と読み戻し](../src/workspace-init.ts) は、ログイン済みのユーザーの `personal` と鍵エンベロープを同時に作成する。`initializeWorkspace(confirmRecoveryCode)` のコールバックは、復旧コードを表示し、本人が保管したことを確認できたときだけ `true` を返す。既存のワークスペースでは `openWorkspace(recoveryCode)` で鍵と設定を読み戻す。復旧コードの保存先は本人が管理する。
 
-この実装の範囲は設定の暗号化、鍵の初回保存と読み戻し。画面への組み込みは、ログイン方式と復旧コードを受け渡す画面を決めてから行う。
+この実装の範囲は設定の暗号化、鍵の初回保存と読み戻し。画面への組み込みでは、Googleとメールアドレス＋パスワードのログインから、復旧コードの保管・入力画面へつなぐ。
 
 ## ローカルで試す
 

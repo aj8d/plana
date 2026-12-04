@@ -9,7 +9,8 @@ const base = 'users/alice/workspaces/personal';
 const recoveryPath = base + '/keyEnvelopes/initial';
 const notePath = base + '/notes/example';
 const flowPath = base + '/flows/main';
-const itemPath = flowPath + '/items/example';
+const taskPath = base + '/tasks/example';
+const dependencyPath = base + '/taskDependencies/example';
 const goalPath = base + '/goals/example';
 const refPath = goalPath + '/noteRefs/example';
 const nonce = Bytes.fromUint8Array(new Uint8Array(12));
@@ -82,14 +83,16 @@ test('encrypted notes require the owner, allowed fields, and continuous revision
   await assertFails(setDoc(doc(alice, base + '/unknown/example'), encrypted()));
 });
 
-test('a work item and a goal reference require their modeled parents', async () => {
+test('tasks and dependencies use encrypted documents, and goal references require a parent', async () => {
   const alice = environment.authenticatedContext('alice').firestore();
-  await assertFails(setDoc(doc(alice, itemPath), encrypted()));
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertSucceeds(setDoc(doc(alice, taskPath), encrypted()));
+  await assertSucceeds(setDoc(doc(alice, flowPath), encrypted()));
+  await assertFails(setDoc(doc(alice, dependencyPath), { ...encrypted(), prerequisiteTaskId: 'task-a' }));
+  await assertSucceeds(setDoc(doc(alice, dependencyPath), encrypted()));
+  await assertFails(getDoc(doc(bob, taskPath)));
+  await assertFails(getDoc(doc(bob, dependencyPath)));
   await assertFails(setDoc(doc(alice, refPath), encrypted()));
-
-  const addWork = writeBatch(alice);
-  addWork.set(doc(alice, flowPath), encrypted()).set(doc(alice, itemPath), encrypted());
-  await assertSucceeds(addWork.commit());
 
   const addGoalWithReference = writeBatch(alice);
   addGoalWithReference.set(doc(alice, goalPath), encrypted()).set(doc(alice, refPath), encrypted());
