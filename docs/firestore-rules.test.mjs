@@ -7,11 +7,9 @@ import { Bytes, doc, getDoc, serverTimestamp, setDoc, writeBatch } from 'firebas
 const projectId = 'demo-plana';
 const base = 'users/alice/workspaces/personal';
 const recoveryPath = base + '/keyEnvelopes/initial';
-const notePath = base + '/notes/example';
-const flowPath = base + '/flows/main';
-const taskPath = base + '/tasks/example';
-const dependencyPath = base + '/taskDependencies/example';
 const goalPath = base + '/goals/example';
+const notePath = goalPath + '/notes/example';
+const taskPath = goalPath + '/tasks/example';
 const refPath = goalPath + '/noteRefs/example';
 const nonce = Bytes.fromUint8Array(new Uint8Array(12));
 const salt = Bytes.fromUint8Array(new Uint8Array(16));
@@ -69,6 +67,7 @@ test('encrypted notes require the owner, allowed fields, and continuous revision
   const alice = environment.authenticatedContext('alice').firestore();
   const bob = environment.authenticatedContext('bob').firestore();
   const guest = environment.unauthenticatedContext().firestore();
+  await assertSucceeds(setDoc(doc(alice, goalPath), encrypted()));
   await assertFails(setDoc(doc(alice, notePath), { ...encrypted(), title: 'Plaintext' }));
   await assertFails(setDoc(doc(alice, notePath), { ...encrypted(), ciphertext: 'not bytes' }));
   await assertFails(setDoc(doc(alice, notePath), { ...encrypted(), keyId: 'unregistered' }));
@@ -83,18 +82,21 @@ test('encrypted notes require the owner, allowed fields, and continuous revision
   await assertFails(setDoc(doc(alice, base + '/unknown/example'), encrypted()));
 });
 
-test('tasks and dependencies use encrypted documents, and goal references require a parent', async () => {
+test('goal content requires the associated goal and task fields stay encrypted', async () => {
   const alice = environment.authenticatedContext('alice').firestore();
   const bob = environment.authenticatedContext('bob').firestore();
-  await assertSucceeds(setDoc(doc(alice, taskPath), encrypted()));
-  await assertSucceeds(setDoc(doc(alice, flowPath), encrypted()));
-  await assertFails(setDoc(doc(alice, dependencyPath), { ...encrypted(), prerequisiteTaskId: 'task-a' }));
-  await assertSucceeds(setDoc(doc(alice, dependencyPath), encrypted()));
-  await assertFails(getDoc(doc(bob, taskPath)));
-  await assertFails(getDoc(doc(bob, dependencyPath)));
-  await assertFails(setDoc(doc(alice, refPath), encrypted()));
+  const newGoal = base + '/goals/new-goal';
+  const newTask = newGoal + '/tasks/new-task';
+  await assertFails(setDoc(doc(alice, base + '/tasks/example'), encrypted()));
+  await assertFails(setDoc(doc(alice, newTask), encrypted()));
+  await assertFails(setDoc(doc(alice, newGoal + '/notes/example'), encrypted()));
+  await assertFails(setDoc(doc(alice, newGoal + '/noteRefs/example'), encrypted()));
 
-  const addGoalWithReference = writeBatch(alice);
-  addGoalWithReference.set(doc(alice, goalPath), encrypted()).set(doc(alice, refPath), encrypted());
-  await assertSucceeds(addGoalWithReference.commit());
+  const createGoalAndTask = writeBatch(alice);
+  createGoalAndTask.set(doc(alice, newGoal), encrypted()).set(doc(alice, newTask), encrypted());
+  await assertSucceeds(createGoalAndTask.commit());
+  await assertFails(setDoc(doc(alice, taskPath), { ...encrypted(), prerequisiteTaskIds: ['task-a'] }));
+  await assertSucceeds(setDoc(doc(alice, taskPath), encrypted()));
+  await assertSucceeds(setDoc(doc(alice, refPath), encrypted()));
+  await assertFails(getDoc(doc(bob, taskPath)));
 });

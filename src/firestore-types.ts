@@ -47,11 +47,6 @@ export type NotePayload = {
   editedAt: string | null;
 };
 
-export type FlowPayload = {
-  schemaVersion: 1;
-  activeTaskIds: string[];
-};
-
 export type ReminderPayload =
   | { enabled: false; notifyAt: string | null }
   | { enabled: true; notifyAt: string };
@@ -68,7 +63,7 @@ export type TaskPayload = {
   scheduledOn: string | null;
   reminder: ReminderPayload;
   completedAt: string | null;
-  goalId: string | null;
+  prerequisiteTaskIds: string[];
   planarian: PlanarianState;
   source: (PassageSource & { quote: string }) | null;
   createdAt: string;
@@ -80,17 +75,12 @@ export type GoalPayload = {
   title: string;
   description: string;
   targetOn: string | null;
+  activeTaskIds: string[];
   reminder: ReminderPayload;
   completedAt: string | null;
   planarian: PlanarianState;
   createdAt: string;
   editedAt: string;
-};
-
-export type TaskDependencyPayload = {
-  schemaVersion: 1;
-  prerequisiteTaskId: string;
-  dependentTaskId: string;
 };
 
 export type GoalNoteRefPayload = {

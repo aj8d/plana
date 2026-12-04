@@ -82,43 +82,31 @@ service cloud.firestore {
           && validKeyEnvelope(request.resource.data);
       }
 
-      match /notes/{noteId} {
-        allow read, delete: if isOwner(uid);
-        allow create: if isId(noteId) && createEncrypted(uid);
-        allow update: if isId(noteId) && updateEncrypted(uid);
-      }
-
-      match /flows/main {
-        allow get: if isOwner(uid);
-        allow create: if createEncrypted(uid);
-        allow update: if updateEncrypted(uid);
-      }
-
-      match /tasks/{taskId} {
-        allow read, delete: if isOwner(uid);
-        allow create: if isId(taskId) && createEncrypted(uid);
-        allow update: if isId(taskId) && updateEncrypted(uid);
-      }
-
-      match /taskDependencies/{dependencyId} {
-        allow read, delete: if isOwner(uid);
-        allow create: if isId(dependencyId) && createEncrypted(uid);
-        allow update: if isId(dependencyId) && updateEncrypted(uid);
-      }
-
       match /goals/{goalId} {
+        function goalExistsAfterWrite() {
+          return existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/goals/$(goalId));
+        }
+
         allow read, delete: if isOwner(uid);
         allow create: if isId(goalId) && createEncrypted(uid);
         allow update: if isId(goalId) && updateEncrypted(uid);
 
+        match /notes/{noteId} {
+          allow read, delete: if isOwner(uid);
+          allow create: if isId(noteId) && createEncrypted(uid) && goalExistsAfterWrite();
+          allow update: if isId(noteId) && updateEncrypted(uid) && goalExistsAfterWrite();
+        }
+
+        match /tasks/{taskId} {
+          allow read, delete: if isOwner(uid);
+          allow create: if isId(taskId) && createEncrypted(uid) && goalExistsAfterWrite();
+          allow update: if isId(taskId) && updateEncrypted(uid) && goalExistsAfterWrite();
+        }
+
         match /noteRefs/{refId} {
           allow read, delete: if isOwner(uid);
-          allow create: if isId(refId)
-            && createEncrypted(uid)
-            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/goals/$(goalId));
-          allow update: if isId(refId)
-            && updateEncrypted(uid)
-            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/goals/$(goalId));
+          allow create: if isId(refId) && createEncrypted(uid) && goalExistsAfterWrite();
+          allow update: if isId(refId) && updateEncrypted(uid) && goalExistsAfterWrite();
         }
       }
     }

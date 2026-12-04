@@ -2,23 +2,21 @@
 
 メモをファイル単位で管理する同期版の設計案。Firebase AuthenticationとCloud Firestoreを使う方向で、初版の同期は本人の複数端末に限定する。本文などを端末で暗号化してから送り、すべての端末を失った場合は本人が保管した復旧コードで開き直せるようにする。ログイン方式はGoogleログインとメールアドレス＋パスワード。端末での保存方法は検討を続ける。
 
-同期版では、ファイルを開いて日をまたいで書き足せる。同じ日に複数のファイルを作ることもできる。右側の作業の流れはワークスペースにつき一つとし、日をまたいで未完了の作業を引き継ぐ案とする。現行の試作では `plana.notebook.v1` に日別メモと日別プランを保存している。Obsidian Syncからはアカウントへのログインと暗号化データを開く手段の分け方を参照する。[Obsidian Syncのセキュリティとプライバシー](https://help.obsidian.md/sync/security)
+同期版では、ファイルを開いて日をまたいで書き足せる。同じ日に複数のファイルを作ることもできる。右側の作業の流れは目標ごとに持ち、未完了の作業を日をまたいで引き継ぐ。現行の試作では `plana.notebook.v1` に日別メモと日別プランを保存している。Obsidian Syncからはアカウントへのログインと暗号化データを開く手段の分け方を参照する。[Obsidian Syncのセキュリティとプライバシー](https://help.obsidian.md/sync/security)
 
 ## コレクションとドキュメント
 
 Firestore Standard editionの `(default)` データベースを想定する。Firestoreでは、アプリや管理画面から最初のドキュメントを書くと、そのコレクションが現れる。型や必須項目はデータ定義書に置き、暗号文の外側はSecurity Rules、復号後のデータはクライアントで検証する。
 
-初版では本人のワークスペースを一つとし、そのIDを `personal` とする。2台で最初に開いても、同じUIDなら同じワークスペースを参照する。ファイル、タスク、依存関係、目標、引用の関連付け、鍵には個別のランダムIDを振る。
+メモとタスクは選択中の目標の下に作成する。表示順は目標ドキュメント内に持つ。ファイル・タスク・目標・引用・鍵には個別の自動IDを使う。下図のルートは現行の暗号化初期化で使うパス。将来 `users/{uid}` 直下へ短くする場合は、既存データの有無を確認してから保存先と暗号化の移行を設計する。
 
 ```text
 users/{uid}/workspaces/personal
-├─ notes/{noteId}                     メモファイル
-├─ flows/main                         右側に並べた未完了タスクの順番
-├─ tasks/{taskId}                     タスク本体
-├─ taskDependencies/{dependencyId}    タスク同士の依存関係
-├─ goals/{goalId}                     目標
-│  └─ noteRefs/{refId}                目標とメモの一節を結ぶ1件
-└─ keyEnvelopes/{keyId}                復旧コードで開く鍵
+├─ goals/{goalId}                    目標・右側の表示順
+│  ├─ notes/{noteId}                 メモファイル
+│  ├─ tasks/{taskId}                 タスク本体と前提タスクID
+│  └─ noteRefs/{refId}               目標とメモの一節を結ぶ1件
+└─ keyEnvelopes/{keyId}               復旧コードで開く鍵
 ```
 
 `uid` はFirebase Authenticationが発行するアカウントID。Firestoreではこのパスを所有者の境界として使う。メールアドレスはAuthentication側で管理する。`users/{uid}` は親パスとして使う。ログイン中のUIDとパスの `{uid}` をルールで照合する。
@@ -30,19 +28,15 @@ users/{uid}/workspaces/personal
 ```mermaid
 erDiagram
     AUTH_ACCOUNT ||--o| WORKSPACE : "uidで所有"
-    WORKSPACE ||--o{ NOTE : "メモファイル"
-    WORKSPACE ||--o| FLOW : "作業の並び"
     WORKSPACE ||--o{ GOAL : "目標"
     WORKSPACE ||--|| KEY_ENVELOPE : "初版の復旧用"
-    WORKSPACE ||--o{ TASK : "タスク"
-    WORKSPACE ||--o{ TASK_DEPENDENCY : "依存関係"
-    FLOW o|..o{ TASK : "未完了の並び"
+    GOAL ||--o{ NOTE : "メモファイル"
+    GOAL ||--o{ TASK : "タスク"
     GOAL ||--o{ GOAL_NOTE_REF : "引用"
+    GOAL o|..o{ TASK : "右側の並び"
     TASK }o..o| NOTE : "元の一節"
     GOAL_NOTE_REF }o..o| NOTE : "元の一節"
-    TASK }o..o| GOAL : "任意の目標"
-    TASK_DEPENDENCY }o..|| TASK : "先に行うタスク"
-    TASK_DEPENDENCY }o..|| TASK : "後に行うタスク"
+    TASK }o..o{ TASK : "先に終えるタスク"
 ```
 
 Firestore Security Rulesの全文とBunでの初期設定は、次の手順を参照する。[Firebase初期設定とルール](firestore-setup.md)
@@ -55,13 +49,13 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 | --- | --- | --- |
 | ワークスペースの設定 | `schemaVersion: integer`、`timeZone: string` | カレンダーや「明日」の基準に使うIANA時刻帯。日本向け試作の初期値は `Asia/Tokyo`。 |
 | メモファイル | `schemaVersion: integer`、`title: string`、`body: string`、`createdAt: string \| null`、`editedAt: string \| null` | タイトルと自由文。字下げや空行は本文にそのまま保存する。日付をまたいで編集できる。作成・編集日時は一覧やカレンダーから探す手がかり。 |
-| 作業の流れ | `schemaVersion: integer`、`activeTaskIds: string[]` | 右側に置いた未完了タスクのID。配列で順番を表す。 |
+| 目標内の並び順 | `activeTaskIds: string[]` | その目標の右側に置いた未完了タスクのID。配列で順番を表し、初期値は空配列。 |
 | 目標への関連付け | `schemaVersion: integer`、`quote: string`、`source: map`、`createdAt: string` | 目標に関連付けたメモの一節。どの目標への関連付けかは親のパスで分かる。 |
 | 元の一節を指す `source` | `noteId: string`、`noteRevision: integer`、`start: integer`、`end: integer` | 元のファイルIDと引用した時点の版。位置はJavaScript文字列のUTF-16単位で、`end` は選択範囲の直後。 |
 
 ### タスクと目標の作成
 
-タスク作成ボタンと目標作成ボタンの資料をもとに定義する。タスクは `tasks/{taskId}`、目標は `goals/{goalId}` に保存する。どちらも、ドキュメントIDには自動IDを使い、復号後のJSONには `schemaVersion: 1` を付ける。
+タスク作成ボタンと目標作成ボタンの資料をもとに定義する。タスクは `goals/{goalId}/tasks/{taskId}`、目標は `goals/{goalId}` に保存する。タスクの所属目標はパスの `{goalId}` で決まる。どちらも、ドキュメントIDには自動IDを使い、復号後のJSONには `schemaVersion: 1` を付ける。
 
 | フィールド | 型 | 作成時 |
 | --- | --- | --- |
@@ -72,14 +66,14 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 | `completedAt` | 日時文字列または `null` | 初期値は `null`。日時が入っていれば完了と表示する。 |
 | `planarian` | マップ | `health: integer` は0〜100で初期値100。`size: number` は大きさで、初期値は仮に1。 |
 | `createdAt`、`editedAt` | 日時文字列 | 初回は同じ日時をアプリが入れる。 |
-| タスクの `goalId` | 文字列または `null` | 結び付けた目標のID。目標を選ぶ前にも作れるよう、未指定は `null` とする。 |
+| タスクの `prerequisiteTaskIds` | 文字列の配列 | 同じ目標内で先に終えるタスクのID。初期値は空配列。 |
 | タスクの `source` | マップまたは `null` | メモから作った場合は、上の `source` に元の引用 `quote: string` を加える。作成ボタンから入力した場合の初期値は `null`。 |
 
 目標の資料では作成処理にもリマインドが出てくるため、目標にもタスクと同じフィールドを用意する。リマインドを実際に配信する方法と、完了時に何のプラナリアへどれだけ大きさを加算するかは別途決める。
 
 ### タスクの依存関係
 
-`taskDependencies/{dependencyId}` は依存関係1件を表す。復号後のフィールドは `schemaVersion: 1`、`prerequisiteTaskId: string`、`dependentTaskId: string`。「Aが終わってからBを始める」なら、Aを `prerequisiteTaskId` に、Bを `dependentTaskId` に入れる。両方とも同じワークスペースのタスクを参照する。依存関係の保存処理では、同じタスクを両端に指定したり、重複や循環が生じたりしないかをクライアントで確認する。
+依存関係は後に行うタスクの `prerequisiteTaskIds` に保存する。「Aが終わってからBを始める」ならBにAのIDを入れる。保存時の検証では、自分自身、重複、循環が含まれないかを確認する。右側の表示順は目標の `activeTaskIds` を使う。
 
 ファイルを改名しても `noteId` は維持する。対象行が編集された場合は保存した引用と位置を照合し、一意に見つかった箇所を開く。見つからない場合はメモ全体を開く。元ファイルが削除されたときも、右側や目標の引用から何を書いていたか確認できる。
 
@@ -89,7 +83,7 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 | --- | --- |
 | ファイルに追記・改名 | 対象の `notes/{noteId}` を更新する。右側や目標の引用は追加時の本文を保持する。 |
 | タスクを作成する | タスク本体を保存する。右側にも置く場合は `activeTaskIds` の選んだ位置にIDを入れる。メモから作ったタスクは引用元を開ける。 |
-| 並べ替え | `activeTaskIds` の順序を変更する。 |
+| 並べ替え | 選択中の目標の `activeTaskIds` の順序を変更する。 |
 | 完了・未完了に戻す | `completedAt` と並び順を同時に更新する。完了ならIDを並びから外し、再開なら並びへ戻す。 |
 | 明日へ | 同じタスクの `scheduledOn` を翌日に変更する。その日までは保留として表示できる。 |
 | 目標に関連付ける | 対象の目標の `noteRefs` に一節を追加する。 |
@@ -99,14 +93,14 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 
 タスク本体と並び順を同時に変える場合は、一つのトランザクションで書く。並びにあるIDは重複せず、未完了の作業を参照する。メモ編集や順番変更の前には、編集中に読んだ `revision` と最新を照合し、競合時は手元の変更と同期済みの版を保持する。Firestoreは暗号文の中にある参照や並び順を検査できないため、これらの整合性はクライアントで検証する。トランザクションはオフライン中に使えないので、編集を端末に保持して再送するかはローカル保存の設計で決める。[Firestoreのトランザクション](https://firebase.google.com/docs/firestore/manage-data/transactions)
 
-個々の作業を分けると、完了履歴が増えても未完了の並び順だけを小さく保てる。初期表示に必要な読み取りの件数は増える。右側の初期表示では `flows/main` と、並び順が指す未完了項目を読む。完了履歴や目標の引用は、該当画面を開いたときに取得する。ファイル一覧は取得したメモを端末で復号して並べる。本文が増えて初期読み込みが重くなる場合は、暗号化した目録や取得範囲の設計を検討する。
+個々の作業を分けると、完了履歴が増えても未完了の並び順だけを小さく保てる。初期表示に必要な読み取りの件数は増える。右側の初期表示では、選択中の目標と、その目標の `activeTaskIds` が指す未完了タスクを読む。完了履歴や目標の引用は、該当画面を開いたときに取得する。ファイル一覧は取得したメモを端末で復号して並べる。本文が増えて初期読み込みが重くなる場合は、暗号化した目録や取得範囲の設計を検討する。
 
 ## Firestoreから見えるフィールド
 
 | 対象 | 保存するフィールド |
 | --- | --- |
 | ワークスペース | `formatVersion: integer`、`activeKeyId: string`、`createdAt: timestamp`、`settings: map`。設定は下記の共通形式で暗号化する。 |
-| メモ・並び順・タスク・依存関係・目標・関連付けの共通形式 | `envelopeVersion: integer`、`keyId: string`、`revision: integer`、`updatedAt: timestamp`、`nonce: bytes`、`ciphertext: bytes`。暗号文に認証タグを含め、`updatedAt` は同期時のサーバー時刻を使う。 |
+| メモ・タスク・目標・関連付けの共通形式 | `envelopeVersion: integer`、`keyId: string`、`revision: integer`、`updatedAt: timestamp`、`nonce: bytes`、`ciphertext: bytes`。暗号文に認証タグを含め、`updatedAt` は同期時のサーバー時刻を使う。 |
 | 復旧用の鍵エンベロープ | `envelopeVersion: integer`、`kdfVersion: integer`、`salt: bytes`、`nonce: bytes`、`wrappedKeys: bytes`、`createdAt: timestamp`。 |
 
 Firestore側から分かるのはUID、パス、コレクションごとの件数、目標に関連する引用の件数、同期時の更新日時、暗号文のサイズなど。ファイル名・本文・目標名・引用・作業の順序や状態は端末で暗号化する。日付別の表示や検索は、クライアントで復号した後に行う。1ドキュメントの上限は1 MiBなので、試作では暗号化前の各JSONを例えば256 KiB以下に制限し、超える前に通知する。暗号文とnonceは自動インデックスから除外できる。[Firestoreの上限](https://firebase.google.com/docs/firestore/quotas) · [インデックスの除外](https://firebase.google.com/docs/firestore/query-data/index-overview#single-field_index_exemptions)
