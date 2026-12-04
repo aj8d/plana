@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isId(value) {
+      return value is string && value.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+
+    function workspace(uid) {
+      return /databases/$(database)/documents/users/$(uid)/workspaces/personal;
+    }
+
+    function keyEnvelope(uid, keyId) {
+      return /databases/$(database)/documents/users/$(uid)/workspaces/personal/keyEnvelopes/$(keyId);
+    }
+
+    function bytesBetween(value, min, max) {
+      return value is bytes && value.size() >= min && value.size() <= max;
+    }
+
+    function validEnvelope(data, keyId) {
+      return data is map
+        && data.keys().hasOnly(['envelopeVersion', 'keyId', 'revision', 'updatedAt', 'nonce', 'ciphertext'])
+        && data.envelopeVersion is int && data.envelopeVersion == 1
+        && data.keyId is string && data.keyId == keyId
+        && data.revision is int && data.revision >= 1
+        && data.updatedAt == request.time
+        && bytesBetween(data.nonce, 1, 64)
+        && bytesBetween(data.ciphertext, 1, 270336);
+    }
+
+    function createEncrypted(uid) {
+      let data = request.resource.data;
+      return isOwner(uid)
+        && validEnvelope(data, getAfter(workspace(uid)).data.activeKeyId)
+        && data.revision == 1;
+    }
+
+    function updateEncrypted(uid) {
+      let data = request.resource.data;
+      return isOwner(uid)
+        && validEnvelope(data, getAfter(workspace(uid)).data.activeKeyId)
+        && data.revision == resource.data.revision + 1;
+    }
+
+    function createWorkspace(uid) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['formatVersion', 'activeKeyId', 'createdAt', 'settings'])
+        && data.formatVersion is int && data.formatVersion == 1
+        && isId(data.activeKeyId) && data.createdAt == request.time
+        && validEnvelope(data.settings, data.activeKeyId)
+        && data.settings.revision == 1
+        && existsAfter(keyEnvelope(uid, data.activeKeyId));
+    }
+
+    function validKeyEnvelope(data) {
+      return data.keys().hasOnly(['envelopeVersion', 'kdfVersion', 'salt', 'nonce', 'wrappedKeys', 'createdAt'])
+        && data.envelopeVersion is int && data.envelopeVersion == 1
+        && data.kdfVersion is int && data.kdfVersion == 1
+        && data.createdAt == request.time
+        && bytesBetween(data.salt, 16, 64)
+        && bytesBetween(data.nonce, 1, 64)
+        && bytesBetween(data.wrappedKeys, 1, 4096);
+    }
+
+    match /users/{uid}/workspaces/personal {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid) && createWorkspace(uid);
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settings'])
+        && validEnvelope(request.resource.data.settings, resource.data.activeKeyId)
+        && request.resource.data.settings.revision == resource.data.settings.revision + 1;
+
+      match /keyEnvelopes/{keyId} {
+        allow get: if isOwner(uid);
+        allow create: if isOwner(uid) && isId(keyId)
+          && !exists(workspace(uid))
+          && getAfter(workspace(uid)).data.activeKeyId == keyId
+          && validKeyEnvelope(request.resource.data);
+      }
+
+      match /notes/{noteId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isId(noteId) && createEncrypted(uid);
+        allow update: if isId(noteId) && updateEncrypted(uid);
+      }
+
+      match /flows/main {
+        allow get: if isOwner(uid);
+        allow create: if createEncrypted(uid);
+        allow update: if updateEncrypted(uid);
+
+        match /items/{itemId} {
+          allow read, delete: if isOwner(uid);
+          allow create: if isId(itemId)
+            && createEncrypted(uid)
+            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/flows/main);
+          allow update: if isId(itemId)
+            && updateEncrypted(uid)
+            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/flows/main);
+        }
+      }
+
+      match /goals/{goalId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isId(goalId) && createEncrypted(uid);
+        allow update: if isId(goalId) && updateEncrypted(uid);
+
+        match /noteRefs/{refId} {
+          allow read, delete: if isOwner(uid);
+          allow create: if isId(refId)
+            && createEncrypted(uid)
+            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/goals/$(goalId));
+          allow update: if isId(refId)
+            && updateEncrypted(uid)
+            && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/personal/goals/$(goalId));
+        }
+      }
+    }
+  }
+}

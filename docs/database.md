@@ -22,6 +22,26 @@ users/{uid}/workspaces/personal
 
 `uid` はFirebase Authenticationが発行するアカウントID。Firestoreではこのパスを所有者の境界として使う。メールアドレスはAuthentication側で管理する。たとえば `users/{uid}` のドキュメントは、プロフィールを保存する要件が出たときに追加できる。
 
+## E-R図
+
+実線の関係でFirestoreのパスを、点線の関係で復号したデータ内の参照を示す。元のメモを削除したあとも、作業や目標に残った引用は表示できるため、元のメモとの関係は0〜1件とする。
+
+```mermaid
+erDiagram
+    AUTH_ACCOUNT ||--o| WORKSPACE : "uidで所有"
+    WORKSPACE ||--o{ NOTE : "メモファイル"
+    WORKSPACE ||--o| FLOW : "作業の並び"
+    WORKSPACE ||--o{ GOAL : "目標"
+    WORKSPACE ||--|| KEY_ENVELOPE : "初版の復旧用"
+    FLOW ||--o{ FLOW_ITEM : "作業の記録"
+    GOAL ||--o{ GOAL_NOTE_REF : "引用"
+    FLOW_ITEM }o..o| NOTE : "元の一節"
+    GOAL_NOTE_REF }o..o| NOTE : "元の一節"
+    FLOW_ITEM }o..o| GOAL : "任意の目標"
+```
+
+Firestore Security Rulesの全文とBunでの初期設定は、次の手順を参照する。[Firebase初期設定とルール](firestore-setup.md)
+
 ## 復号後のフィールド
 
 表中のフィールドは、暗号化前にクライアントで検証する。日時はISO 8601の日時文字列、日付は `YYYY-MM-DD` の文字列。バージョンの初期値は `1`。日時や参照の欠落を許す項目は `null` を保存する。IDはドキュメントのパスに含め、同じ値を本文に重複して持たせない。
@@ -71,10 +91,11 @@ Firestore側から分かるのはUID、パス、コレクションごとの件�
 日別メモを移す場合は、当時の日付をファイル名にして独立したファイルへ取り込み、引用先の日付を新しい `noteId` に置き換える。正確な作成・編集時刻が分からないファイルは `null` とする。日別プランから作業を取り込む順序、持ち越しの重複、完了日時や締め済み記録をどう扱うかは移行前に決める。
 
 集中タイマーは試作と同様、まず端末内で動く機能として扱う。集中時間をあとから振り返る要件が決まったら、開始・終了・作業IDを持つセッションの保存を検討する。フォルダを採用する場合は、ファイルに親フォルダIDを持たせる設計が候補になる。編集の取り消しや過去版の閲覧を製品機能として追加する場合は、履歴の保持期間と保存先を別途決める。暗号文の `revision` は同時編集と引用位置の照合に使う。
+
 ## ログインから復旧まで
 
 1. 初回にログインした端末で、本文用の鍵と十分なランダム性を持つ復旧コードを生成する。本人がコードを保管できるようにする。
-2. 復旧コードから導出した鍵で本文用の鍵を包み、包んだ鍵だけを `keyEnvelopes` に保存する。最初のワークスペースと鍵エンベロープは一つのトランザクションで作成する。別端末が先に作っていた場合は既存のワークスペースを開く。メモは端末で認証付き暗号化してからFirestoreへ送る。暗号化方式・鍵導出・異なるドキュメントへの暗号文の付け替えを防ぐ仕組みは、実装前に別途仕様を確認する。
+2. 復旧コードから導出した鍵で本文用の鍵を包み、包んだ鍵だけを `keyEnvelopes` に保存する。最初のワークスペースと鍵エンベロープは一つのトランザクションで作成する。別端末が先に作っていた場合は既存のワークスペースを開く。メモは端末で認証付き暗号化してからFirestoreへ送る。初回の設定と鍵の保存形式は初期設定ガイドに記載する。[暗号化の保存形式と初期化](firestore-setup.md#web-sdkからの初期化と復旧)
 3. 新しい端末では、まず同じFirebaseアカウントでログインし、復旧コードを入力する。端末で鍵を開いてデータを復号する。すべての端末とコードを失った場合、運営とFirebaseには本文を復号する手段がない。端末に鍵を保持する期間はローカル保存の設計で決める。
 
 ログイン方式をGoogleからメールリンク等へ変更する場合も、同一UIDへ認証プロバイダを連携できるか検討する。別UIDを発行すると、Firestore上では別アカウントになる。[Firebaseのアカウント連携](https://firebase.google.com/docs/auth/web/account-linking)
@@ -85,7 +106,7 @@ Firestore側から分かるのはUID、パス、コレクションごとの件�
 2. **Firestore Database → データベースを作成**を開き、**Standard edition** と **`(default)`** を選ぶ。日本中心なら東京の `asia-northeast1` が候補。既存プロジェクトの設定によって選択が固定されている場合があるので、作成前に確認する。開始モードは**本番環境モード**を選び、クライアントからのアクセスはRulesを用意した後に開ける。[作成手順](https://firebase.google.com/docs/firestore/quickstart#create) · [ロケーション一覧](https://firebase.google.com/docs/firestore/locations)
 3. **プロジェクトの設定 → 全般 → マイアプリ**の **Web（`</>`）** でWebアプリを登録し、表示された `firebaseConfig` を控える。Hostingの設定はこの登録と別に決められる。[Webアプリの登録](https://firebase.google.com/docs/web/setup#register-app)
 4. **Authentication → 始める → Sign-in method** で、方式を決めたら選んだものを有効化する。メールリンク方式では **Email/Password** を有効にしたうえで **Email link (passwordless sign-in)** を有効にし、送信先リンクのドメインを **Settings → Authorized domains** で確認する。メールリンク採用は検討中。[メールリンク認証の手順](https://firebase.google.com/docs/auth/web/email-link-auth)
-5. **Firestore Database → データ**で見た目を確認する場合は、`users` にダミーUIDの親ドキュメントを作成し、その下に `workspaces`、ワークスペースのダミードキュメントへ `formatVersion` を数値の `1` として入れると階層を確認できる。図にあるコレクションとサブコレクションは、暗号化とログインが通ったアプリの最初の書き込みで作成する。コンソールの表示はクライアント権限のテストにはならない。[Firestoreのデータモデル](https://firebase.google.com/docs/firestore/data-model)
-6. **Firestore Database → ルール**で、許可するパスごとに `request.auth.uid == uid` を確認し、書き込みフィールドと型、暗号文などの上限サイズを制限する。Emulator Suiteで未ログイン、本人、別UIDの読み書きを検証してから適用する。Bun環境ではCLIを `bunx firebase-tools` で呼び出せる。アカウント退会の実装では、Authのアカウント削除に加えてサブコレクションの削除も設計する。[Security Rules](https://firebase.google.com/docs/firestore/security/get-started) · [Firestore Emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) · [ユーザーデータの削除](https://firebase.google.com/docs/extensions/official/delete-user-data)
+5. **Firestore Database → データ**で見た目を確認する場合は、`users` にダミーUIDの親ドキュメントを作成し、その下に `workspaces`、ワークスペースのダミードキュメント `personal` へ `formatVersion` を数値の `1` として入れると階層を確認できる。図にあるコレクションとサブコレクションは、暗号化とログインが通ったアプリの最初の書き込みで作成する。コンソールの表示はクライアント権限のテストにはならない。[Firestoreのデータモデル](https://firebase.google.com/docs/firestore/data-model)
+6. **Firestore Database → ルール**で、許可するパスごとに `request.auth.uid == uid` を確認し、書き込みフィールドと型、暗号文などの上限サイズを制限する。Emulator Suiteで未ログイン、本人、別UIDの読み書きを検証してから適用する。CLIのセットアップとローカル検証手順は初期設定ガイドを参照する。[Firebase初期設定とルール](firestore-setup.md)アカウント退会の実装では、Authのアカウント削除に加えてサブコレクションの削除も設計する。[Security Rules](https://firebase.google.com/docs/firestore/security/get-started) · [Firestore Emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) · [ユーザーデータの削除](https://firebase.google.com/docs/extensions/official/delete-user-data)
 
 初版の同期ではクライアントのWeb SDK、Authentication、Firestore、Security Rulesで読み書きできる形を目指す。実装前に残る決定は、ログイン方式、端末上の鍵・キャッシュの保持、オフライン編集、既存の試作データをどう取り込むか。
