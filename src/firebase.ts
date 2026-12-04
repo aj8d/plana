@@ -9,7 +9,16 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+const { apiKey, authDomain, projectId, appId } = firebaseConfig;
+if (!apiKey || !authDomain || !projectId || !appId) {
+  throw new Error("FirebaseのWebアプリ設定を .env.local に入力してください。");
+}
+
 const app = initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+export function getFirebaseServices() {
+  return { auth, db, projectId };
+}
