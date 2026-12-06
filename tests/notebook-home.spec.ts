@@ -9,7 +9,7 @@ test.use({ timezoneId: 'Asia/Tokyo' });
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: today });
-  await page.goto('/');
+  await page.goto('/notebook');
 });
 
 test('過去のメモから今日へ差し込み、再読み込み後も元の一節へ戻れる', async ({ page }) => {

@@ -1,0 +1,100 @@
+import { remapPassages, type PassageRange } from './passage-range';
+
+export const GOAL_WORKSPACE_KEY = 'plana.goal-workspace.v1';
+
+export type WorkspaceNote = { id: string; title: string; body: string };
+export type StepSource = PassageRange & { noteId: string };
+export type WorkspaceStep = {
+  id: string;
+  source: StepSource;
+  parentId: string | null;
+  completedOn: string | null;
+};
+export type WorkspaceGoal = {
+  id: string;
+  title: string;
+  activeNoteId: string;
+  notes: WorkspaceNote[];
+  steps: WorkspaceStep[];
+  todayIds: string[];
+};
+export type GoalWorkspace = { activeGoalId: string; goals: WorkspaceGoal[] };
+
+export function newNote(id: string = crypto.randomUUID()): WorkspaceNote {
+  return { id, title: '', body: '' };
+}
+
+export function newGoal(title: string, id: string = crypto.randomUUID(), note = newNote()): WorkspaceGoal {
+  return { id, title, activeNoteId: note.id, notes: [note], steps: [], todayIds: [] };
+}
+
+export function sampleWorkspace(): GoalWorkspace {
+  const project = newGoal('卒業制作', 'graduation', {
+    id: 'review-note',
+    title: 'WBSの見直し',
+    body: '先生から、テスト項目をもう少し具体的にしてほしいと言われた。\n別の人が読んでも同じ手順でテストできるようにしたい。\n\nまずは、ログインに失敗する入力例を1件書く。\n入力例を書けたら、期待する結果も隣に書いてみる。',
+  });
+  const learning = newGoal('Web表現を学ぶ', 'web-motion', {
+    id: 'motion-note',
+    title: '気になる動き',
+    body: 'メニューが開くときに、何が動くと気持ちよく感じるのか。\nまずは、ボタンを押したときの余韻をCSSで試してみる。\n見比べられるように、動きの長さを2通り用意する。',
+  });
+  return { activeGoalId: project.id, goals: [project, learning] };
+}
+
+export function readGoalWorkspace(raw: string | null): GoalWorkspace {
+  try {
+    const saved = raw ? JSON.parse(raw) : null;
+    if (typeof saved?.activeGoalId === 'string' && Array.isArray(saved.goals) && saved.goals.length > 0
+      && saved.goals.every(isWorkspaceGoal)) return saved;
+  } catch { /* Use the sample if the stored snapshot cannot be read. */ }
+  return sampleWorkspace();
+}
+
+function isWorkspaceGoal(goal: WorkspaceGoal | null) {
+  return !!goal && typeof goal.id === 'string' && typeof goal.title === 'string'
+    && typeof goal.activeNoteId === 'string' && Array.isArray(goal.notes) && goal.notes.length > 0
+    && goal.notes.every(note => note && typeof note.id === 'string' && typeof note.title === 'string' && typeof note.body === 'string')
+    && Array.isArray(goal.steps) && goal.steps.every(step => step && typeof step.id === 'string'
+      && (step.parentId === null || typeof step.parentId === 'string')
+      && (step.completedOn === null || typeof step.completedOn === 'string')
+      && step.source && typeof step.source.noteId === 'string' && typeof step.source.text === 'string'
+      && !!step.source.text && Number.isInteger(step.source.start) && step.source.start >= -1)
+    && Array.isArray(goal.todayIds) && goal.todayIds.every(id => typeof id === 'string');
+}
+
+export function reviseWorkspaceNote(goal: WorkspaceGoal, note: WorkspaceNote, body: string): WorkspaceGoal {
+  if (note.body === body) return goal;
+  const remap = remapPassages(note.body, body);
+  return {
+    ...goal,
+    notes: goal.notes.map(entry => entry.id === note.id ? { ...entry, body } : entry),
+    steps: goal.steps.map(step => step.source.noteId === note.id
+      ? { ...step, source: { ...step.source, start: remap(step.source) } }
+      : step),
+  };
+}
+
+export function extractStep(goal: WorkspaceGoal, source: StepSource, id: string, parentId: string | null,
+  schedule: boolean, today: string): WorkspaceGoal {
+  const note = goal.notes.find(entry => entry.id === source.noteId);
+  if (source.start < 0 || !source.text.trim() || !note?.body.startsWith(source.text, source.start)) return goal;
+
+  const existing = goal.steps.find(step => step.source.noteId === source.noteId
+    && step.source.start === source.start && step.source.text === source.text);
+  if (existing) return schedule ? planStep(goal, existing.id, today) : goal;
+
+  const step: WorkspaceStep = { id, source, parentId, completedOn: null };
+  const next = { ...goal, steps: [...goal.steps, step] };
+  return schedule ? planStep(next, id, today) : next;
+}
+
+export function planStep(goal: WorkspaceGoal, id: string, today: string): WorkspaceGoal {
+  const step = goal.steps.find(entry => entry.id === id);
+  if (!step || step.completedOn) return goal;
+  const todayIds = goal.todayIds.filter(entry => {
+    const existing = goal.steps.find(task => task.id === entry);
+    return existing && (!existing.completedOn || existing.completedOn === today);
+  });
+  return todayIds.includes(id) ? goal : { ...goal, todayIds: [...todayIds, id] };
+}

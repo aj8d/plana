@@ -1,4 +1,5 @@
 import { nextDay } from './day-plan';
+import { remapPassages, selectedPassage } from './passage-range';
 import { validDay } from './today-schedule';
 
 export const NOTEBOOK_KEY = 'plana.notebook.v1';
@@ -71,9 +72,8 @@ export function passageAt(day: string, note: string, start: number, end: number)
     start = newline + 1;
     if (end < 0) end = note.length;
   }
-  const selected = note.slice(start, end);
-  const text = selected.trim();
-  return text ? { day, start: start + selected.length - selected.trimStart().length, text } : null;
+  const range = selectedPassage(note, start, end);
+  return range ? { day, ...range } : null;
 }
 
 export function outlineParent(note: string, source: Passage) {
@@ -88,21 +88,9 @@ export function outlineParent(note: string, source: Passage) {
 export function reviseNote(book: Notebook, day: string, text: string): Notebook {
   const previous = book.notes[day] ?? '';
   if (previous === text) return book;
-  let prefix = 0;
-  while (prefix < Math.min(previous.length, text.length) && previous[prefix] === text[prefix]) prefix++;
-  let suffix = 0;
-  while (suffix < Math.min(previous.length, text.length) - prefix
-    && previous[previous.length - suffix - 1] === text[text.length - suffix - 1]) suffix++;
+  const remap = remapPassages(previous, text);
   function update(source: Passage): Passage {
-    if (source.day !== day || source.start < 0) return source;
-    const oldEnd = source.start + source.text.length;
-    if (oldEnd <= prefix) return source;
-    if (source.start >= previous.length - suffix) {
-      return { ...source, start: source.start + text.length - previous.length };
-    }
-    // Keep the quoted words when the edited region touches them. Only relink an unambiguous match.
-    const match = text.indexOf(source.text);
-    return { ...source, start: match >= 0 && match === text.lastIndexOf(source.text) ? match : -1 };
+    return source.day === day && source.start >= 0 ? { ...source, start: remap(source) } : source;
   }
   const flow = Object.fromEntries(Object.entries(book.flow).map(([date, items]) => [
     date, items.map(item => ({ ...item, source: update(item.source) })),
