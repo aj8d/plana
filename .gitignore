@@ -3,6 +3,8 @@ dist/
 .vite/
 playwright-report/
 test-results/
+firebase-debug*.log
+firestore-debug.log
 *.tsbuildinfo
 .DS_Store
 *.local

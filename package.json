@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "bun test src",
+    "test:firestore": "firebase emulators:exec --project demo-plana --only firestore \"node --test docs/firestore-rules.test.mjs\"",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "react-force-graph-2d": "1.29.2"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
     "@playwright/test": "1.65.0",
     "@types/bun": "1.4.4",
     "@types/d3-drag": "3.0.7",
@@ -33,6 +35,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "firebase-tools": "15.32.1",
     "typescript": "7.0.2",
     "vite": "8.3.8"
   }

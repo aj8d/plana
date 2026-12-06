@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { after, before, test } from 'node:test';
+import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { Bytes, doc, getDoc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 
@@ -35,29 +34,28 @@ function recovery() {
   return { envelopeVersion: 1, kdfVersion: 1, salt, nonce, wrappedKeys: mockCiphertext, createdAt: serverTimestamp() };
 }
 
+function initializeWorkspace(db) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, base), workspace()).set(doc(db, recoveryPath), recovery());
+  return batch.commit();
+}
+
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Run tests through firebase emulators:exec.');
-  environment = await initializeTestEnvironment({
-    projectId,
-    firestore: { rules: await readFile(new URL('./firestore.rules', import.meta.url), 'utf8') },
-  });
+  environment = await initializeTestEnvironment({ projectId });
 });
 
+beforeEach(async () => { await environment.clearFirestore(); });
 after(async () => { await environment?.cleanup(); });
 
 test('workspace and recovery document can be created together only by the owner', async () => {
-  await environment.clearFirestore();
   const alice = environment.authenticatedContext('alice').firestore();
   const bob = environment.authenticatedContext('bob').firestore();
   await assertFails(setDoc(doc(alice, base), workspace()));
   await assertFails(setDoc(doc(alice, recoveryPath), recovery()));
-  const forbidden = writeBatch(bob);
-  forbidden.set(doc(bob, base), workspace()).set(doc(bob, recoveryPath), recovery());
-  await assertFails(forbidden.commit());
+  await assertFails(initializeWorkspace(bob));
 
-  const initialize = writeBatch(alice);
-  initialize.set(doc(alice, base), workspace()).set(doc(alice, recoveryPath), recovery());
-  await assertSucceeds(initialize.commit());
+  await assertSucceeds(initializeWorkspace(alice));
   await assertSucceeds(getDoc(doc(alice, recoveryPath)));
   await assertFails(getDoc(doc(bob, recoveryPath)));
   await assertFails(setDoc(doc(alice, recoveryPath), recovery()));
@@ -67,6 +65,7 @@ test('encrypted notes require the owner, allowed fields, and continuous revision
   const alice = environment.authenticatedContext('alice').firestore();
   const bob = environment.authenticatedContext('bob').firestore();
   const guest = environment.unauthenticatedContext().firestore();
+  await assertSucceeds(initializeWorkspace(alice));
   await assertSucceeds(setDoc(doc(alice, goalPath), encrypted()));
   await assertFails(setDoc(doc(alice, notePath), { ...encrypted(), title: 'Plaintext' }));
   await assertFails(setDoc(doc(alice, notePath), { ...encrypted(), ciphertext: 'not bytes' }));
@@ -87,6 +86,8 @@ test('goal content requires the associated goal and task fields stay encrypted',
   const bob = environment.authenticatedContext('bob').firestore();
   const newGoal = base + '/goals/new-goal';
   const newTask = newGoal + '/tasks/new-task';
+  await assertSucceeds(initializeWorkspace(alice));
+  await assertSucceeds(setDoc(doc(alice, goalPath), encrypted()));
   await assertFails(setDoc(doc(alice, base + '/tasks/example'), encrypted()));
   await assertFails(setDoc(doc(alice, newTask), encrypted()));
   await assertFails(setDoc(doc(alice, newGoal + '/notes/example'), encrypted()));

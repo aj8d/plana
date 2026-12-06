@@ -62,6 +62,8 @@ Firebaseを使い、日常の同期に独自バックエンド処理をなるべ
 
 初回同期のSDK実装は `src/workspace-init.ts`、暗号化と復旧コードは `src/crypto/prepareEncryption.ts`、Firestoreの保存形式と復号後の型は `src/firestore-types.ts` にある。認証画面とメモ・作業・目標の同期は今後の実装範囲。
 
+`firebase.json` から `docs/firestore.rules` を読み込む。`bun run test:firestore` で、ローカルの `demo-plana` に対して本人・別UIDのアクセス、初回の鍵の登録、版番号を検証できる。
+
 ## 技術選定の検討状況（2026年11月20日共有）
 
 11月20日時点では、次の3案を比較していた。現在の検討方針は上の「FirebaseとE2EEの方針」を参照する。
