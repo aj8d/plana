@@ -36,6 +36,16 @@ test('a step from a note stays linked through planning, completion and a source 
   await plan.getByRole('button', { name: second + 'を完了' }).click();
   const sources = page.getByRole('region', { name: 'このメモから' });
   await expect(sources.getByRole('button', { name: second + ' （完了）' })).toBeVisible();
+  const filter = plan.getByRole('button', { name: '完了も表示' });
+  await expect(plan.getByRole('listitem')).toHaveCount(0);
+  await expect(filter).toBeFocused();
+  await filter.press('Enter');
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  await plan.getByRole('button', { name: second + 'を未完了に戻す' }).click();
+  await filter.click();
+  await expect(plan.getByRole('button', { name: second, exact: true })).toBeVisible();
+  await plan.getByRole('button', { name: second + 'を完了' }).click();
+  await filter.click();
   await plan.getByRole('button', { name: second, exact: true }).click();
   await expect(editor).toBeFocused();
   expect(await editor.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe(second);
@@ -51,6 +61,8 @@ test('goal switching and reload preserve separate notes and plans', async ({ pag
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
   const plan = page.getByRole('region', { name: '今日の一歩' });
+  const switcher = page.getByRole('button', { name: '目標を切り替える' });
+  const goals = page.getByRole('navigation', { name: '切り替える目標' });
   await page.getByRole('button', { name: 'メモを追加' }).click();
   await expect(title).toBeFocused();
   await title.fill('提出前に');
@@ -63,10 +75,12 @@ test('goal switching and reload preserve separate notes and plans', async ({ pag
   await plan.getByRole('button', { name: '上に移動' }).click();
   await expect(plan.getByRole('listitem').first()).toContainText('先生に相談する');
 
-  await page.getByRole('button', { name: 'Web表現を学ぶ' }).click();
+  await switcher.click();
+  await goals.getByRole('button', { name: 'Web表現を学ぶ' }).click();
   await expect(title).toHaveValue('気になる動き');
   await expect(plan.getByRole('listitem')).toHaveCount(0);
-  await page.getByRole('button', { name: '卒業制作' }).click();
+  await switcher.click();
+  await goals.getByRole('button', { name: '卒業制作' }).click();
   await expect(title).toHaveValue('提出前に');
 
   await page.reload();
@@ -77,4 +91,42 @@ test('goal switching and reload preserve separate notes and plans', async ({ pag
   await expect(plan.getByRole('listitem')).toHaveCount(1);
   await page.getByRole('button', { name: '道筋', exact: true }).click();
   await expect(page.getByRole('region', { name: '道筋' }).getByRole('button', { name: '先生に相談する', exact: true })).toBeVisible();
+});
+
+test('the top-left controls create and rename a goal without losing its files', async ({ page }) => {
+  await page.goto('/');
+  const toolbar = page.getByRole('group', { name: '目標の操作' });
+  const sidebar = page.getByRole('complementary', { name: 'メモ一覧' });
+  const switcher = toolbar.getByRole('button', { name: '目標を切り替える' });
+  const title = page.getByRole('textbox', { name: 'メモのタイトル' });
+  await expect(sidebar.getByRole('button', { name: '卒業制作' })).toHaveCount(0);
+
+  await toolbar.getByRole('button', { name: '目標を追加' }).click();
+  const newName = toolbar.getByRole('textbox', { name: '新しい目標名' });
+  await expect(newName).toBeFocused();
+  await newName.fill('作品展の準備');
+  await newName.press('Enter');
+  await expect(title).toBeFocused();
+  await title.fill('会場のメモ');
+
+  const edit = toolbar.getByRole('button', { name: '目標を編集' });
+  await edit.click();
+  const editName = toolbar.getByRole('textbox', { name: '目標名', exact: true });
+  await expect(editName).toHaveValue('作品展の準備');
+  await editName.fill('保存しない名前');
+  await editName.press('Escape');
+  await expect(edit).toBeFocused();
+  await expect(sidebar.getByRole('navigation', { name: '作品展の準備のメモ' })).toBeVisible();
+  await edit.click();
+  await editName.fill('展示の準備');
+  await toolbar.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(sidebar.getByRole('navigation', { name: '展示の準備のメモ' })).toBeVisible();
+
+  await page.reload();
+  await expect(title).toHaveValue('会場のメモ');
+  await switcher.click();
+  const goals = toolbar.getByRole('navigation', { name: '切り替える目標' });
+  await expect(goals.getByRole('button', { name: '展示の準備' })).toHaveAttribute('aria-current', 'true');
+  await expect(goals.getByRole('button', { name: '卒業制作' })).toBeVisible();
+  await expect(goals.getByRole('button', { name: '作品展の準備' })).toHaveCount(0);
 });
