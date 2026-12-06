@@ -6,7 +6,7 @@
 
 ステップは選んだ文章の引用と元ファイルID、文字位置を保持する。本文への追記で一節がずれた場合は位置を更新する。大きな編集で位置を特定できなくなったときは、引用を残してファイルを開く。メモ下部で同じステップの完了を確認できる。空間表示、明示的な3モード、段階別の必須入力、ストリークは今後の検討項目。試用では説明なしで一節から行動を取り出せるか、別の目標に移った後に元の意図を思い出せるかを確かめる。
 
-ホームは `src/GoalWorkspaceHome.tsx`、保存と抽出は `src/goal-workspace.ts`、引用位置の追跡は `src/passage-range.ts`。保存先は独立した `plana.goal-workspace.v1`。Firestoreの保存形式と同期方針は「FirebaseとE2EEの方針」を参照する。日別メモ版は旧保存キーのまま `/notebook` から使える。
+ホームは `src/GoalWorkspaceHome.tsx`、保存と抽出は `src/goal-workspace.ts`、引用位置の追跡は `src/passage-range.ts`。保存先は独立した `plana.goal-workspace.v1`。目標の色は作成・編集時に選び、丸い切り替えボタンに反映する。旧データは目標IDから既定色を選ぶ。Firestoreの保存形式と同期方針は「FirebaseとE2EEの方針」を参照する。日別メモ版は旧保存キーのまま `/notebook` から使える。
 
 ## 日付で開くメモ中心の前版（`/notebook`）
 

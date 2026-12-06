@@ -105,28 +105,45 @@ test('the top-left controls create and rename a goal without losing its files', 
   const newName = toolbar.getByRole('textbox', { name: '新しい目標名' });
   await expect(newName).toBeFocused();
   await newName.fill('作品展の準備');
+  await toolbar.getByTitle('空色', { exact: true }).click();
+  await expect(toolbar.getByRole('radio', { name: '空色' })).toBeChecked();
   await newName.press('Enter');
   await expect(title).toBeFocused();
   await title.fill('会場のメモ');
+
+  const sky = await switcher.evaluate(button => getComputedStyle(button).backgroundImage);
+  expect(sky).toContain('linear-gradient');
 
   const edit = toolbar.getByRole('button', { name: '目標を編集' });
   await edit.click();
   const editName = toolbar.getByRole('textbox', { name: '目標名', exact: true });
   await expect(editName).toHaveValue('作品展の準備');
   await editName.fill('保存しない名前');
+  await toolbar.getByTitle('若草色', { exact: true }).click();
   await editName.press('Escape');
   await expect(edit).toBeFocused();
+  await expect(switcher).toHaveCSS('background-image', sky);
   await expect(sidebar.getByRole('navigation', { name: '作品展の準備のメモ' })).toBeVisible();
   await edit.click();
   await editName.fill('展示の準備');
+  await toolbar.getByTitle('桜色', { exact: true }).click();
   await toolbar.getByRole('button', { name: '保存', exact: true }).click();
+  const rose = await switcher.evaluate(button => getComputedStyle(button).backgroundImage);
+  expect(rose).toContain('linear-gradient');
+  expect(rose).not.toBe(sky);
   await expect(sidebar.getByRole('navigation', { name: '展示の準備のメモ' })).toBeVisible();
 
   await page.reload();
   await expect(title).toHaveValue('会場のメモ');
+  await expect(switcher).toHaveCSS('background-image', rose);
   await switcher.click();
   const goals = toolbar.getByRole('navigation', { name: '切り替える目標' });
   await expect(goals.getByRole('button', { name: '展示の準備' })).toHaveAttribute('aria-current', 'true');
   await expect(goals.getByRole('button', { name: '卒業制作' })).toBeVisible();
   await expect(goals.getByRole('button', { name: '作品展の準備' })).toHaveCount(0);
+  await goals.getByRole('button', { name: '卒業制作' }).click();
+  await expect(switcher).not.toHaveCSS('background-image', rose);
+  await switcher.click();
+  await goals.getByRole('button', { name: '展示の準備' }).click();
+  await expect(switcher).toHaveCSS('background-image', rose);
 });

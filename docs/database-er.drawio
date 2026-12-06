@@ -1,0 +1,165 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device" compressed="false" pages="2">
+  <diagram id="plana-firestore-er" name="E-R図">
+    <mxGraphModel dx="1140" dy="803" grid="1" gridSize="8" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1140" pageHeight="803" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="PlanaのFirestore設計" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=34;fontColor=#232d38;fontStyle=1;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="35" y="24" width="1060" height="48" />
+        </mxCell>
+        <mxCell id="subtitle" value="コレクション・ドキュメントの構成と、復号後の参照関係" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=16;fontColor=#4f5f70;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="37" y="80" width="1050" height="26" />
+        </mxCell>
+        <mxCell id="auth" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#465c7b&quot;&gt;認証アカウント&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;Firebase Authentication&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;UIDで各ユーザーを識別&lt;br&gt;Google / メールとパスワード&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#f3f5fa;strokeColor=#aab7ca;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="35" y="134" width="278" height="124" />
+        </mxCell>
+        <mxCell id="workspace" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#365c83&quot;&gt;ワークスペース&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;users/{uid}/workspaces/personal&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;個人用の固定ドキュメント&lt;br&gt;設定・現在の鍵ID&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#edf5fc;strokeColor=#a8bbcf;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="408" y="134" width="324" height="124" />
+        </mxCell>
+        <mxCell id="keys" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#6c5284&quot;&gt;復旧用の鍵&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;keyEnvelopes/{keyId}&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;復旧コードで開く鍵エンベロープ&lt;br&gt;初版はワークスペースにつき1件&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#f6f1fa;strokeColor=#c4b3d5;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="827" y="134" width="278" height="124" />
+        </mxCell>
+        <mxCell id="goal" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;目標&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;goals/{goalId}&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;目標名・パレット色・達成日&lt;br&gt;activeTaskIds に未完了の表示順&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="408" y="321" width="324" height="124" />
+        </mxCell>
+        <mxCell id="note" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;メモファイル&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;notes/{noteId}&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;タイトル・本文・編集日時&lt;br&gt;日付をまたいで同じファイルを編集&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="35" y="548" width="290" height="124" />
+        </mxCell>
+        <mxCell id="task" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;タスク&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;tasks/{taskId}&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;着手予定日・完了日時・出典&lt;br&gt;prerequisiteTaskIds に前提のID&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="419" y="548" width="302" height="124" />
+        </mxCell>
+        <mxCell id="reference" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;目標に紐づけた引用&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;noteRefs/{refId}&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;メモの一節と引用元の位置&lt;br&gt;元ファイル削除後も引用を保持&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="815" y="548" width="290" height="124" />
+        </mxCell>
+        <mxCell id="auth-owner" parent="1" source="auth" target="workspace" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#a7b6c6;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=1;exitY=0.49;entryX=0;entryY=0.49;exitPerimeter=0;entryPerimeter=0;endArrow=none;" edge="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="workspace-keys" parent="1" source="workspace" target="keys" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#a7b6c6;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=1;exitY=0.49;entryX=0;entryY=0.49;exitPerimeter=0;entryPerimeter=0;endArrow=none;" edge="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="workspace-goals" parent="1" source="workspace" target="goal" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#a7b6c6;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=none;" edge="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="goal-notes" parent="1" source="goal" target="note" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#a7b6c6;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0.17;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=none;" edge="1">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="463" y="496" />
+              <mxPoint x="180" y="496" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="goal-tasks" parent="1" source="goal" target="task" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#a7b6c6;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0.42;exitY=1;entryX=0.415;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=none;" edge="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="goal-refs" parent="1" source="goal" target="reference" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#a7b6c6;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0.83;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=none;" edge="1">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="677" y="496" />
+              <mxPoint x="960" y="496" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="goal-order" parent="1" source="goal" target="task" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#69598a;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0.59;exitY=1;entryX=0.597;entryY=0;exitPerimeter=0;entryPerimeter=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=7;" edge="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="task-source" parent="1" source="task" target="note" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#69598a;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitPerimeter=0;entryPerimeter=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=7;" edge="1">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="reference-source" parent="1" source="reference" target="note" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#69598a;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=1;exitPerimeter=0;entryPerimeter=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=7;" edge="1">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="960" y="750" />
+              <mxPoint x="180" y="750" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="task-prerequisites" parent="1" source="task" target="task" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;strokeColor=#69598a;strokeWidth=1.7;rounded=1;arcSize=10;noEdgeStyle=1;exitX=0.24;exitY=1;entryX=0.76;entryY=1;exitPerimeter=0;entryPerimeter=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=7;" edge="1">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="491" y="711" />
+              <mxPoint x="649" y="711" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="owner-label" value="UIDで所有&lt;br&gt;1 : 0..1" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#4f5f70;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="317" y="151" width="85" height="37" />
+        </mxCell>
+        <mxCell id="keys-label" value="初版の復旧鍵&lt;br&gt;1 : 1" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#4f5f70;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="737" y="151" width="85" height="37" />
+        </mxCell>
+        <mxCell id="goal-label" value="1 : 0..*" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#4f5f70;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="579" y="275" width="82" height="24" />
+        </mxCell>
+        <mxCell id="notes-label" value="1 : 0..*" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#4f5f70;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="296" y="467" width="85" height="24" />
+        </mxCell>
+        <mxCell id="tasks-label" value="1 : 0..*" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#4f5f70;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="458" y="467" width="76" height="24" />
+        </mxCell>
+        <mxCell id="refs-label" value="1 : 0..*" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#4f5f70;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="766" y="467" width="85" height="24" />
+        </mxCell>
+        <mxCell id="order-label" value="右側の並び&lt;br&gt;0..1 : 0..*" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#69598a;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="601" y="454" width="75" height="40" />
+        </mxCell>
+        <mxCell id="source-label" value="出典&lt;br&gt;0..* : 0..1" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#69598a;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="330" y="562" width="85" height="40" />
+        </mxCell>
+        <mxCell id="origin-label" value="引用元メモ　0..* : 0..1" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#69598a;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="469" y="728" width="210" height="20" />
+        </mxCell>
+        <mxCell id="depends-label" value="前提タスク　0..* : 0..*" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=13;fontColor=#69598a;align=center;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="469" y="685" width="210" height="20" />
+        </mxCell>
+        <mxCell id="legend" value="実線  所有関係・保存先の親子　　破線  復号したデータ内の参照　　0..*  0件以上" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=14;fontColor=#4f5f70;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="35" y="764" width="1070" height="26" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="plana-firestore-fields" name="保存フィールド">
+    <mxGraphModel dx="1190" dy="945" grid="1" gridSize="8" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1190" pageHeight="945" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Firestoreの保存フィールド" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=34;fontColor=#232d38;fontStyle=1;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="35" y="24" width="1060" height="48" />
+        </mxCell>
+        <mxCell id="subtitle" value="Firebaseから見えるフィールドと、端末で復号して使うデータ" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=16;fontColor=#4f5f70;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="37" y="80" width="1050" height="26" />
+        </mxCell>
+        <mxCell id="meta-outer" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#365c83&quot;&gt;共通の暗号化形式&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;goals / notes / tasks / noteRefs&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;envelopeVersion: integer　keyId: string　revision: integer&lt;br&gt;updatedAt: timestamp　nonce: bytes　ciphertext: bytes&lt;br&gt;ワークスペースの settings も同じ暗号化形式で保存する。&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#edf5fc;strokeColor=#a8bbcf;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="35" y="130" width="555" height="152" />
+        </mxCell>
+        <mxCell id="meta-root" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#6c5284&quot;&gt;ワークスペースと復旧用の鍵&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;personal  formatVersion: integer　activeKeyId: string&lt;br&gt;createdAt: timestamp　settings: map&lt;br&gt;keyEnvelopes  envelopeVersion / kdfVersion: integer&lt;br&gt;salt / nonce / wrappedKeys: bytes　createdAt: timestamp&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#f6f1fa;strokeColor=#c4b3d5;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="610" y="130" width="545" height="152" />
+        </mxCell>
+        <mxCell id="plaintext-heading" value="端末だけで読めるデータ" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=19;fontColor=#232d38;fontStyle=1;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="37" y="301" width="1100" height="28" />
+        </mxCell>
+        <mxCell id="fields-goal" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;目標&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;GoalPayload&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;schemaVersion: integer　title / description: string&lt;br&gt;color: パレットID（未設定時は既定色）&lt;br&gt;activeTaskIds: string[]　targetOn: date | null&lt;br&gt;reminder / planarian: map　completedAt: datetime | null&lt;br&gt;createdAt / editedAt: datetime&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="35" y="336" width="555" height="180" />
+        </mxCell>
+        <mxCell id="fields-task" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;タスク&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;TaskPayload&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;schemaVersion: integer　title / description: string&lt;br&gt;scheduledOn: date | null　completedAt: datetime | null&lt;br&gt;prerequisiteTaskIds: string[]　source: map | null&lt;br&gt;reminder / planarian: map　createdAt / editedAt: datetime&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="610" y="336" width="545" height="180" />
+        </mxCell>
+        <mxCell id="fields-note" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;メモファイル&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;NotePayload&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;schemaVersion: integer　title / body: string&lt;br&gt;createdAt / editedAt: datetime | null&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="35" y="534" width="555" height="120" />
+        </mxCell>
+        <mxCell id="fields-ref" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#3e6b57&quot;&gt;目標に紐づけた引用&lt;/div&gt;&lt;div style=&quot;font-size:13px;font-family:monospace;margin-top:4px;color:#232d38&quot;&gt;GoalNoteRefPayload&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;schemaVersion: integer　quote: string&lt;br&gt;source: map　createdAt: datetime&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#eef7f3;strokeColor=#aec8bb;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="610" y="534" width="545" height="120" />
+        </mxCell>
+        <mxCell id="fields-source" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#475b6f&quot;&gt;出典とワークスペース設定&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;source  noteId: string　noteRevision / start / end: integer&lt;br&gt;文字位置はUTF-16単位。タスクの出典には quote: string を含む。&lt;br&gt;settings  schemaVersion: integer　timeZone: string&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#f7f9fb;strokeColor=#d0d9e3;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="35" y="672" width="555" height="133" />
+        </mxCell>
+        <mxCell id="fields-options" value="&lt;div style=&quot;font-size:20px;font-weight:700;color:#475b6f&quot;&gt;通知とプラナリア&lt;/div&gt;&lt;div style=&quot;font-size:13px;margin-top:7px;line-height:1.55;color:#4f5f70&quot;&gt;reminder  enabled: boolean　notifyAt: datetime | null&lt;br&gt;planarian  health: integer　size: number&lt;br&gt;date は YYYY-MM-DD、datetime は ISO 8601 の文字列。&lt;/div&gt;" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;fillColor=#f7f9fb;strokeColor=#d0d9e3;strokeWidth=1.3;rounded=1;absoluteArcSize=1;arcSize=15;verticalAlign=top;align=left;spacingTop=10;spacingLeft=13;spacingRight=10;" vertex="1" parent="1" connectable="1">
+          <mxGeometry as="geometry" x="610" y="672" width="545" height="133" />
+        </mxCell>
+        <mxCell id="decisions" value="タスクの細分化はホーム試作の parentId で表す。Firestoreの同期形式は検討中。" style="html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK JP;fontColor=#232d38;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontSize=14;fontColor=#4f5f70;" vertex="1" parent="1" connectable="0">
+          <mxGeometry as="geometry" x="35" y="832" width="1100" height="25" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

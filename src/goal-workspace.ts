@@ -1,4 +1,5 @@
 import { remapPassages, type PassageRange } from './passage-range';
+import type { GoalColor } from './goal-colors';
 
 export const GOAL_WORKSPACE_KEY = 'plana.goal-workspace.v1';
 
@@ -13,6 +14,7 @@ export type WorkspaceStep = {
 export type WorkspaceGoal = {
   id: string;
   title: string;
+  color?: GoalColor;
   activeNoteId: string;
   notes: WorkspaceNote[];
   steps: WorkspaceStep[];

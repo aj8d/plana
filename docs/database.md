@@ -23,21 +23,11 @@ users/{uid}/workspaces/personal
 
 ## E-R図
 
-実線の関係でFirestoreのパスを、点線の関係で復号したデータ内の参照を示す。元のメモを削除したあとも、作業や目標に残った引用は表示できるため、元のメモとの関係は0〜1件とする。
+実線は所有関係と保存先の親子、破線は復号したデータ内の参照を示す。元のメモを削除したあとも、作業や目標に残った引用は表示できるため、元のメモとの関係は0〜1件とする。
 
-```mermaid
-erDiagram
-    AUTH_ACCOUNT ||--o| WORKSPACE : "uidで所有"
-    WORKSPACE ||--o{ GOAL : "目標"
-    WORKSPACE ||--|| KEY_ENVELOPE : "初版の復旧用"
-    GOAL ||--o{ NOTE : "メモファイル"
-    GOAL ||--o{ TASK : "タスク"
-    GOAL ||--o{ GOAL_NOTE_REF : "引用"
-    GOAL o|..o{ TASK : "右側の並び"
-    TASK }o..o| NOTE : "元の一節"
-    GOAL_NOTE_REF }o..o| NOTE : "元の一節"
-    TASK }o..o{ TASK : "先に終えるタスク"
-```
+draw.ioファイルでE-R図と保存フィールドの2ページを編集できる。[PlanaのFirestore設計（draw.io）](database-er.drawio)
+
+![PlanaのFirestore設計のE-R図](database-er.png)
 
 Firestore Security Rulesの全文とBunでの初期設定は、次の手順を参照する。[Firebase初期設定とルール](firestore-setup.md)
 
@@ -61,6 +51,7 @@ Firestore Security Rulesの全文とBunでの初期設定は、次の手順を�
 | --- | --- | --- |
 | `title` | 文字列 | タスク名または目標名。空白だけの名前は受け付けない。 |
 | `description` | 文字列 | 内容。未入力は空文字。 |
+| 目標の `color` | `sage`、`iris`、`clay`、`sky`、`rose` のいずれか | 目標の作成・編集で選ぶ色。保存済みデータでこの項目が未設定の場合は目標IDから既定色を決める。 |
 | タスクの `scheduledOn` ／ 目標の `targetOn` | 日付文字列または `null` | 着手予定日または達成予定日。未指定は `null`。 |
 | `reminder` | マップ | `enabled: boolean` と `notifyAt: 日時文字列または null`。初期値はOFF・日時なし。ONにするには日時が必要。 |
 | `completedAt` | 日時文字列または `null` | 初期値は `null`。日時が入っていれば完了と表示する。 |

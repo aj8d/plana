@@ -1,4 +1,5 @@
 import type { Bytes, Timestamp } from 'firebase/firestore';
+import type { GoalColor } from './goal-colors';
 
 // These types describe the only fields stored in cleartext.
 export type EncryptedDocument = {
@@ -73,6 +74,7 @@ export type TaskPayload = {
 export type GoalPayload = {
   schemaVersion: 1;
   title: string;
+  color?: GoalColor;
   description: string;
   targetOn: string | null;
   activeTaskIds: string[];

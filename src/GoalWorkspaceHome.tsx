@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, Circle, FileText, ListFilter, Plus, X } from 'lucide-react';
-import GoalControls, { goalColor } from './GoalControls';
+import GoalControls from './GoalControls';
+import { goalColor, type GoalColor } from './goal-colors';
 import { localDay } from './today-schedule';
 import {
   extractStep, GOAL_WORKSPACE_KEY, newGoal, newNote, planStep, readGoalWorkspace, reviseWorkspaceNote,
@@ -172,8 +173,8 @@ export default function GoalWorkspaceHome() {
     setWorkspace(current => ({ ...current, activeGoalId: id }));
   }
 
-  function createGoal(title: string) {
-    const entry = newGoal(title);
+  function createGoal(title: string, color: GoalColor) {
+    const entry = { ...newGoal(title), color };
     resetGoalView();
     setWorkspace(current => ({ ...current, activeGoalId: entry.id, goals: [...current.goals, entry] }));
     setFocusTitle(true);
@@ -225,9 +226,9 @@ export default function GoalWorkspaceHome() {
     }));
   }
 
-  return <main className="goal-workspace" data-color={goalColor(goal.id)}>
+  return <main className="goal-workspace" data-color={goalColor(goal)}>
     <GoalControls active={goal} goals={workspace.goals} onSwitch={switchGoal} onCreate={createGoal}
-      onRename={title => updateGoal(current => ({ ...current, title }))} />
+      onEdit={(title, color) => updateGoal(current => ({ ...current, title, color }))} />
     <aside className="gw-sidebar" aria-label="メモ一覧">
       <div className="gw-section-heading">
         <h2>メモ</h2>
