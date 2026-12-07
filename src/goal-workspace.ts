@@ -117,6 +117,20 @@ export function stepsFromNote(steps: WorkspaceStep[], noteId: string): Workspace
 
 export type TodayInsertion = { targetId: string; edge: 'before' | 'after' };
 
+function insertTodayId(ids: string[], id: string, { targetId, edge }: TodayInsertion) {
+  if (targetId === id || !ids.includes(targetId)) return ids;
+  const next = ids.filter(entry => entry !== id);
+  const index = next.indexOf(targetId) + (edge === 'after' ? 1 : 0);
+  next.splice(index, 0, id);
+  return next.length === ids.length && next.every((entry, position) => entry === ids[position]) ? ids : next;
+}
+
+export function movePlannedStep(goal: WorkspaceGoal, id: string, insertion: TodayInsertion): WorkspaceGoal {
+  if (!goal.todayIds.includes(id)) return goal;
+  const next = insertTodayId(goal.todayIds, id, insertion);
+  return next === goal.todayIds ? goal : { ...goal, todayIds: next };
+}
+
 export function extractStep(goal: WorkspaceGoal, source: StepSource, id: string, parentId: string | null,
   schedule: boolean, today: string, insertion?: TodayInsertion): WorkspaceGoal {
   const note = goal.notes.find(entry => entry.id === source.noteId);
@@ -138,11 +152,7 @@ export function planStep(goal: WorkspaceGoal, id: string, today: string, inserti
     const existing = goal.steps.find(task => task.id === entry);
     return existing && (!existing.completedOn || existing.completedOn === today);
   });
-  const target = insertion && insertion.targetId !== id && todayIds.includes(insertion.targetId) ? insertion : null;
-  if (!target) return todayIds.includes(id) ? goal : { ...goal, todayIds: [...todayIds, id] };
-
-  const nextIds = todayIds.filter(entry => entry !== id);
-  const index = nextIds.indexOf(target.targetId) + (target.edge === 'after' ? 1 : 0);
-  nextIds.splice(index, 0, id);
-  return nextIds.every((entry, position) => entry === todayIds[position]) ? goal : { ...goal, todayIds: nextIds };
+  const next = insertion ? insertTodayId(todayIds, id, insertion) : todayIds;
+  if (next !== todayIds) return { ...goal, todayIds: next };
+  return todayIds.includes(id) ? goal : { ...goal, todayIds: [...todayIds, id] };
 }

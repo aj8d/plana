@@ -50,16 +50,12 @@ test('a step from a note stays linked through planning, completion and a source 
 
   await plan.getByRole('button', { name: second + 'を完了' }).click();
   await expect(sources.getByRole('button', { name: second + ' （完了）' })).toBeVisible();
-  const filter = plan.getByRole('button', { name: '完了も表示' });
-  await expect(plan.getByRole('listitem')).toHaveCount(0);
-  await expect(filter).toBeFocused();
-  await filter.press('Enter');
-  await expect(filter).toHaveAttribute('aria-pressed', 'true');
-  await plan.getByRole('button', { name: second + 'を未完了に戻す' }).click();
-  await filter.click();
-  await expect(plan.getByRole('button', { name: second, exact: true })).toBeVisible();
+  const checked = plan.getByRole('button', { name: second + 'を未完了に戻す' });
+  await expect(plan.getByRole('listitem')).toHaveCount(1);
+  await expect(checked).toBeFocused();
+  await checked.press('Enter');
+  await expect(plan.getByRole('button', { name: second + 'を完了' })).toHaveAttribute('aria-current', 'step');
   await plan.getByRole('button', { name: second + 'を完了' }).click();
-  await filter.click();
   await plan.getByRole('button', { name: second, exact: true }).click();
   await expect(editor).toBeFocused();
   expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe(second);
@@ -69,6 +65,8 @@ test('a step from a note stays linked through planning, completion and a source 
   await plan.getByRole('button', { name: second, exact: true }).click();
   await expect(editor).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('元の一節が見つからないため、メモを開きました。');
+  await page.reload();
+  await expect(checked).toBeVisible();
 });
 
 test('files open directly while both task views include other goals', async ({ page }) => {
@@ -93,15 +91,28 @@ test('files open directly while both task views include other goals', async ({ p
   await place.click();
   await selectText(editor, '先生に相談する');
   await place.click();
-  await plan.getByLabel('先生に相談するの今日の操作').click();
-  await plan.getByRole('button', { name: '上に移動' }).click();
-  await expect(plan.getByRole('listitem').first()).toContainText('先生に相談する');
+  const consult = plan.getByRole('button', { name: '先生に相談する', exact: true });
+  const rows = plan.getByRole('listitem');
+  await consult.dragTo(rows.first(), { targetPosition: { x: 42, y: 6 } });
+  await expect(rows.first()).toContainText('先生に相談する');
+  const complete = plan.getByRole('button', { name: '先生に相談するを完了', exact: true });
+  await expect(complete).toHaveAttribute('aria-current', 'step');
+  await complete.click();
+  await expect(rows.first()).toContainText('先生に相談する');
+  await expect(plan.getByRole('button', { name: '動作確認をするを完了', exact: true })).toHaveAttribute('aria-current', 'step');
+  await plan.getByRole('button', { name: '先生に相談するを未完了に戻す' }).click();
+  await consult.press('Alt+ArrowDown');
+  await expect(rows.last()).toContainText('先生に相談する');
+  await expect(plan.getByText('次に取り組む', { exact: true })).toHaveCount(0);
+  await expect(plan.getByLabel('先生に相談するの今日の操作')).toHaveCount(0);
 
   await files.getByRole('button', { name: '気になる動き' }).click();
   await expect(title).toHaveValue('気になる動き');
   await expect(plan.getByRole('listitem')).toHaveCount(2);
-  await plan.getByLabel('先生に相談するの今日の操作').click();
-  await plan.getByRole('button', { name: '今日から外す' }).click();
+  await tasks.getByRole('button', { name: 'すべて', exact: true }).click();
+  await all.getByLabel('先生に相談するの道筋での操作').click();
+  await all.getByRole('button', { name: '今日から外す' }).click();
+  await tasks.getByRole('button', { name: '今日', exact: true }).click();
   await expect(plan.getByRole('listitem')).toHaveCount(1);
   await expect(title).toHaveValue('気になる動き');
 

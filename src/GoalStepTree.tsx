@@ -3,7 +3,7 @@ import { Check, Circle } from 'lucide-react';
 import { groupStepsByParent, type WorkspaceGoal, type WorkspaceStep } from './goal-workspace';
 import { locatePassage } from './passage-range';
 
-export function StepMenu({ label, children }: { label: string; children: ReactNode }) {
+function StepMenu({ label, children }: { label: string; children: ReactNode }) {
   return <details className="gw-step-menu" onClick={event => {
     if (event.target instanceof Element && event.target.closest('button')) event.currentTarget.open = false;
   }} onKeyDown={event => {
@@ -17,12 +17,13 @@ export function StepMenu({ label, children }: { label: string; children: ReactNo
   </details>;
 }
 
-export default function GoalStepTree({ goal, steps, fromNoteId, openSource, addToToday, divide }: {
+export default function GoalStepTree({ goal, steps, fromNoteId, openSource, addToToday, removeFromToday, divide }: {
   goal: WorkspaceGoal;
   steps: WorkspaceStep[];
   fromNoteId?: string;
   openSource: (step: WorkspaceStep) => void;
   addToToday: (step: WorkspaceStep) => void;
+  removeFromToday?: (step: WorkspaceStep) => void;
   divide: (step: WorkspaceStep) => void;
 }) {
   const byParent = groupStepsByParent(steps);
@@ -47,8 +48,9 @@ export default function GoalStepTree({ goal, steps, fromNoteId, openSource, addT
               {missingPassage && <small>元の一節は編集済み</small>}
             </div>
             <StepMenu label={step.source.text + 'の道筋での操作'}>
-              {!step.completedOn && !goal.todayIds.includes(step.id) &&
-                <button onClick={() => addToToday(step)}>今日取り組む</button>}
+              {!step.completedOn && (goal.todayIds.includes(step.id)
+                ? removeFromToday && <button onClick={() => removeFromToday(step)}>今日から外す</button>
+                : <button onClick={() => addToToday(step)}>今日取り組む</button>)}
               <button onClick={() => divide(step)}>細分化する</button>
             </StepMenu>
           </div>
