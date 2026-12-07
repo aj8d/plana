@@ -24,6 +24,8 @@ export const passageDrag = 'application/x-plana-step-source';
 type Props = {
   note: WorkspaceNote;
   jump: { start: number; end: number } | null;
+  cacheKey: string;
+  editorCache: Map<string, EditorState>;
   draggedParagraph: number | null;
   onChange: (text: NoteText, movedPassage?: (passage: PassageRange) => number | undefined) => void;
   onSelection: (range: PassageRange | null) => void;
@@ -163,13 +165,18 @@ export default function GoalNoteEditor(props: Props) {
   useLayoutEffect(() => { callbacks.current = props; });
   useLayoutEffect(() => {
     if (!container.current) return;
+    const { cacheKey, editorCache } = callbacks.current;
     const editor = new EditorView(container.current, {
-      state: EditorState.create({
+      state: editorCache.get(cacheKey) ?? EditorState.create({
         doc: openDocument(callbacks.current.note),
         plugins: [
           history(),
           keymap({
             'Mod-z': undo, 'Shift-Mod-z': redo, 'Mod-y': redo,
+            'Mod-a': ({ doc, tr }, dispatch) => {
+              dispatch?.(tr.setSelection(TextSelection.create(doc, 1, doc.content.size - 1)));
+              return true;
+            },
             'Shift-Enter': (state, dispatch) => {
               dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break.create()).scrollIntoView());
               return true;
@@ -185,6 +192,7 @@ export default function GoalNoteEditor(props: Props) {
       dispatchTransaction(transaction) {
         const previous = editor.state.doc;
         const state = editor.state.apply(transaction);
+        editorCache.set(cacheKey, state);
         const { doc, selection } = state;
         editor.updateState(state);
         const { body, softBreaks } = readDocument(doc);

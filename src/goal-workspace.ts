@@ -79,15 +79,21 @@ export function reviseWorkspaceNote(goal: WorkspaceGoal, note: WorkspaceNote, bo
   };
 }
 
+export function groupStepsByParent(steps: WorkspaceStep[]) {
+  const ids = new Set(steps.map(step => step.id));
+  const byParent = new Map<string | null, WorkspaceStep[]>();
+  for (const step of steps) {
+    const parent = step.parentId && ids.has(step.parentId) ? step.parentId : null;
+    const children = byParent.get(parent) ?? [];
+    children.push(step);
+    byParent.set(parent, children);
+  }
+  return byParent;
+}
+
 export function stepsFromNote(steps: WorkspaceStep[], noteId: string): WorkspaceStep[] {
   const byId = new Map(steps.map(step => [step.id, step]));
-  const byParent = new Map<string, WorkspaceStep[]>();
-  for (const step of steps) {
-    if (!step.parentId) continue;
-    const children = byParent.get(step.parentId) ?? [];
-    children.push(step);
-    byParent.set(step.parentId, children);
-  }
+  const byParent = groupStepsByParent(steps);
 
   const fromNote = steps.filter(step => step.source.noteId === noteId);
   const branch = new Set(fromNote.map(step => step.id));

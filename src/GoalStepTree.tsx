@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Check, Circle } from 'lucide-react';
-import type { WorkspaceGoal, WorkspaceStep } from './goal-workspace';
+import { groupStepsByParent, type WorkspaceGoal, type WorkspaceStep } from './goal-workspace';
 import { locatePassage } from './passage-range';
 
 export function StepMenu({ label, children }: { label: string; children: ReactNode }) {
@@ -25,14 +25,7 @@ export default function GoalStepTree({ goal, steps, fromNoteId, openSource, addT
   addToToday: (step: WorkspaceStep) => void;
   divide: (step: WorkspaceStep) => void;
 }) {
-  const ids = new Set(steps.map(step => step.id));
-  const byParent = new Map<string | null, WorkspaceStep[]>();
-  for (const step of steps) {
-    const parent = step.parentId && ids.has(step.parentId) ? step.parentId : null;
-    const children = byParent.get(parent) ?? [];
-    children.push(step);
-    byParent.set(parent, children);
-  }
+  const byParent = groupStepsByParent(steps);
 
   function branch(parent: string | null): ReactNode {
     const children = byParent.get(parent);

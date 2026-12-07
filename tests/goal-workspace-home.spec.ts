@@ -63,7 +63,8 @@ test('a step from a note stays linked through planning, completion and a source 
   await plan.getByRole('button', { name: second, exact: true }).click();
   await expect(editor).toBeFocused();
   expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe(second);
-  await editor.fill('メモを整理し直した。');
+  await editor.press('Control+a');
+  await page.keyboard.insertText('メモを整理し直した。');
   await expect(sources.getByText('元の一節は編集済み')).toHaveCount(2);
   await plan.getByRole('button', { name: second, exact: true }).click();
   await expect(editor).toBeFocused();
@@ -212,4 +213,55 @@ test('paragraph handles move text in the note and insert multiline tasks in toda
   await expect(editor).toBeFocused();
   expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe('資料を確認する\n提出条件を先に読む');
   await expect(rows).toHaveCount(2);
+});
+
+test('browser-style tabs keep notes open alongside the calendar and graph', async ({ page }) => {
+  await page.goto('/');
+  const tabs = page.getByRole('tablist', { name: 'ワークスペースのタブ' });
+  const fileTab = tabs.getByRole('tab', { name: 'WBSの見直し', exact: true });
+  const graphTab = tabs.getByRole('tab', { name: 'グラフ', exact: true });
+  const calendarTab = tabs.getByRole('tab', { name: 'カレンダー', exact: true });
+  const editor = page.getByRole('textbox', { name: 'メモ本文' });
+  const quote = 'まずは、ログインに失敗する入力例を1件書く。';
+  const today = page.getByRole('region', { name: '今日の一歩' });
+
+  await expect(fileTab).toHaveAttribute('aria-selected', 'true');
+  await editor.getByRole('button', { name: '段落を今日に追加「' + quote + '」' }).click();
+  await fileTab.press('ArrowLeft');
+  await expect(graphTab).toBeFocused();
+  await graphTab.press('Enter');
+  const graph = page.getByRole('region', { name: '卒業制作のグラフ' });
+  await expect(graph.locator('.react-flow__edge')).toHaveCount(1);
+  await expect(today.getByRole('button', { name: quote, exact: true })).toBeVisible();
+  await graph.getByRole('button', { name: quote, exact: true }).click();
+  await expect(fileTab).toHaveAttribute('aria-selected', 'true');
+  await expect(editor).toBeFocused();
+
+  await calendarTab.click();
+  const calendar = page.getByRole('region', { name: '月間カレンダー' });
+  const entries = calendar.getByRole('region', { name: '選んだ日のタスク' });
+  await expect(entries.getByRole('button', { name: quote, exact: true })).toBeVisible();
+  await calendar.getByRole('button', { name: '前の月' }).click();
+  await expect(entries.getByText('この日の記録はありません。')).toBeVisible();
+  await calendar.getByRole('button', { name: '今日', exact: true }).click();
+  await expect(entries.getByRole('button', { name: quote, exact: true })).toBeVisible();
+
+  await page.getByRole('complementary', { name: 'メモ一覧' }).getByRole('button', { name: '気になる動き', exact: true }).click();
+  const webTab = tabs.getByRole('tab', { name: '気になる動き', exact: true });
+  await expect(webTab).toHaveAttribute('aria-selected', 'true');
+  await expect(fileTab).toBeVisible();
+  await fileTab.click();
+  await expect(page.getByRole('textbox', { name: 'メモのタイトル' })).toHaveValue('WBSの見直し');
+  await page.reload();
+  await expect(fileTab).toHaveAttribute('aria-selected', 'true');
+  await expect(webTab).toBeVisible();
+
+  await fileTab.press('Delete');
+  await expect(fileTab).toHaveCount(0);
+  await expect(webTab).toBeFocused();
+  await expect(webTab).toHaveAttribute('aria-selected', 'true');
+  await tabs.getByRole('button', { name: '気になる動きのタブを閉じる' }).click();
+  await expect(calendarTab).toHaveAttribute('aria-selected', 'true');
+  await expect(graphTab).toBeVisible();
+  await expect(tabs.getByRole('tab')).toHaveCount(2);
 });

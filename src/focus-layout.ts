@@ -11,7 +11,7 @@ export type VisibleTask = {
 
 // Visibility follows the focus; coordinates always come from the complete tree.
 // Changing focus therefore never rearranges existing task anchors.
-export function createFocusLayout(root: Task, selectedId: string) {
+export function createFocusLayout(root: Task, selectedId: string, visibleDepth = 2) {
   const path = getTaskPath(root, selectedId);
   const focus = path.at(-1) || root;
   const ancestors = new Set((path.length ? path : [root]).map((task) => task.id));
@@ -25,7 +25,7 @@ export function createFocusLayout(root: Task, selectedId: string) {
     visible.add(task.id);
     if (remaining > 0) for (const child of task.children) reveal(child, remaining - 1);
   }
-  reveal(focus, 2);
+  reveal(focus, visibleDepth);
 
   const counts = new Map<string, number>();
   function countHidden(task: Task): number {

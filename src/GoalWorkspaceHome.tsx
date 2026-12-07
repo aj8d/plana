@@ -1,8 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Circle, ListFilter, Plus, X } from 'lucide-react';
+import type { EditorState } from 'prosemirror-state';
 import GoalFilesSidebar from './GoalFilesSidebar';
 import GoalNoteEditor, { passageDrag } from './GoalNoteEditor';
 import GoalStepTree, { StepMenu } from './GoalStepTree';
+import GoalWorkspaceCalendar from './GoalWorkspaceCalendar';
+import GoalWorkspaceTabs, { noteTabId, readWorkspaceTabs, WORKSPACE_TABS_KEY, WorkspaceTabPanel,
+  type NoteTab } from './GoalWorkspaceTabs';
 import { goalColor, type GoalColor } from './goal-colors';
 import { localDay } from './today-schedule';
 import {
@@ -13,6 +17,7 @@ import { locatePassage } from './passage-range';
 import './goal-workspace.css';
 
 type DraggedPassage = { goalId: string; source: StepSource; paragraph: number | null };
+const GoalWorkspaceGraph = lazy(() => import('./GoalWorkspaceGraph'));
 
 function loadWorkspace() {
   try {
@@ -24,7 +29,12 @@ function loadWorkspace() {
 
 export default function GoalWorkspaceHome() {
   const [workspace, setWorkspace] = useState(loadWorkspace);
+  const [tabs, setTabs] = useState(() => {
+    try { return readWorkspaceTabs(workspace, localStorage.getItem(WORKSPACE_TABS_KEY)); }
+    catch { return readWorkspaceTabs(workspace, null); }
+  });
   const [today, setToday] = useState(localDay);
+  const [calendarDay, setCalendarDay] = useState<string | null>(null);
   const [selection, setSelection] = useState<StepSource | null>(null);
   const [jump, setJump] = useState<{ start: number; end: number } | null>(null);
   const [parent, setParent] = useState<WorkspaceStep | null>(null);
@@ -38,9 +48,11 @@ export default function GoalWorkspaceHome() {
   const [focusTitle, setFocusTitle] = useState(false);
   const titleField = useRef<HTMLInputElement>(null);
   const completionFilter = useRef<HTMLButtonElement>(null);
+  const editorCache = useRef(new Map<string, EditorState>());
 
   const goal = workspace.goals.find(entry => entry.id === workspace.activeGoalId) ?? workspace.goals[0];
   const note = goal.notes.find(entry => entry.id === goal.activeNoteId) ?? goal.notes[0];
+  const currentNoteTab = noteTabId({ goalId: goal.id, noteId: note.id });
   const todaySteps = workspace.goals.flatMap(owner => {
     const byId = new Map(owner.steps.map(step => [step.id, step]));
     return owner.todayIds.flatMap(id => {
@@ -60,6 +72,11 @@ export default function GoalWorkspaceHome() {
       setSaveFailed(true);
     }
   }, [workspace]);
+
+  useEffect(() => {
+    try { localStorage.setItem(WORKSPACE_TABS_KEY, JSON.stringify(tabs)); }
+    catch { /* Tab switching still works for this visit. */ }
+  }, [tabs]);
 
   useEffect(() => {
     const refresh = () => setToday(localDay());
@@ -92,6 +109,38 @@ export default function GoalWorkspaceHome() {
         ? { ...entry, activeNoteId: id, notes: newFile ? [...entry.notes, newFile] : entry.notes }
         : entry),
     }));
+    revealNoteTab({ goalId, noteId: id });
+  }
+
+  function revealNoteTab(tab: NoteTab) {
+    const id = noteTabId(tab);
+    setTabs(current => ({ active: id, notes: current.notes.some(note => noteTabId(note) === id)
+      ? current.notes : [...current.notes, tab] }));
+  }
+
+  function selectTab(value: string) {
+    const file = tabs.notes.find(tab => noteTabId(tab) === value);
+    if (file) openNote(file.goalId, file.noteId);
+    else {
+      setSelection(null);
+      setJump(null);
+      setTabs(current => ({ ...current, active: value }));
+    }
+  }
+
+  function closeTab(tab: NoteTab) {
+    const id = noteTabId(tab);
+    const index = tabs.notes.findIndex(entry => noteTabId(entry) === id);
+    if (index < 0) return;
+    const notes = tabs.notes.filter(entry => noteTabId(entry) !== id);
+    const neighbor = notes[index] ?? notes[index - 1];
+    editorCache.current.delete(id);
+    if (tabs.active !== id) setTabs(current => ({ ...current, notes }));
+    else {
+      if (neighbor) openNote(neighbor.goalId, neighbor.noteId);
+      else setParent(null);
+      setTabs({ notes, active: neighbor ? noteTabId(neighbor) : 'calendar' });
+    }
   }
 
   function createNote(goalId: string) {
@@ -106,6 +155,7 @@ export default function GoalWorkspaceHome() {
     setJump(null);
     setParent(null);
     setWorkspace(current => ({ activeGoalId: entry.id, goals: [...current.goals, entry] }));
+    revealNoteTab({ goalId: entry.id, noteId: entry.activeNoteId });
     setFocusTitle(true);
   }
 
@@ -179,36 +229,49 @@ export default function GoalWorkspaceHome() {
       onEdit={(goalId, title, color) => updateGoal(current => ({ ...current, title, color }), goalId)} />
 
     <section className="gw-paper" aria-label="ワークスペース">
-      <div className="gw-document">
-        <p className="gw-current-goal"><span className="gw-goal-dot gw-goal-gradient" />{goal.title}</p>
-        {saveFailed && <p role="alert" className="gw-warning">ブラウザに変更を保存できませんでした。</p>}
-        <input className="gw-note-title" ref={titleField} aria-label="メモのタイトル" value={note.title}
-          placeholder="無題のメモ" onChange={event => {
-            const title = event.target.value;
-            updateGoal(current => ({ ...current, notes: current.notes.map(entry => entry.id === note.id ? { ...entry, title } : entry) }));
-          }} />
-        <div className="gw-selection-slot">
-          {parent && <div className="gw-parent-label">
-            <div><span>{parent.source.text} を分ける</span>
-              <small>次にやることを書き、一節を選びます。</small></div>
-            <button className="gw-icon" aria-label="細分化をキャンセル" onClick={() => setParent(null)}><X size={14} /></button>
-          </div>}
-          {selection && <div className="gw-selection-actions" role="group" aria-label="選んだ一節の操作">
-            <button onClick={() => addStep(selection, false)}><Plus size={14} />{parent ? '子ステップにする' : 'ステップにする'}</button>
-            <button className="gw-primary" draggable onDragStart={event => beginDrag(event.dataTransfer, selection)}
-              onDragEnd={endDrag} onClick={() => addStep(selection, true)}><ArrowUpRight size={14} />今日取り組む</button>
-          </div>}
-        </div>
-        <GoalNoteEditor key={goal.id + '/' + note.id} note={note} jump={jump}
-          draggedParagraph={dragSource?.goalId === goal.id && dragSource.source.noteId === note.id ? dragSource.paragraph : null}
-          onChange={({ body, softBreaks }, movedPassage) => updateGoal(current => {
-            const file = current.notes.find(entry => entry.id === note.id);
-            return file ? reviseWorkspaceNote(current, file, body, softBreaks, movedPassage) : current;
-          })}
-          onSelection={range => setSelection(range && { noteId: note.id, ...range })}
-          onDragStart={(event, range, index) => beginDrag(event.dataTransfer, { noteId: note.id, ...range }, index)}
-          onDragEnd={endDrag} onAddParagraph={range => addStep({ noteId: note.id, ...range }, true)} />
-      </div>
+      <GoalWorkspaceTabs workspace={workspace} state={tabs} onSelect={selectTab} onClose={closeTab}>
+        <WorkspaceTabPanel className="gw-tab-panel" value="calendar">
+          <GoalWorkspaceCalendar goals={workspace.goals} today={today} todaySteps={todaySteps}
+            selected={calendarDay ?? today} setSelected={setCalendarDay} openSource={openSource} />
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel className="gw-tab-panel" value="graph">
+          <Suspense fallback={<p className="gw-empty gw-tab-loading" role="status">グラフを開いています…</p>}>
+            <GoalWorkspaceGraph goal={goal} openSource={openSource} />
+          </Suspense>
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel className="gw-tab-panel" value={currentNoteTab} key={currentNoteTab}>
+          <div className="gw-document">
+            <p className="gw-current-goal"><span className="gw-goal-dot gw-goal-gradient" />{goal.title}</p>
+            {saveFailed && <p role="alert" className="gw-warning">ブラウザに変更を保存できませんでした。</p>}
+            <input className="gw-note-title" ref={titleField} aria-label="メモのタイトル" value={note.title}
+              placeholder="無題のメモ" onChange={event => {
+                const title = event.target.value;
+                updateGoal(current => ({ ...current, notes: current.notes.map(entry => entry.id === note.id ? { ...entry, title } : entry) }));
+              }} />
+            <div className="gw-selection-slot">
+              {parent && <div className="gw-parent-label">
+                <div><span>{parent.source.text} を分ける</span>
+                  <small>次にやることを書き、一節を選びます。</small></div>
+                <button className="gw-icon" aria-label="細分化をキャンセル" onClick={() => setParent(null)}><X size={14} /></button>
+              </div>}
+              {selection && <div className="gw-selection-actions" role="group" aria-label="選んだ一節の操作">
+                <button onClick={() => addStep(selection, false)}><Plus size={14} />{parent ? '子ステップにする' : 'ステップにする'}</button>
+                <button className="gw-primary" draggable onDragStart={event => beginDrag(event.dataTransfer, selection)}
+                  onDragEnd={endDrag} onClick={() => addStep(selection, true)}><ArrowUpRight size={14} />今日取り組む</button>
+              </div>}
+            </div>
+            <GoalNoteEditor note={note} jump={jump} cacheKey={currentNoteTab} editorCache={editorCache.current}
+              draggedParagraph={dragSource?.goalId === goal.id && dragSource.source.noteId === note.id ? dragSource.paragraph : null}
+              onChange={({ body, softBreaks }, movedPassage) => updateGoal(current => {
+                const file = current.notes.find(entry => entry.id === note.id);
+                return file ? reviseWorkspaceNote(current, file, body, softBreaks, movedPassage) : current;
+              })}
+              onSelection={range => setSelection(range && { noteId: note.id, ...range })}
+              onDragStart={(event, range, index) => beginDrag(event.dataTransfer, { noteId: note.id, ...range }, index)}
+              onDragEnd={endDrag} onAddParagraph={range => addStep({ noteId: note.id, ...range }, true)} />
+          </div>
+        </WorkspaceTabPanel>
+      </GoalWorkspaceTabs>
     </section>
 
     <aside className="gw-plan" aria-label="タスク一覧" data-dragging={!!dragSource} data-over={overToday}
