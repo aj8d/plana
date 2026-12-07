@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ArrowUpRight, Check, Circle, Plus, X } from 'lucide-react';
+import { ArrowUpRight, Check, Plus, X } from 'lucide-react';
 import type { EditorState } from 'prosemirror-state';
 import GoalFilesSidebar from './GoalFilesSidebar';
 import GoalNoteEditor, { passageDrag } from './GoalNoteEditor';
@@ -374,7 +374,7 @@ export default function GoalWorkspaceHome() {
                     ? { ...entry, completedOn: entry.completedOn ? null : today } : entry) }), owner.id);
                   setAnnouncement(step.completedOn ? '未完了に戻しました。' : '完了しました。');
                 }}>
-                {step.completedOn ? <Check size={15} /> : <Circle size={16} />}
+                <span className="gw-check-marker" aria-hidden="true">{step.completedOn && <Check size={12} />}</span>
               </button>
               <div>
                 <button type="button" className="gw-step-link" draggable aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
