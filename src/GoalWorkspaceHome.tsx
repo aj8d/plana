@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, Circle, FileText, ListFilter, Plus, X } from 'lucide-react';
-import GoalControls from './GoalControls';
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, Circle, ListFilter, Plus, X } from 'lucide-react';
+import GoalFilesSidebar from './GoalFilesSidebar';
 import { goalColor, type GoalColor } from './goal-colors';
 import { localDay } from './today-schedule';
 import {
@@ -67,9 +67,9 @@ export default function GoalWorkspaceHome() {
   const [selection, setSelection] = useState<StepSource | null>(null);
   const [jump, setJump] = useState<StepSource | null>(null);
   const [parent, setParent] = useState<WorkspaceStep | null>(null);
-  const [showPath, setShowPath] = useState(false);
+  const [taskView, setTaskView] = useState<'today' | 'all'>('today');
   const [showCompleted, setShowCompleted] = useState(false);
-  const [dragSource, setDragSource] = useState<StepSource | null>(null);
+  const [dragSource, setDragSource] = useState<{ goalId: string; source: StepSource } | null>(null);
   const [overToday, setOverToday] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -81,13 +81,16 @@ export default function GoalWorkspaceHome() {
 
   const goal = workspace.goals.find(entry => entry.id === workspace.activeGoalId) ?? workspace.goals[0];
   const note = goal.notes.find(entry => entry.id === goal.activeNoteId) ?? goal.notes[0];
-  const stepById = new Map(goal.steps.map(step => [step.id, step]));
-  const todaySteps = goal.todayIds.flatMap(id => {
-    const step = stepById.get(id);
-    return step && (!step.completedOn || step.completedOn === today) ? [step] : [];
+  const todaySteps = workspace.goals.flatMap(owner => {
+    const byId = new Map(owner.steps.map(step => [step.id, step]));
+    return owner.todayIds.flatMap(id => {
+      const step = byId.get(id);
+      return step && (!step.completedOn || step.completedOn === today) ? [{ owner, step }] : [];
+    });
   });
-  const visibleSteps = showCompleted ? todaySteps : todaySteps.filter(step => !step.completedOn);
-  const nextStep = todaySteps.find(step => !step.completedOn);
+  const visibleSteps = showCompleted ? todaySteps : todaySteps.filter(({ step }) => !step.completedOn);
+  const nextStep = todaySteps.find(({ step }) => !step.completedOn);
+  const goalsWithTasks = workspace.goals.filter(owner => owner.steps.length > 0);
   const noteSteps = goal.steps.filter(step => step.source.noteId === note.id);
 
   useEffect(() => {
@@ -114,7 +117,7 @@ export default function GoalWorkspaceHome() {
       titleField.current?.focus();
       setFocusTitle(false);
     }
-  }, [focusTitle, note.id]);
+  }, [focusTitle, note.id, goal.id]);
 
   useLayoutEffect(() => {
     const field = editor.current;
@@ -142,10 +145,10 @@ export default function GoalWorkspaceHome() {
       setAnnouncement('元の一節が見つからないため、メモを開きました。');
     }
     setJump(null);
-  }, [jump, note.body, note.id]);
+  }, [jump, note.body, note.id, goal.id]);
 
-  function updateGoal(update: (current: WorkspaceGoal) => WorkspaceGoal) {
-    setWorkspace(current => ({ ...current, goals: current.goals.map(entry => entry.id === goal.id ? update(entry) : entry) }));
+  function updateGoal(update: (current: WorkspaceGoal) => WorkspaceGoal, goalId = goal.id) {
+    setWorkspace(current => ({ ...current, goals: current.goals.map(entry => entry.id === goalId ? update(entry) : entry) }));
   }
 
   function resetSelection() {
@@ -153,42 +156,43 @@ export default function GoalWorkspaceHome() {
     jumpedRange.current = false;
   }
 
-  function openNote(id: string) {
+  function openNote(goalId: string, id: string, newFile?: ReturnType<typeof newNote>) {
     resetSelection();
     setJump(null);
-    updateGoal(current => ({ ...current, activeNoteId: id }));
+    if (goalId !== goal.id) setParent(null);
+    setWorkspace(current => ({
+      activeGoalId: goalId,
+      goals: current.goals.map(entry => entry.id === goalId
+        ? { ...entry, activeNoteId: id, notes: newFile ? [...entry.notes, newFile] : entry.notes }
+        : entry),
+    }));
   }
 
-  function resetGoalView() {
-    resetSelection();
-    setJump(null);
-    setParent(null);
-    setShowPath(false);
-    setAnnouncement('');
-  }
-
-  function switchGoal(id: string) {
-    if (id === goal.id) return;
-    resetGoalView();
-    setWorkspace(current => ({ ...current, activeGoalId: id }));
+  function createNote(goalId: string) {
+    const entry = newNote();
+    openNote(goalId, entry.id, entry);
+    setFocusTitle(true);
   }
 
   function createGoal(title: string, color: GoalColor) {
     const entry = { ...newGoal(title), color };
-    resetGoalView();
-    setWorkspace(current => ({ ...current, activeGoalId: entry.id, goals: [...current.goals, entry] }));
+    resetSelection();
+    setJump(null);
+    setParent(null);
+    setWorkspace(current => ({ activeGoalId: entry.id, goals: [...current.goals, entry] }));
     setFocusTitle(true);
   }
 
-  function openSource(step: WorkspaceStep) {
-    openNote(step.source.noteId);
+  function openSource(step: WorkspaceStep, goalId = goal.id) {
+    openNote(goalId, step.source.noteId);
     setJump(step.source);
   }
 
-  function divide(step: WorkspaceStep) {
+  function divide(step: WorkspaceStep, goalId: string) {
+    if (goalId !== goal.id) openSource(step, goalId);
+    else editor.current?.focus();
     setParent(step);
     setSelection(null);
-    editor.current?.focus();
   }
 
   function readSelection(field: HTMLTextAreaElement): StepSource | null {
@@ -196,12 +200,14 @@ export default function GoalWorkspaceHome() {
     return range ? { noteId: note.id, ...range } : null;
   }
 
-  function addStep(source: StepSource, schedule: boolean) {
-    const next = extractStep(goal, source, crypto.randomUUID(), parent?.id ?? null, schedule, today);
-    if (next !== goal) updateGoal(() => next);
-    setAnnouncement(next === goal ? 'この一節のステップはすでにあります。'
+  function addStep(source: StepSource, schedule: boolean, goalId = goal.id) {
+    const owner = workspace.goals.find(entry => entry.id === goalId);
+    if (!owner) return;
+    const next = extractStep(owner, source, crypto.randomUUID(), goalId === goal.id ? parent?.id ?? null : null, schedule, today);
+    if (next !== owner) updateGoal(() => next, goalId);
+    setAnnouncement(next === owner ? 'この一節のステップはすでにあります。'
       : schedule ? '今日の一歩に追加しました。' : '道筋にステップを追加しました。');
-    if (!schedule) setShowPath(true);
+    setTaskView(schedule ? 'today' : 'all');
     setParent(null);
     setSelection(null);
   }
@@ -209,7 +215,7 @@ export default function GoalWorkspaceHome() {
   function beginDrag(event: DragEvent, source: StepSource) {
     event.dataTransfer.setData(passageDrag, source.noteId);
     event.dataTransfer.effectAllowed = 'copy';
-    setDragSource(source);
+    setDragSource({ goalId: goal.id, source });
   }
 
   function endDrag() {
@@ -217,38 +223,24 @@ export default function GoalWorkspaceHome() {
     setOverToday(false);
   }
 
-  function moveToday(id: string, offset: number) {
-    const index = visibleSteps.findIndex(step => step.id === id);
-    const other = visibleSteps[index + offset]?.id;
-    if (index < 0 || !other) return;
+  function moveToday(index: number, offset: number) {
+    const row = visibleSteps[index];
+    const other = visibleSteps[index + offset];
+    if (!row || other?.owner.id !== row.owner.id) return;
+    const id = row.step.id;
     updateGoal(current => ({
-      ...current, todayIds: current.todayIds.map(entry => entry === id ? other : entry === other ? id : entry),
-    }));
+      ...current, todayIds: current.todayIds.map(entry => entry === id ? other.step.id : entry === other.step.id ? id : entry),
+    }), row.owner.id);
   }
 
   return <main className="goal-workspace" data-color={goalColor(goal)}>
-    <GoalControls active={goal} goals={workspace.goals} onSwitch={switchGoal} onCreate={createGoal}
-      onEdit={(title, color) => updateGoal(current => ({ ...current, title, color }))} />
-    <aside className="gw-sidebar" aria-label="メモ一覧">
-      <div className="gw-section-heading">
-        <h2>メモ</h2>
-        <button className="gw-icon" aria-label="メモを追加" onClick={() => {
-          const entry = newNote();
-          resetSelection();
-          setJump(null);
-          updateGoal(current => ({ ...current, notes: [...current.notes, entry], activeNoteId: entry.id }));
-          setFocusTitle(true);
-        }}><Plus size={17} /></button>
-      </div>
-      <nav className="gw-files" aria-label={goal.title + 'のメモ'}>
-        {goal.notes.map(entry => <button key={entry.id} aria-current={entry.id === note.id}
-          onClick={() => openNote(entry.id)}><FileText size={15} />{entry.title.trim() || '無題のメモ'}</button>)}
-      </nav>
-      <a className="gw-previous" href="/notebook">日別メモの試作 <ArrowUpRight size={13} /></a>
-    </aside>
+    <GoalFilesSidebar active={goal} currentNoteId={note.id} goals={workspace.goals} onOpen={openNote}
+      onAddNote={createNote} onCreate={createGoal}
+      onEdit={(goalId, title, color) => updateGoal(current => ({ ...current, title, color }), goalId)} />
 
     <section className="gw-paper" aria-label="ワークスペース">
       <div className="gw-document">
+        <p className="gw-current-goal"><span className="gw-goal-dot gw-goal-gradient" />{goal.title}</p>
         {saveFailed && <p role="alert" className="gw-warning">ブラウザに変更を保存できませんでした。</p>}
         <input className="gw-note-title" ref={titleField} aria-label="メモのタイトル" value={note.title}
           placeholder="無題のメモ" onChange={event => {
@@ -266,7 +258,7 @@ export default function GoalWorkspaceHome() {
               onDragEnd={endDrag} onClick={() => addStep(selection, true)}><ArrowUpRight size={14} />今日取り組む</button>
           </div>}
         </div>
-        <textarea className="gw-note-body" key={note.id} ref={editor} aria-label="メモ本文" placeholder="ここに書き始める"
+        <textarea className="gw-note-body" key={goal.id + '/' + note.id} ref={editor} aria-label="メモ本文" placeholder="ここに書き始める"
           value={note.body} onChange={event => {
             const body = event.target.value;
             resetSelection();
@@ -297,39 +289,42 @@ export default function GoalWorkspaceHome() {
       </div>
     </section>
 
-    <aside className="gw-plan" aria-label="今日と道筋">
-      <section className="gw-today" aria-label="今日の一歩" data-dragging={!!dragSource} data-over={overToday}
-        onDragOver={event => {
-          if (!event.dataTransfer.types.includes(passageDrag)) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'copy';
-          setOverToday(true);
-        }}
-        onDragLeave={event => {
-          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOverToday(false);
-        }}
-        onDrop={event => {
-          if (!dragSource || event.dataTransfer.getData(passageDrag) !== dragSource.noteId) return;
-          event.preventDefault();
-          addStep(dragSource, true);
-          endDrag();
-        }}>
-        <div className="gw-plan-heading">
-          <h2>今日の一歩</h2>
-          <time dateTime={today}>{Number(today.slice(5, 7))}/{Number(today.slice(8, 10))}</time>
+    <aside className="gw-plan" aria-label="タスク一覧" data-dragging={!!dragSource} data-over={overToday}
+      onDragOver={event => {
+        if (!event.dataTransfer.types.includes(passageDrag)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        setOverToday(true);
+      }}
+      onDragLeave={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOverToday(false);
+      }}
+      onDrop={event => {
+        if (!dragSource || event.dataTransfer.getData(passageDrag) !== dragSource.source.noteId) return;
+        event.preventDefault();
+        addStep(dragSource.source, true, dragSource.goalId);
+        endDrag();
+      }}>
+      <div className="gw-plan-heading">
+        <div className="gw-task-switch" role="group" aria-label="タスクの表示">
+          <button type="button" aria-pressed={taskView === 'today'} onClick={() => setTaskView('today')}>今日</button>
+          <button type="button" aria-pressed={taskView === 'all'} onClick={() => setTaskView('all')}>すべて</button>
         </div>
+        {taskView === 'today' && <time dateTime={today}>{Number(today.slice(5, 7))}/{Number(today.slice(8, 10))}</time>}
+      </div>
+      {taskView === 'today' ? <section className="gw-today" aria-label="今日の一歩">
         <button type="button" className="gw-completion-filter" ref={completionFilter} aria-pressed={showCompleted}
           onClick={() => setShowCompleted(value => !value)}><ListFilter size={14} />完了も表示</button>
         {visibleSteps.length === 0 && (todaySteps.length
           ? <p className="gw-empty">未完了のタスクはありません。</p>
           : <p className="gw-empty">メモから一節を選び、<br />「今日取り組む」でここに置けます。</p>)}
         <ol className="gw-today-list">
-          {visibleSteps.map((step, index) => <li key={step.id} className="gw-today-row"
-            data-next={step.id === nextStep?.id} data-done={!!step.completedOn}>
+          {visibleSteps.map(({ owner, step }, index) => <li key={owner.id + '/' + step.id} className="gw-today-row"
+            data-color={goalColor(owner)} data-next={owner.id === nextStep?.owner.id && step.id === nextStep?.step.id} data-done={!!step.completedOn}>
             <button className="gw-check" aria-label={step.source.text + (step.completedOn ? 'を未完了に戻す' : 'を完了')}
               onClick={event => {
                 updateGoal(current => ({ ...current, steps: current.steps.map(entry => entry.id === step.id
-                  ? { ...entry, completedOn: entry.completedOn ? null : today } : entry) }));
+                  ? { ...entry, completedOn: entry.completedOn ? null : today } : entry) }), owner.id);
                 if (!showCompleted && !step.completedOn) {
                   const row = event.currentTarget.closest('li');
                   const adjacent = row?.nextElementSibling ?? row?.previousElementSibling;
@@ -340,25 +335,31 @@ export default function GoalWorkspaceHome() {
               {step.completedOn ? <Check size={14} /> : <Circle size={16} />}
             </button>
             <div>
-              {step.id === nextStep?.id && <span className="gw-next-label">次に取り組む</span>}
-              <button className="gw-step-link" onClick={() => openSource(step)} title="元のメモへ">{step.source.text}</button>
+              {owner.id === nextStep?.owner.id && step.id === nextStep?.step.id && <span className="gw-next-label">次に取り組む</span>}
+              <button className="gw-step-link" onClick={() => openSource(step, owner.id)} title="元のメモへ">{step.source.text}</button>
+              <small className="gw-step-goal">{owner.title}</small>
             </div>
             <StepMenu label={step.source.text + 'の今日の操作'}>
-              {index > 0 && <button onClick={() => moveToday(step.id, -1)}><ArrowUp size={14} />上に移動</button>}
-              {index < visibleSteps.length - 1 && <button onClick={() => moveToday(step.id, 1)}><ArrowDown size={14} />下に移動</button>}
+              {visibleSteps[index - 1]?.owner.id === owner.id && <button onClick={() => moveToday(index, -1)}><ArrowUp size={14} />上に移動</button>}
+              {visibleSteps[index + 1]?.owner.id === owner.id && <button onClick={() => moveToday(index, 1)}><ArrowDown size={14} />下に移動</button>}
               <button onClick={() => updateGoal(current => ({ ...current,
-                todayIds: current.todayIds.filter(id => id !== step.id) }))}>今日から外す</button>
+                todayIds: current.todayIds.filter(id => id !== step.id) }), owner.id)}>今日から外す</button>
             </StepMenu>
           </li>)}
         </ol>
-      </section>
-      <section className="gw-path" aria-label="道筋">
-        <h2><button aria-expanded={showPath} onClick={() => setShowPath(value => !value)}>
-          道筋 <ChevronDown size={16} /></button></h2>
-        {showPath && (goal.steps.length ? <Roadmap goal={goal} steps={goal.steps}
-          openSource={openSource} addToToday={id => updateGoal(current => planStep(current, id, today))} divide={divide} />
-          : <p className="gw-empty">メモから一節を選び、ステップにできます。</p>)}
-      </section>
+      </section> : <section className="gw-all-tasks" aria-label="すべてのタスク">
+        {goalsWithTasks.length === 0 && <p className="gw-empty">タスクはありません。</p>}
+        {goalsWithTasks.map(owner => <section key={owner.id} className="gw-task-group" data-color={goalColor(owner)}>
+          <h2><span className="gw-goal-dot gw-goal-gradient" />{owner.title}</h2>
+          <Roadmap goal={owner} steps={owner.steps}
+            openSource={step => openSource(step, owner.id)} divide={step => divide(step, owner.id)}
+            addToToday={id => {
+              updateGoal(current => planStep(current, id, today), owner.id);
+              setTaskView('today');
+              setAnnouncement('今日の一歩に追加しました。');
+            }} />
+        </section>)}
+      </section>}
     </aside>
     <div className="gw-sr-only" role="status">{announcement}</div>
   </main>;

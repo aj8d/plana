@@ -1,0 +1,135 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpRight, ChevronRight, Ellipsis, FilePlus, FileText, Plus } from 'lucide-react';
+import { goalColor, goalColorOptions, type GoalColor } from './goal-colors';
+import type { WorkspaceGoal } from './goal-workspace';
+
+type GoalEditor = { mode: 'create' } | { mode: 'edit'; goalId: string };
+
+export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen, onAddNote, onEdit, onCreate }: {
+  active: WorkspaceGoal;
+  currentNoteId: string;
+  goals: WorkspaceGoal[];
+  onOpen: (goalId: string, noteId: string) => void;
+  onAddNote: (goalId: string) => void;
+  onEdit: (goalId: string, title: string, color: GoalColor) => void;
+  onCreate: (title: string, color: GoalColor) => void;
+}) {
+  const [panel, setPanel] = useState<GoalEditor | null>(null);
+  const [title, setTitle] = useState('');
+  const [color, setColor] = useState<GoalColor>(() => goalColor(active));
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const trigger = useRef<HTMLButtonElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
+
+  useEffect(() => {
+    setCollapsed(current => {
+      if (!current.has(active.id)) return current;
+      const next = new Set(current);
+      next.delete(active.id);
+      return next;
+    });
+  }, [active.id, currentNoteId]);
+
+  useLayoutEffect(() => {
+    if (panel) form.current?.querySelector('input')?.focus();
+  }, [panel]);
+
+  function openEditor(button: HTMLButtonElement, goal?: WorkspaceGoal) {
+    trigger.current = button;
+    if (goal) {
+      setTitle(goal.title);
+      setColor(goalColor(goal));
+      setPanel({ mode: 'edit', goalId: goal.id });
+    } else {
+      const usedColors = new Set(goals.map(goalColor));
+      const available = goalColorOptions.find(option => !usedColors.has(option.id));
+      setTitle('');
+      setColor((available ?? goalColorOptions[goals.length % goalColorOptions.length]).id);
+      setPanel({ mode: 'create' });
+    }
+  }
+
+  function closeEditor() {
+    setPanel(null);
+    trigger.current?.focus();
+  }
+
+  const editor = panel && <form id={formId} ref={form} className="gw-goal-form" aria-label={panel.mode === 'edit' ? '目標を編集' : '目標を作成'}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        closeEditor();
+      }
+    }} onSubmit={event => {
+      event.preventDefault();
+      const name = title.trim();
+      if (!name) return;
+      if (panel.mode === 'edit') {
+        onEdit(panel.goalId, name, color);
+        closeEditor();
+      } else {
+        onCreate(name, color);
+        setPanel(null);
+      }
+    }}>
+    <label htmlFor={formId + '-name'}>{panel.mode === 'edit' ? '目標名' : '新しい目標名'}</label>
+    <input type="text" id={formId + '-name'} value={title} onChange={event => setTitle(event.target.value)} required />
+    <fieldset className="gw-goal-palette">
+      <legend>目標の色</legend>
+      {goalColorOptions.map(option => <label key={option.id} title={option.label} data-color={option.id}>
+        <input type="radio" className="gw-sr-only" name={formId + '-color'} value={option.id}
+          checked={color === option.id} onChange={() => setColor(option.id)} />
+        <span className="gw-color-swatch gw-goal-gradient" />
+        <span className="gw-sr-only">{option.label}</span>
+      </label>)}
+    </fieldset>
+    <div className="gw-goal-form-actions">
+      <button type="button" onClick={closeEditor}>キャンセル</button>
+      <button type="submit" disabled={!title.trim()}>{panel.mode === 'edit' ? '保存' : '作成'}</button>
+    </div>
+  </form>;
+
+  return <aside className="gw-sidebar" aria-label="メモ一覧">
+    <div className="gw-section-heading">
+      <h2>メモ</h2>
+      <button type="button" className="gw-icon" aria-label="目標を追加" title="目標を追加"
+        aria-expanded={panel?.mode === 'create'} onClick={event => {
+          if (panel?.mode === 'create') closeEditor();
+          else openEditor(event.currentTarget);
+        }}><Plus size={17} /></button>
+    </div>
+    {panel?.mode === 'create' && editor}
+    <div className="gw-goal-folders">
+      {goals.map(goal => {
+        const open = !collapsed.has(goal.id);
+        const editing = panel?.mode === 'edit' && panel.goalId === goal.id;
+        return <section className="gw-goal-folder" key={goal.id} data-color={goalColor(goal)}>
+          <div className="gw-goal-folder-row">
+            <button type="button" className="gw-folder-toggle" aria-expanded={open} onClick={() => {
+              setCollapsed(current => {
+                const next = new Set(current);
+                if (next.has(goal.id)) next.delete(goal.id);
+                else next.add(goal.id);
+                return next;
+              });
+            }}><ChevronRight size={12} /><span className="gw-goal-dot gw-goal-gradient" /><span>{goal.title}</span></button>
+            <button type="button" className="gw-icon" aria-label={goal.title + 'にメモを追加'} title="メモを追加"
+              onClick={() => { setPanel(null); onAddNote(goal.id); }}><FilePlus size={15} /></button>
+            <button type="button" className="gw-icon" aria-label={goal.title + 'を編集'} title="目標を編集"
+              aria-expanded={editing} onClick={event => {
+                if (editing) closeEditor();
+                else openEditor(event.currentTarget, goal);
+              }}><Ellipsis size={16} /></button>
+          </div>
+          {editing && editor}
+          {open && <nav className="gw-files" aria-label={goal.title + 'のメモ'}>
+            {goal.notes.map(note => <button type="button" key={note.id} aria-current={goal.id === active.id && note.id === currentNoteId}
+              onClick={() => { setPanel(null); onOpen(goal.id, note.id); }}><FileText size={14} />{note.title.trim() || '無題のメモ'}</button>)}
+          </nav>}
+        </section>;
+      })}
+    </div>
+    <a className="gw-previous" href="/notebook">日別メモの試作 <ArrowUpRight size={13} /></a>
+  </aside>;
+}

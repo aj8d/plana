@@ -17,7 +17,8 @@ test('a step from a note stays linked through planning, completion and a source 
   await page.goto('/');
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
   const plan = page.getByRole('region', { name: '今日の一歩' });
-  const path = page.getByRole('region', { name: '道筋' });
+  const tasks = page.getByRole('complementary', { name: 'タスク一覧' });
+  const path = tasks.getByRole('region', { name: 'すべてのタスク' });
   const actions = page.getByRole('group', { name: '選んだ一節の操作' });
 
   await selectText(editor, first);
@@ -28,8 +29,10 @@ test('a step from a note stays linked through planning, completion and a source 
   await path.getByLabel(first + 'の道筋での操作').click();
   await path.getByRole('button', { name: '細分化する' }).click();
   await selectText(editor, second);
-  await actions.getByRole('button', { name: '今日取り組む' }).dragTo(plan);
+  await actions.getByRole('button', { name: '今日取り組む' }).dragTo(tasks, { targetPosition: { x: 40, y: 88 } });
+  await tasks.getByRole('button', { name: 'すべて', exact: true }).click();
   await expect(path.locator('li > ul').getByRole('button', { name: second, exact: true })).toBeVisible();
+  await tasks.getByRole('button', { name: '今日', exact: true }).click();
   await expect(plan.getByRole('button', { name: second, exact: true })).toHaveCount(1);
   await expect(editor).toHaveValue(new RegExp(second));
 
@@ -56,94 +59,99 @@ test('a step from a note stays linked through planning, completion and a source 
   await expect(page.getByRole('status')).toHaveText('元の一節が見つからないため、メモを開きました。');
 });
 
-test('goal switching and reload preserve separate notes and plans', async ({ page }) => {
+test('files open directly while both task views include other goals', async ({ page }) => {
   await page.goto('/');
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
-  const plan = page.getByRole('region', { name: '今日の一歩' });
-  const switcher = page.getByRole('button', { name: '目標を切り替える' });
-  const goals = page.getByRole('navigation', { name: '切り替える目標' });
-  await page.getByRole('button', { name: 'メモを追加' }).click();
+  const files = page.getByRole('complementary', { name: 'メモ一覧' });
+  const tasks = page.getByRole('complementary', { name: 'タスク一覧' });
+  const plan = tasks.getByRole('region', { name: '今日の一歩' });
+  const all = tasks.getByRole('region', { name: 'すべてのタスク' });
+  const place = page.getByRole('group', { name: '選んだ一節の操作' }).getByRole('button', { name: '今日取り組む' });
+  const webStep = 'ボタンを押したときの余韻をCSSで試してみる';
+
+  await files.getByRole('button', { name: '卒業制作にメモを追加' }).click();
   await expect(title).toBeFocused();
   await title.fill('提出前に');
   await editor.fill('動作確認をする\n先生に相談する');
   await selectText(editor, '動作確認をする');
-  await page.getByRole('group', { name: '選んだ一節の操作' }).getByRole('button', { name: '今日取り組む' }).click();
+  await place.click();
   await selectText(editor, '先生に相談する');
-  await page.getByRole('group', { name: '選んだ一節の操作' }).getByRole('button', { name: '今日取り組む' }).click();
+  await place.click();
   await plan.getByLabel('先生に相談するの今日の操作').click();
   await plan.getByRole('button', { name: '上に移動' }).click();
   await expect(plan.getByRole('listitem').first()).toContainText('先生に相談する');
 
-  await switcher.click();
-  await goals.getByRole('button', { name: 'Web表現を学ぶ' }).click();
+  await files.getByRole('button', { name: '気になる動き' }).click();
   await expect(title).toHaveValue('気になる動き');
-  await expect(plan.getByRole('listitem')).toHaveCount(0);
-  await switcher.click();
-  await goals.getByRole('button', { name: '卒業制作' }).click();
-  await expect(title).toHaveValue('提出前に');
-
-  await page.reload();
-  await expect(title).toHaveValue('提出前に');
-  await expect(plan.getByRole('listitem').first()).toContainText('先生に相談する');
+  await expect(plan.getByRole('listitem')).toHaveCount(2);
   await plan.getByLabel('先生に相談するの今日の操作').click();
   await plan.getByRole('button', { name: '今日から外す' }).click();
   await expect(plan.getByRole('listitem')).toHaveCount(1);
-  await page.getByRole('button', { name: '道筋', exact: true }).click();
-  await expect(page.getByRole('region', { name: '道筋' }).getByRole('button', { name: '先生に相談する', exact: true })).toBeVisible();
+  await expect(title).toHaveValue('気になる動き');
+
+  await selectText(editor, webStep);
+  await place.click();
+  await expect(plan.getByRole('listitem')).toHaveCount(2);
+  await expect(plan.getByRole('listitem').filter({ hasText: webStep })).toContainText('Web表現を学ぶ');
+  await expect(plan.getByRole('listitem').filter({ hasText: '動作確認をする' })).toContainText('卒業制作');
+
+  await tasks.getByRole('button', { name: 'すべて', exact: true }).click();
+  await expect(title).toHaveValue('気になる動き');
+  await expect(all.getByRole('heading', { name: '卒業制作' })).toBeVisible();
+  await expect(all.getByRole('heading', { name: 'Web表現を学ぶ' })).toBeVisible();
+  await expect(all.getByRole('button', { name: webStep, exact: true })).toBeVisible();
+  await all.getByRole('button', { name: '先生に相談する', exact: true }).click();
+  await expect(title).toHaveValue('提出前に');
+  expect(await editor.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('先生に相談する');
+
+  await page.reload();
+  await expect(title).toHaveValue('提出前に');
+  await expect(plan.getByRole('listitem')).toHaveCount(2);
+  await expect(plan.getByRole('button', { name: '先生に相談する', exact: true })).toHaveCount(0);
 });
 
-test('the top-left controls create and rename a goal without losing its files', async ({ page }) => {
+test('the sidebar creates, edits and folds goals without losing their files', async ({ page }) => {
   await page.goto('/');
-  const toolbar = page.getByRole('group', { name: '目標の操作' });
   const sidebar = page.getByRole('complementary', { name: 'メモ一覧' });
-  const switcher = toolbar.getByRole('button', { name: '目標を切り替える' });
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
-  await expect(sidebar.getByRole('button', { name: '卒業制作' })).toHaveCount(0);
+  const folder = sidebar.getByRole('button', { name: '卒業制作', exact: true });
+  await expect(sidebar.getByRole('navigation', { name: '卒業制作のメモ' })).toBeVisible();
+  await expect(sidebar.getByRole('navigation', { name: 'Web表現を学ぶのメモ' })).toBeVisible();
+  await folder.click();
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
+  await expect(sidebar.getByRole('navigation', { name: '卒業制作のメモ' })).toHaveCount(0);
 
-  await toolbar.getByRole('button', { name: '目標を追加' }).click();
-  const newName = toolbar.getByRole('textbox', { name: '新しい目標名' });
+  await sidebar.getByRole('button', { name: '目標を追加' }).click();
+  const newName = sidebar.getByRole('textbox', { name: '新しい目標名' });
   await expect(newName).toBeFocused();
   await newName.fill('作品展の準備');
-  await toolbar.getByTitle('空色', { exact: true }).click();
-  await expect(toolbar.getByRole('radio', { name: '空色' })).toBeChecked();
+  await sidebar.getByTitle('空色', { exact: true }).click();
   await newName.press('Enter');
   await expect(title).toBeFocused();
   await title.fill('会場のメモ');
 
-  const sky = await switcher.evaluate(button => getComputedStyle(button).backgroundImage);
+  const marker = (name: string) => sidebar.getByRole('button', { name, exact: true }).locator('.gw-goal-dot');
+  const sky = await marker('作品展の準備').evaluate(el => getComputedStyle(el).backgroundImage);
   expect(sky).toContain('linear-gradient');
-
-  const edit = toolbar.getByRole('button', { name: '目標を編集' });
+  const edit = sidebar.getByRole('button', { name: '作品展の準備を編集' });
   await edit.click();
-  const editName = toolbar.getByRole('textbox', { name: '目標名', exact: true });
+  const editName = sidebar.getByRole('textbox', { name: '目標名', exact: true });
   await expect(editName).toHaveValue('作品展の準備');
   await editName.fill('保存しない名前');
-  await toolbar.getByTitle('若草色', { exact: true }).click();
   await editName.press('Escape');
   await expect(edit).toBeFocused();
-  await expect(switcher).toHaveCSS('background-image', sky);
-  await expect(sidebar.getByRole('navigation', { name: '作品展の準備のメモ' })).toBeVisible();
+
   await edit.click();
   await editName.fill('展示の準備');
-  await toolbar.getByTitle('桜色', { exact: true }).click();
-  await toolbar.getByRole('button', { name: '保存', exact: true }).click();
-  const rose = await switcher.evaluate(button => getComputedStyle(button).backgroundImage);
+  await sidebar.getByTitle('桜色', { exact: true }).click();
+  await sidebar.getByRole('button', { name: '保存', exact: true }).click();
+  const rose = await marker('展示の準備').evaluate(el => getComputedStyle(el).backgroundImage);
   expect(rose).toContain('linear-gradient');
   expect(rose).not.toBe(sky);
-  await expect(sidebar.getByRole('navigation', { name: '展示の準備のメモ' })).toBeVisible();
 
   await page.reload();
   await expect(title).toHaveValue('会場のメモ');
-  await expect(switcher).toHaveCSS('background-image', rose);
-  await switcher.click();
-  const goals = toolbar.getByRole('navigation', { name: '切り替える目標' });
-  await expect(goals.getByRole('button', { name: '展示の準備' })).toHaveAttribute('aria-current', 'true');
-  await expect(goals.getByRole('button', { name: '卒業制作' })).toBeVisible();
-  await expect(goals.getByRole('button', { name: '作品展の準備' })).toHaveCount(0);
-  await goals.getByRole('button', { name: '卒業制作' }).click();
-  await expect(switcher).not.toHaveCSS('background-image', rose);
-  await switcher.click();
-  await goals.getByRole('button', { name: '展示の準備' }).click();
-  await expect(switcher).toHaveCSS('background-image', rose);
+  await expect(marker('展示の準備')).toHaveCSS('background-image', rose);
+  await expect(sidebar.getByRole('button', { name: '会場のメモ' })).toHaveAttribute('aria-current', 'true');
 });
