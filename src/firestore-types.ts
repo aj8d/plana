@@ -64,6 +64,7 @@ export type TaskPayload = {
   scheduledOn: string | null;
   reminder: ReminderPayload;
   completedAt: string | null;
+  parentTaskId: string | null;
   prerequisiteTaskIds: string[];
   planarian: PlanarianState;
   source: (PassageSource & { quote: string }) | null;

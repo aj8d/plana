@@ -71,6 +71,14 @@ VITE_FIREBASE_APP_ID=
 bun run test:firestore
 ```
 
+Emulatorを起動したままにするには、同じターミナルで次を実行する。Firestoreは `127.0.0.1:8787` で待ち受ける。終了は `Ctrl+C`。
+
+```sh
+bun run firebase emulators:start --project demo-plana --only firestore
+```
+
+現在のホーム画面はブラウザ内に保存する。アプリ画面からEmulatorへ接続して同期を試すには、Web SDKをEmulatorにつなぐ実装が必要になる。
+
 開発用Firebaseに適用する段階でログインし、実際の開発用プロジェクトIDを指定する。このコマンドは対象プロジェクトのFirestoreルールを公開する。Hostingだけを公開するときは `--only hosting` で対象を指定する。[Firebase CLIでのデプロイ](https://firebase.google.com/docs/cli#deployment)
 
 ```sh
