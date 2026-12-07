@@ -1,11 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronRight, Ellipsis, FilePlus, FileText, Plus } from 'lucide-react';
 import { goalColor, goalColorOptions, type GoalColor } from './goal-colors';
-import type { WorkspaceGoal } from './goal-workspace';
+import { stepsFromNote, type WorkspaceGoal, type WorkspaceStep } from './goal-workspace';
+import GoalStepTree from './GoalStepTree';
 
 type GoalEditor = { mode: 'create' } | { mode: 'edit'; goalId: string };
 
-export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen, onAddNote, onEdit, onCreate }: {
+export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen, onAddNote, onEdit, onCreate,
+  onOpenSource, onAddToToday, onDivide }: {
   active: WorkspaceGoal;
   currentNoteId: string;
   goals: WorkspaceGoal[];
@@ -13,11 +15,15 @@ export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen,
   onAddNote: (goalId: string) => void;
   onEdit: (goalId: string, title: string, color: GoalColor) => void;
   onCreate: (title: string, color: GoalColor) => void;
+  onOpenSource: (step: WorkspaceStep, goalId: string) => void;
+  onAddToToday: (step: WorkspaceStep, goalId: string) => void;
+  onDivide: (step: WorkspaceStep, goalId: string) => void;
 }) {
   const [panel, setPanel] = useState<GoalEditor | null>(null);
   const [title, setTitle] = useState('');
   const [color, setColor] = useState<GoalColor>(() => goalColor(active));
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [expandedNotes, setExpandedNotes] = useState<Set<string>>(() => new Set());
   const trigger = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const formId = useId();
@@ -104,6 +110,7 @@ export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen,
       {goals.map(goal => {
         const open = !collapsed.has(goal.id);
         const editing = panel?.mode === 'edit' && panel.goalId === goal.id;
+        const noteIdsWithSteps = new Set(goal.steps.map(step => step.source.noteId));
         return <section className="gw-goal-folder" key={goal.id} data-color={goalColor(goal)}>
           <div className="gw-goal-folder-row">
             <button type="button" className="gw-folder-toggle" aria-expanded={open} onClick={() => {
@@ -124,8 +131,34 @@ export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen,
           </div>
           {editing && editor}
           {open && <nav className="gw-files" aria-label={goal.title + 'のメモ'}>
-            {goal.notes.map(note => <button type="button" key={note.id} aria-current={goal.id === active.id && note.id === currentNoteId}
-              onClick={() => { setPanel(null); onOpen(goal.id, note.id); }}><FileText size={14} />{note.title.trim() || '無題のメモ'}</button>)}
+            {goal.notes.map(note => {
+              const name = note.title.trim() || '無題のメモ';
+              const label = name + 'からのタスク';
+              const key = JSON.stringify([goal.id, note.id]);
+              const branchId = formId + '-branch-' + encodeURIComponent(key);
+              const hasSteps = noteIdsWithSteps.has(note.id);
+              const expanded = expandedNotes.has(key);
+              return <div key={note.id}>
+                <div className="gw-file-row" data-current={goal.id === active.id && note.id === currentNoteId}>
+                  <button className="gw-file-link" type="button" aria-current={goal.id === active.id && note.id === currentNoteId}
+                    onClick={() => { setPanel(null); onOpen(goal.id, note.id); }}>
+                    <FileText size={14} /><span>{name}</span>
+                  </button>
+                  {hasSteps && <button className="gw-icon gw-note-toggle" type="button" aria-label={label} aria-expanded={expanded}
+                    aria-controls={branchId} title="このメモからのタスク" onClick={() => setExpandedNotes(current => {
+                      const next = new Set(current);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      return next;
+                    })}><ChevronRight size={13} /></button>}
+                </div>
+                {hasSteps && <section id={branchId} className="gw-note-branch" aria-label={label} hidden={!expanded}>
+                  {expanded && <GoalStepTree goal={goal} steps={stepsFromNote(goal.steps, note.id)} fromNoteId={note.id}
+                    openSource={step => onOpenSource(step, goal.id)} addToToday={step => onAddToToday(step, goal.id)}
+                    divide={step => onDivide(step, goal.id)} />}
+                </section>}
+              </div>;
+            })}
           </nav>}
         </section>;
       })}

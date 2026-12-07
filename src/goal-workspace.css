@@ -66,13 +66,18 @@
 .gw-folder-toggle > span:last-child { overflow-wrap: anywhere; }
 .gw-folder-toggle[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .gw-files { display: grid; gap: 2px; padding-left: 16px; }
-.gw-files button {
-  width: 100%; display: flex; align-items: center; gap: 7px; text-align: left;
+.gw-file-row { display: flex; align-items: center; gap: 2px; border-radius: 6px; }
+.gw-file-link {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; text-align: left;
   border-radius: 6px; padding: 6px 5px; min-height: 30px; line-height: 1.45; overflow-wrap: anywhere;
   color: var(--gw-muted); font-size: 12px;
 }
-.gw-folder-toggle:hover, .gw-files button:hover, .gw-icon:hover { background: var(--gw-hover); }
-.gw-files button[aria-current="true"] { color: var(--gw-accent); background: var(--gw-tint); font-weight: 650; }
+.gw-file-link > svg { flex-shrink: 0; }
+.gw-folder-toggle:hover, .gw-file-row:hover, .gw-icon:hover { background: var(--gw-hover); }
+.gw-file-row[data-current="true"] { background: var(--gw-tint); }
+.gw-file-link[aria-current="true"] { color: var(--gw-accent); font-weight: 650; }
+.gw-file-row .gw-note-toggle { width: 23px; height: 26px; margin-right: 2px; color: var(--gw-muted); }
+.gw-note-toggle[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .gw-goal-dot { width: 11px; height: 11px; flex: 0 0 11px; border-radius: 50%; }
 .gw-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 6px; padding: 0; }
 .gw-previous {
@@ -133,6 +138,7 @@
 .gw-selection-actions .gw-primary, .gw-parent-label { background: var(--gw-tint); color: var(--gw-accent); }
 .gw-selection-actions .gw-primary:hover { background: color-mix(in srgb, var(--gw-accent) 17%, white); }
 .gw-parent-label { display: flex; align-items: center; gap: 3px; padding: 0 0 0 7px; border-radius: 6px; font-size: 12px; overflow-wrap: anywhere; }
+.gw-parent-label small { display: block; color: var(--gw-muted); font-size: 11px; }
 .gw-parent-label .gw-icon { width: 24px; height: 28px; }
 
 .gw-plan { padding: 22px clamp(14px, 1.65vw, 29px); }
@@ -154,7 +160,7 @@
 .gw-completion-filter:hover { background: #eceef1; }
 .gw-completion-filter[aria-pressed="true"] { color: var(--gw-accent); background: var(--gw-tint); }
 .gw-empty { margin: 0; font-size: 12px; line-height: 1.7; color: var(--gw-muted); }
-.gw-today-list, .gw-path-list, .gw-note-steps ul { padding: 0; margin: 0; list-style: none; }
+.gw-today-list, .gw-path-list { padding: 0; margin: 0; list-style: none; }
 .gw-today-row {
   position: relative; display: grid; grid-template-columns: 25px minmax(0, 1fr) 25px; align-items: start; gap: 3px;
   padding: 8px 3px; margin-bottom: 5px; border-radius: 7px;
@@ -191,12 +197,13 @@
 .gw-path-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 25px; align-items: start; gap: 4px; padding-block: 4px; }
 .gw-path-row > svg { margin: 7px 0 0 2px; color: var(--gw-accent); }
 .gw-path-list .gw-path-list { padding-left: 9px; margin-left: 9px; border-left: 1px solid var(--gw-line); }
-.gw-note-steps { border-top: 1px solid var(--gw-line); margin-top: 30px; padding-top: 15px; }
-.gw-note-steps h2 { color: var(--gw-muted); margin-bottom: 8px; }
-.gw-note-steps li { margin-bottom: 6px; }
-.gw-note-steps .gw-step-link { align-items: center; }
-.gw-note-steps svg { color: var(--gw-accent); }
-.gw-note-steps small { padding-left: 23px; color: var(--gw-muted); }
+.gw-path-row[data-done="true"] .gw-step-link { color: var(--gw-muted); }
+.gw-note-branch { border-left: 1px solid var(--gw-line); margin-left: 11px; padding: 2px 0 5px 6px; }
+.gw-note-branch .gw-path-list .gw-path-list { margin-left: 5px; padding-left: 5px; }
+.gw-note-branch .gw-path-row { grid-template-columns: 14px minmax(0, 1fr) 22px; gap: 3px; padding-block: 1px; }
+.gw-note-branch .gw-step-link { font-size: 12px; }
+.gw-path-text small { display: block; font-size: 10px; color: var(--gw-muted); overflow-wrap: anywhere; }
+.gw-note-branch .gw-step-menu summary { width: 22px; height: 22px; }
 .gw-warning { color: #943b30; font-size: 13px; }
 .gw-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

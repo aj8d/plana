@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { extractStep, sampleWorkspace, reviseWorkspaceNote } from './goal-workspace';
+import { extractStep, sampleWorkspace, reviseWorkspaceNote, stepsFromNote, type WorkspaceStep } from './goal-workspace';
 import { locatePassage, selectedPassage } from './passage-range';
 
 test('a step keeps its original wording even after its note changes', () => {
@@ -22,4 +22,16 @@ test('a step keeps its original wording even after its note changes', () => {
   expect(locatePassage(ambiguous.notes[0].body, ambiguous.steps[0].source)).toBe(-1);
   const restored = reviseWorkspaceNote(ambiguous, ambiguous.notes[0], quote);
   expect(restored.steps[0].source.start).toBe(0);
+});
+
+test('note branches reveal ancestors and descendants across notes without unrelated siblings', () => {
+  const step = (id: string, noteId: string, parentId: string | null): WorkspaceStep => ({
+    id, source: { noteId, text: id, start: 0 }, parentId, completedOn: null,
+  });
+  const steps = [step('root', 'a', null), step('child', 'b', 'root'), step('sibling', 'c', 'root'),
+    step('grandchild', 'd', 'child'), step('separate', 'c', null)];
+
+  expect(stepsFromNote(steps, 'a').map(item => item.id)).toEqual(['root', 'child', 'sibling', 'grandchild']);
+  expect(stepsFromNote(steps, 'b').map(item => item.id)).toEqual(['root', 'child', 'grandchild']);
+  expect(stepsFromNote(steps, 'empty')).toEqual([]);
 });

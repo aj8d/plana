@@ -79,6 +79,36 @@ export function reviseWorkspaceNote(goal: WorkspaceGoal, note: WorkspaceNote, bo
   };
 }
 
+export function stepsFromNote(steps: WorkspaceStep[], noteId: string): WorkspaceStep[] {
+  const byId = new Map(steps.map(step => [step.id, step]));
+  const byParent = new Map<string, WorkspaceStep[]>();
+  for (const step of steps) {
+    if (!step.parentId) continue;
+    const children = byParent.get(step.parentId) ?? [];
+    children.push(step);
+    byParent.set(step.parentId, children);
+  }
+
+  const fromNote = steps.filter(step => step.source.noteId === noteId);
+  const branch = new Set(fromNote.map(step => step.id));
+  const descendants = [...fromNote];
+  for (const step of descendants) {
+    for (const child of byParent.get(step.id) ?? []) {
+      if (branch.has(child.id)) continue;
+      branch.add(child.id);
+      descendants.push(child);
+    }
+  }
+  for (const step of fromNote) {
+    let parentId = step.parentId;
+    while (parentId && !branch.has(parentId)) {
+      branch.add(parentId);
+      parentId = byId.get(parentId)?.parentId ?? null;
+    }
+  }
+  return steps.filter(step => branch.has(step.id));
+}
+
 export type TodayInsertion = { targetId: string; edge: 'before' | 'after' };
 
 export function extractStep(goal: WorkspaceGoal, source: StepSource, id: string, parentId: string | null,

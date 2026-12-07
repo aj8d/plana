@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type DragEvent, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { baseKeymap } from 'prosemirror-commands';
 import { closeHistory, history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -20,10 +20,8 @@ const schema = new Schema({
 });
 
 export const passageDrag = 'application/x-plana-step-source';
-export type NoteEditorHandle = { focus: () => void };
 
 type Props = {
-  ref: Ref<NoteEditorHandle>;
   note: WorkspaceNote;
   jump: { start: number; end: number } | null;
   draggedParagraph: number | null;
@@ -156,7 +154,7 @@ function paragraphView(node: TextNode, view: EditorView, getPos: () => number | 
 }
 
 export default function GoalNoteEditor(props: Props) {
-  const { ref, draggedParagraph, jump } = props;
+  const { draggedParagraph, jump } = props;
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const callbacks = useRef(props);
@@ -201,7 +199,6 @@ export default function GoalNoteEditor(props: Props) {
     return () => { editor.destroy(); view.current = null; };
   }, []);
 
-  useImperativeHandle(ref, () => ({ focus: () => view.current?.focus() }), []);
   useLayoutEffect(() => {
     const editor = view.current;
     if (!jump || !editor) return;

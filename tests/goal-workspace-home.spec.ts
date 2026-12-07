@@ -24,6 +24,9 @@ test('a step from a note stays linked through planning, completion and a source 
   const plan = page.getByRole('region', { name: '今日の一歩' });
   const tasks = page.getByRole('complementary', { name: 'タスク一覧' });
   const path = tasks.getByRole('region', { name: 'すべてのタスク' });
+  const sidebar = page.getByRole('complementary', { name: 'メモ一覧' });
+  const fold = sidebar.getByRole('button', { name: 'WBSの見直しからのタスク' });
+  const sources = sidebar.getByRole('region', { name: 'WBSの見直しからのタスク' });
   const actions = page.getByRole('group', { name: '選んだ一節の操作' });
 
   await selectText(editor, first);
@@ -31,18 +34,21 @@ test('a step from a note stays linked through planning, completion and a source 
   await expect(path.getByRole('button', { name: first, exact: true })).toBeVisible();
   await expect(plan.getByRole('button', { name: first, exact: true })).toHaveCount(0);
 
-  await path.getByLabel(first + 'の道筋での操作').click();
-  await path.getByRole('button', { name: '細分化する' }).click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await fold.click();
+  await sources.getByLabel(first + 'の道筋での操作').click();
+  await sources.getByRole('button', { name: '細分化する' }).click();
+  await expect(editor).toBeFocused();
   await selectText(editor, second);
   await actions.getByRole('button', { name: '今日取り組む' }).dragTo(tasks, { targetPosition: { x: 40, y: 88 } });
   await tasks.getByRole('button', { name: 'すべて', exact: true }).click();
   await expect(path.locator('li > ul').getByRole('button', { name: second, exact: true })).toBeVisible();
+  await expect(sources.locator('li > ul').getByRole('button', { name: /期待する結果も隣に書いてみる/ })).toBeVisible();
   await tasks.getByRole('button', { name: '今日', exact: true }).click();
   await expect(plan.getByRole('button', { name: second, exact: true })).toHaveCount(1);
   await expect(editor).toContainText(second);
 
   await plan.getByRole('button', { name: second + 'を完了' }).click();
-  const sources = page.getByRole('region', { name: 'このメモから' });
   await expect(sources.getByRole('button', { name: second + ' （完了）' })).toBeVisible();
   const filter = plan.getByRole('button', { name: '完了も表示' });
   await expect(plan.getByRole('listitem')).toHaveCount(0);
