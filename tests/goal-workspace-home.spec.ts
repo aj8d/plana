@@ -2,11 +2,16 @@ import { expect, test, type Locator } from '@playwright/test';
 
 async function selectText(editor: Locator, words: string) {
   await editor.evaluate((node, text) => {
-    const field = node as HTMLTextAreaElement;
-    const start = field.value.indexOf(text);
-    if (start < 0) throw new Error('Missing text: ' + text);
-    field.focus();
-    field.setSelectionRange(start, start);
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let part: Node | null;
+    while ((part = walker.nextNode())) {
+      const start = part.textContent?.indexOf(text) ?? -1;
+      if (start < 0) continue;
+      (node as HTMLElement).focus();
+      window.getSelection()?.collapse(part, start);
+      return;
+    }
+    throw new Error('Missing text: ' + text);
   }, words);
   for (const _character of words) await editor.press('Shift+ArrowRight');
 }
@@ -34,7 +39,7 @@ test('a step from a note stays linked through planning, completion and a source 
   await expect(path.locator('li > ul').getByRole('button', { name: second, exact: true })).toBeVisible();
   await tasks.getByRole('button', { name: '今日', exact: true }).click();
   await expect(plan.getByRole('button', { name: second, exact: true })).toHaveCount(1);
-  await expect(editor).toHaveValue(new RegExp(second));
+  await expect(editor).toContainText(second);
 
   await plan.getByRole('button', { name: second + 'を完了' }).click();
   const sources = page.getByRole('region', { name: 'このメモから' });
@@ -51,7 +56,7 @@ test('a step from a note stays linked through planning, completion and a source 
   await filter.click();
   await plan.getByRole('button', { name: second, exact: true }).click();
   await expect(editor).toBeFocused();
-  expect(await editor.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe(second);
+  expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe(second);
   await editor.fill('メモを整理し直した。');
   await expect(sources.getByText('元の一節は編集済み')).toHaveCount(2);
   await plan.getByRole('button', { name: second, exact: true }).click();
@@ -73,7 +78,10 @@ test('files open directly while both task views include other goals', async ({ p
   await files.getByRole('button', { name: '卒業制作にメモを追加' }).click();
   await expect(title).toBeFocused();
   await title.fill('提出前に');
-  await editor.fill('動作確認をする\n先生に相談する');
+  await editor.fill('動作確認をする');
+  await editor.press('End');
+  await editor.press('Enter');
+  await page.keyboard.insertText('先生に相談する');
   await selectText(editor, '動作確認をする');
   await place.click();
   await selectText(editor, '先生に相談する');
@@ -103,7 +111,7 @@ test('files open directly while both task views include other goals', async ({ p
   await expect(all.getByRole('button', { name: webStep, exact: true })).toBeVisible();
   await all.getByRole('button', { name: '先生に相談する', exact: true }).click();
   await expect(title).toHaveValue('提出前に');
-  expect(await editor.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('先生に相談する');
+  expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe('先生に相談する');
 
   await page.reload();
   await expect(title).toHaveValue('提出前に');
@@ -154,4 +162,48 @@ test('the sidebar creates, edits and folds goals without losing their files', as
   await expect(title).toHaveValue('会場のメモ');
   await expect(marker('展示の準備')).toHaveCSS('background-image', rose);
   await expect(sidebar.getByRole('button', { name: '会場のメモ' })).toHaveAttribute('aria-current', 'true');
+});
+
+test('paragraph handles move text in the note and insert multiline tasks in today', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '卒業制作にメモを追加' }).click();
+  const editor = page.getByRole('textbox', { name: 'メモ本文' });
+  const paragraphs = editor.locator('p');
+  const tasks = page.getByRole('complementary', { name: 'タスク一覧' });
+  const plan = tasks.getByRole('region', { name: '今日の一歩' });
+  const rows = plan.getByRole('listitem');
+
+  await editor.click();
+  await page.keyboard.insertText('資料を確認する');
+  await editor.press('Shift+Enter');
+  await page.keyboard.insertText('提出条件を先に読む');
+  await editor.press('Enter');
+  await page.keyboard.insertText('先生に連絡する');
+  await editor.press('Enter');
+  await page.keyboard.insertText('自分で動作確認する');
+  await expect(paragraphs).toHaveCount(3);
+
+  const handle = (text: string) => editor.getByRole('button', { name: new RegExp('段落を今日に追加「' + text) });
+  await handle('自分で動作確認する').press('Enter');
+  await expect(rows).toHaveCount(1);
+  await handle('資料を確認する').dragTo(rows.first(), { targetPosition: { x: 45, y: 6 } });
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('資料を確認する');
+  await expect(rows.first()).toContainText('提出条件を先に読む');
+  await expect(paragraphs).toHaveCount(3);
+
+  await handle('資料を確認する').dragTo(paragraphs.last(), { targetPosition: { x: 30, y: 23 } });
+  await expect(paragraphs.last()).toContainText('資料を確認する');
+  await editor.press('Control+z');
+  await expect(paragraphs.first()).toContainText('資料を確認する');
+  await editor.press('Control+Shift+z');
+  await expect(paragraphs.last()).toContainText('資料を確認する');
+
+  await page.reload();
+  await expect(paragraphs).toHaveCount(3);
+  await expect(paragraphs.last()).toContainText('資料を確認する');
+  await rows.first().getByRole('button', { name: '資料を確認する 提出条件を先に読む', exact: true }).click();
+  await expect(editor).toBeFocused();
+  expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe('資料を確認する\n提出条件を先に読む');
+  await expect(rows).toHaveCount(2);
 });

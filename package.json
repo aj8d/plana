@@ -20,6 +20,12 @@
     "d3-zoom": "3.0.1",
     "firebase": "^13.4.0",
     "lucide-react": "1.72.0",
+    "prosemirror-commands": "1.7.2",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.44.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-force-graph-2d": "1.29.2"

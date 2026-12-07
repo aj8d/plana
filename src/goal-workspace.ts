@@ -3,7 +3,8 @@ import type { GoalColor } from './goal-colors';
 
 export const GOAL_WORKSPACE_KEY = 'plana.goal-workspace.v1';
 
-export type WorkspaceNote = { id: string; title: string; body: string };
+export type WorkspaceNote = { id: string; title: string; body: string; softBreaks?: number[] };
+export type NoteText = Pick<WorkspaceNote, 'body' | 'softBreaks'>;
 export type StepSource = PassageRange & { noteId: string };
 export type WorkspaceStep = {
   id: string;
@@ -65,38 +66,47 @@ function isWorkspaceGoal(goal: WorkspaceGoal | null) {
     && Array.isArray(goal.todayIds) && goal.todayIds.every(id => typeof id === 'string');
 }
 
-export function reviseWorkspaceNote(goal: WorkspaceGoal, note: WorkspaceNote, body: string): WorkspaceGoal {
-  if (note.body === body) return goal;
+export function reviseWorkspaceNote(goal: WorkspaceGoal, note: WorkspaceNote, body: string, softBreaks?: number[],
+  movedPassage?: (passage: PassageRange) => number | undefined): WorkspaceGoal {
+  if (!movedPassage && note.body === body && (note.softBreaks ?? []).join() === (softBreaks ?? []).join()) return goal;
   const remap = remapPassages(note.body, body);
   return {
     ...goal,
-    notes: goal.notes.map(entry => entry.id === note.id ? { ...entry, body } : entry),
+    notes: goal.notes.map(entry => entry.id === note.id ? { ...entry, body, softBreaks } : entry),
     steps: goal.steps.map(step => step.source.noteId === note.id
-      ? { ...step, source: { ...step.source, start: remap(step.source) } }
+      ? { ...step, source: { ...step.source, start: movedPassage?.(step.source) ?? remap(step.source) } }
       : step),
   };
 }
 
+export type TodayInsertion = { targetId: string; edge: 'before' | 'after' };
+
 export function extractStep(goal: WorkspaceGoal, source: StepSource, id: string, parentId: string | null,
-  schedule: boolean, today: string): WorkspaceGoal {
+  schedule: boolean, today: string, insertion?: TodayInsertion): WorkspaceGoal {
   const note = goal.notes.find(entry => entry.id === source.noteId);
   if (source.start < 0 || !source.text.trim() || !note?.body.startsWith(source.text, source.start)) return goal;
 
   const existing = goal.steps.find(step => step.source.noteId === source.noteId
     && step.source.start === source.start && step.source.text === source.text);
-  if (existing) return schedule ? planStep(goal, existing.id, today) : goal;
+  if (existing) return schedule ? planStep(goal, existing.id, today, insertion) : goal;
 
   const step: WorkspaceStep = { id, source, parentId, completedOn: null };
   const next = { ...goal, steps: [...goal.steps, step] };
-  return schedule ? planStep(next, id, today) : next;
+  return schedule ? planStep(next, id, today, insertion) : next;
 }
 
-export function planStep(goal: WorkspaceGoal, id: string, today: string): WorkspaceGoal {
+export function planStep(goal: WorkspaceGoal, id: string, today: string, insertion?: TodayInsertion): WorkspaceGoal {
   const step = goal.steps.find(entry => entry.id === id);
   if (!step || step.completedOn) return goal;
   const todayIds = goal.todayIds.filter(entry => {
     const existing = goal.steps.find(task => task.id === entry);
     return existing && (!existing.completedOn || existing.completedOn === today);
   });
-  return todayIds.includes(id) ? goal : { ...goal, todayIds: [...todayIds, id] };
+  const target = insertion && insertion.targetId !== id && todayIds.includes(insertion.targetId) ? insertion : null;
+  if (!target) return todayIds.includes(id) ? goal : { ...goal, todayIds: [...todayIds, id] };
+
+  const nextIds = todayIds.filter(entry => entry !== id);
+  const index = nextIds.indexOf(target.targetId) + (target.edge === 'after' ? 1 : 0);
+  nextIds.splice(index, 0, id);
+  return nextIds.every((entry, position) => entry === todayIds[position]) ? goal : { ...goal, todayIds: nextIds };
 }
