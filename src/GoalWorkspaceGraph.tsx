@@ -47,7 +47,7 @@ export default function GoalWorkspaceGraph({ goal, openSource }: {
   }));
 
   return <section className="gw-graph" aria-label={goal.title + 'のグラフ'}>
-    <h2>{goal.title}</h2>
+    <h2>{goal.title}のグラフ</h2>
     {goal.steps.length ? <div className="gw-graph-canvas">
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ maxZoom: 1, padding: 0.16 }}
         minZoom={0.1} maxZoom={1.65} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false}

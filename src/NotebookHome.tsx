@@ -9,7 +9,7 @@ import {
   finishDay, isPassage, outlineParent, NOTEBOOK_KEY, passageAt, readNotebook, reviseNote, samePassage, setFlow,
   type FlowItem, type Notebook, type Passage,
 } from './notebook';
-import { localDay } from './today-schedule';
+import { localDay, validDay } from './today-schedule';
 import './notebook.css';
 
 const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' });
@@ -107,7 +107,10 @@ function MonthCalendar({ day, today, book, open }: {
 export default function NotebookHome() {
   const [today, setToday] = useState(localDay);
   const [book, setBook] = useState(() => load(today));
-  const [date, setDate] = useState<string | null>(null);
+  const [date, setDate] = useState<string | null>(() => {
+    const requested = new URLSearchParams(window.location.search).get('day');
+    return validDay(requested) ? requested : null;
+  });
   const [tab, setTab] = useState<'note' | 'calendar' | 'goals'>('note');
   const [savedError, setSavedError] = useState(false);
   const [hidden, setHidden] = useState({ files: false, flow: false });

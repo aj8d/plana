@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import { CalendarDays, FileText, Waypoints, X } from 'lucide-react';
+import { FileText, X } from 'lucide-react';
 import type { GoalWorkspace } from './goal-workspace';
 
 export const WORKSPACE_TABS_KEY = 'plana.workspace-tabs.v1';
 export const WorkspaceTabPanel = Tabs.Content;
+export type WorkspaceView = 'calendar' | 'graph';
 export type NoteTab = { goalId: string; noteId: string };
 export type WorkspaceTabsState = { notes: NoteTab[]; active: string };
 
@@ -74,14 +75,6 @@ export default function GoalWorkspaceTabs({ workspace, state, onSelect, onClose,
 
   return <Tabs.Root className="gw-workspace-tabs" value={state.active} onValueChange={onSelect} activationMode="manual">
     <Tabs.List className="gw-tab-list" aria-label="ワークスペースのタブ">
-      <div className="gw-fixed-tabs">
-        <Tabs.Trigger className="gw-fixed-tab" value="calendar" ref={control('calendar')} aria-label="カレンダー" title="カレンダー">
-          <CalendarDays size={16} aria-hidden="true" />
-        </Tabs.Trigger>
-        <Tabs.Trigger className="gw-fixed-tab" value="graph" ref={control('graph')} aria-label="グラフ" title="グラフ">
-          <Waypoints size={16} aria-hidden="true" />
-        </Tabs.Trigger>
-      </div>
       <div className="gw-tab-scroll">
         {state.notes.map(note => {
           const owner = workspace.goals.find(goal => goal.id === note.goalId);

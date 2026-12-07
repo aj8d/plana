@@ -38,7 +38,7 @@ export function isPassage(value: unknown): value is Passage {
     && typeof value.text === 'string' && !!value.text.trim();
 }
 
-export function readNotebook(raw: string | null, today: string): Notebook {
+export function readSavedNotebook(raw: string | null): Notebook | null {
   if (raw) {
     try {
       const value: unknown = JSON.parse(raw);
@@ -58,7 +58,11 @@ export function readNotebook(raw: string | null, today: string): Notebook {
       }
     } catch { /* A malformed snapshot cannot be opened. */ }
   }
-  return sampleNotebook(today);
+  return null;
+}
+
+export function readNotebook(raw: string | null, today: string): Notebook {
+  return readSavedNotebook(raw) ?? sampleNotebook(today);
 }
 
 export function samePassage(a: Passage, b: Passage) {

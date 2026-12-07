@@ -1,17 +1,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronRight, Ellipsis, FilePlus, FileText, Plus } from 'lucide-react';
+import { CalendarDays, ChevronRight, Ellipsis, FilePlus, FileText, Plus, Waypoints } from 'lucide-react';
 import { goalColor, goalColorOptions, type GoalColor } from './goal-colors';
 import { stepsFromNote, type WorkspaceGoal, type WorkspaceStep } from './goal-workspace';
 import GoalStepTree from './GoalStepTree';
+import type { WorkspaceView } from './GoalWorkspaceTabs';
 
 type GoalEditor = { mode: 'create' } | { mode: 'edit'; goalId: string };
 
-export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen, onAddNote, onEdit, onCreate,
+export default function GoalFilesSidebar({ active, currentNoteId, view, goals, onOpen, onOpenView, onAddNote, onEdit, onCreate,
   onOpenSource, onAddToToday, onDivide }: {
   active: WorkspaceGoal;
-  currentNoteId: string;
+  currentNoteId: string | null;
+  view: WorkspaceView | null;
   goals: WorkspaceGoal[];
   onOpen: (goalId: string, noteId: string) => void;
+  onOpenView: (view: WorkspaceView) => void;
   onAddNote: (goalId: string) => void;
   onEdit: (goalId: string, title: string, color: GoalColor) => void;
   onCreate: (title: string, color: GoalColor) => void;
@@ -29,6 +32,7 @@ export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen,
   const formId = useId();
 
   useEffect(() => {
+    if (!currentNoteId) return;
     setCollapsed(current => {
       if (!current.has(active.id)) return current;
       const next = new Set(current);
@@ -97,6 +101,7 @@ export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen,
   </form>;
 
   return <aside className="gw-sidebar" aria-labelledby={formId + '-heading'}>
+    <div className="gw-sidebar-scroll">
     <div className="gw-section-heading">
       <h2 id={formId + '-heading'}>目標</h2>
       <button type="button" className="gw-icon" aria-label="目標を追加" title="目標を追加"
@@ -163,6 +168,14 @@ export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen,
         </section>;
       })}
     </div>
-    <a className="gw-previous" href="/notebook">日別メモの試作 <ArrowUpRight size={13} /></a>
+    </div>
+    <nav className="gw-sidebar-views" aria-label="ワークスペースの表示">
+      <button type="button" aria-pressed={view === 'calendar'} onClick={() => { setPanel(null); onOpenView('calendar'); }}>
+        <CalendarDays size={15} aria-hidden="true" />カレンダー
+      </button>
+      <button type="button" aria-pressed={view === 'graph'} onClick={() => { setPanel(null); onOpenView('graph'); }}>
+        <Waypoints size={15} aria-hidden="true" />目標グラフ
+      </button>
+    </nav>
   </aside>;
 }
