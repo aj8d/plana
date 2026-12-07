@@ -2,6 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useM
 import { ArrowUpRight, Check, Plus, X } from 'lucide-react';
 import type { EditorState } from 'prosemirror-state';
 import GoalFilesSidebar from './GoalFilesSidebar';
+import GoalWorkspaceSearch from './GoalWorkspaceSearch';
 import GoalNoteEditor, { passageDrag } from './GoalNoteEditor';
 import GoalStepTree from './GoalStepTree';
 import GoalWorkspaceCalendar from './GoalWorkspaceCalendar';
@@ -270,6 +271,15 @@ export default function GoalWorkspaceHome() {
   const previewSlot = <li className="gw-plan-slot" aria-hidden="true" data-color={dragGoal && goalColor(dragGoal)} />;
 
   return <main className="goal-workspace" data-color={goalColor(goal)} ref={surface}>
+    <GoalWorkspaceSearch goals={workspace.goals} onChoose={result => {
+      if (result.kind === 'task') {
+        openSource(result.step, result.goalId);
+        return;
+      }
+      openNote(result.goalId, result.noteId);
+      const start = result.passage?.start ?? 0;
+      setJump({ start, end: start + (result.passage?.text.length ?? 0) });
+    }} />
     <GoalFilesSidebar active={goal} currentNoteId={note.id} goals={workspace.goals} onOpen={openNote}
       onAddNote={createNote} onCreate={createGoal}
       onOpenSource={openSource} onAddToToday={addToToday} onDivide={divide}

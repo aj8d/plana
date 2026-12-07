@@ -330,3 +330,49 @@ test('dragging a paragraph opens a card-sized slot and marks the source after dr
   await page.reload();
   await expect(source).toHaveAttribute('data-task-source', 'true');
 });
+
+test('top search finds goals, notes and tasks and opens the matching source', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByRole('combobox', { name: '目標・メモ・タスクを検索' });
+  const options = page.getByRole('listbox', { name: '検索結果' });
+  const title = page.getByRole('textbox', { name: 'メモのタイトル' });
+  const editor = page.getByRole('textbox', { name: 'メモ本文' });
+
+  await expect(search).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await expect(search).toBeFocused();
+  await search.fill('ｗｂｓ');
+  await expect(options.getByRole('option', { name: /WBSの見直し/ })).toBeVisible();
+  await search.press('Enter');
+  await expect(title).toHaveValue('WBSの見直し');
+  await expect(editor).toBeFocused();
+
+  await search.fill('Web表現を学ぶ');
+  await options.getByRole('option', { name: /Web表現を学ぶ.*目標/ }).click();
+  await expect(title).toHaveValue('気になる動き');
+
+  await search.fill('動きの長さ');
+  await search.press('Enter');
+  await expect(editor).toBeFocused();
+  expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe('見比べられるように、動きの長さを2通り用意する。');
+
+  const quote = 'まずは、ボタンを押したときの余韻をCSSで試してみる。';
+  await editor.getByRole('button', { name: '段落を今日に追加「' + quote + '」' }).click();
+  await page.getByRole('complementary', { name: '目標' }).getByRole('button', { name: 'WBSの見直し', exact: true }).click();
+  await search.fill('余韻をcss');
+  const task = options.getByRole('option', { name: /ボタンを押したときの余韻.*タスク/ });
+  await expect(task).toHaveAttribute('aria-selected', 'true');
+  await search.press('ArrowDown');
+  await expect(options.getByRole('option', { name: /^気になる動き/ })).toHaveAttribute('aria-selected', 'true');
+  await search.press('ArrowUp');
+  await search.press('Enter');
+  await expect(title).toHaveValue('気になる動き');
+  await expect(editor).toBeFocused();
+  expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe(quote);
+
+  await search.fill('存在しない検索語');
+  await expect(page.getByText('一致する項目がありません。')).toBeVisible();
+  await search.press('Escape');
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+  await expect(search).toBeFocused();
+});
