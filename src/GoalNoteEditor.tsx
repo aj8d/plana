@@ -118,7 +118,7 @@ function paragraphView(node: TextNode, view: EditorView, getPos: () => number | 
   dots.setAttribute('aria-hidden', 'true');
   handle.append(dots);
   const contentDOM = document.createElement('p');
-  dom.append(handle, contentDOM);
+  dom.append(contentDOM, handle);
 
   function update(next: TextNode) {
     const text = paragraphText(next).trim();
@@ -141,7 +141,7 @@ function paragraphView(node: TextNode, view: EditorView, getPos: () => number | 
 
   handle.addEventListener('dragstart', event => {
     act((range, index) => {
-      event.dataTransfer?.setDragImage(dom, 12, dom.offsetHeight / 2);
+      event.dataTransfer?.setDragImage(dom, dom.offsetWidth - 12, dom.offsetHeight / 2);
       callbacks.current.onDragStart(event, range, index);
     });
   });
