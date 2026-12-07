@@ -75,8 +75,12 @@ export default function GoalWorkspaceTabs({ workspace, state, onSelect, onClose,
   return <Tabs.Root className="gw-workspace-tabs" value={state.active} onValueChange={onSelect} activationMode="manual">
     <Tabs.List className="gw-tab-list" aria-label="ワークスペースのタブ">
       <div className="gw-fixed-tabs">
-        <Tabs.Trigger className="gw-fixed-tab" value="calendar" ref={control('calendar')}><CalendarDays size={15} />カレンダー</Tabs.Trigger>
-        <Tabs.Trigger className="gw-fixed-tab" value="graph" ref={control('graph')}><Waypoints size={15} />グラフ</Tabs.Trigger>
+        <Tabs.Trigger className="gw-fixed-tab" value="calendar" ref={control('calendar')} aria-label="カレンダー" title="カレンダー">
+          <CalendarDays size={16} aria-hidden="true" />
+        </Tabs.Trigger>
+        <Tabs.Trigger className="gw-fixed-tab" value="graph" ref={control('graph')} aria-label="グラフ" title="グラフ">
+          <Waypoints size={16} aria-hidden="true" />
+        </Tabs.Trigger>
       </div>
       <div className="gw-tab-scroll">
         {state.notes.map(note => {

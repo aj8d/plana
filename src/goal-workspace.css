@@ -100,6 +100,7 @@
   border: 1px solid transparent; border-radius: 7px 7px 0 0; color: var(--gw-muted); font-size: 12px; white-space: nowrap;
 }
 .gw-tab-list [role="tab"] svg { flex-shrink: 0; }
+.gw-tab-list .gw-fixed-tab { width: 36px; justify-content: center; padding-inline: 0; }
 .gw-tab-list [role="tab"]:focus-visible, .gw-close-tab:focus-visible { outline-offset: -2px; }
 .gw-tab-list [role="tab"]:hover, .gw-close-tab:hover { background: #eef0f1; }
 .gw-fixed-tab[data-state="active"], .gw-note-tab[data-active="true"] {
