@@ -63,7 +63,7 @@ export default function GoalWorkspaceHome() {
       return step && (!step.completedOn || step.completedOn === today) ? [{ owner, step }] : [];
     });
   });
-  const nextStep = todaySteps.find(({ step }) => !step.completedOn);
+  const nextStepIndex = todaySteps.findIndex(({ step }) => !step.completedOn);
   const goalsWithTasks = workspace.goals.filter(owner => owner.steps.length > 0);
   const dragType = dragSource?.kind === 'today' ? todayOrderDrag : passageDrag;
   const dragGoal = workspace.goals.find(owner => owner.id === dragSource?.goalId);
@@ -361,11 +361,13 @@ export default function GoalWorkspaceHome() {
         {todaySteps.length === 0 && slotIndex < 0 && <p className="gw-empty">メモの段落をここにドラッグできます。</p>}
         <ol className="gw-today-list">
           {todaySteps.map(({ owner, step }, index) => {
-            const isNext = owner.id === nextStep?.owner.id && step.id === nextStep?.step.id;
+            const isNext = index === nextStepIndex;
+            const passed = nextStepIndex < 0 || index < nextStepIndex;
             return <Fragment key={owner.id + '/' + step.id}>
               {slotIndex === index && previewSlot}
               <li className="gw-today-row" data-goal={owner.id} data-today-step={step.id}
               data-drag-source={dragSource?.kind === 'today' && dragSource.goalId === owner.id && dragSource.stepId === step.id}
+              data-flow-state={passed ? 'passed' : isNext ? 'current' : undefined}
               data-color={goalColor(owner)} data-done={!!step.completedOn}>
               <button type="button" className="gw-check" aria-current={isNext ? 'step' : undefined}
                 aria-label={step.source.text + (step.completedOn ? 'を未完了に戻す' : 'を完了')}

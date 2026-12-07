@@ -24,7 +24,7 @@ test('a step from a note stays linked through planning, completion and a source 
   const plan = page.getByRole('region', { name: '今日の一歩' });
   const tasks = page.getByRole('complementary', { name: 'タスク一覧' });
   const path = tasks.getByRole('region', { name: 'すべてのタスク' });
-  const sidebar = page.getByRole('complementary', { name: 'メモ一覧' });
+  const sidebar = page.getByRole('complementary', { name: '目標' });
   const fold = sidebar.getByRole('button', { name: 'WBSの見直しからのタスク' });
   const sources = sidebar.getByRole('region', { name: 'WBSの見直しからのタスク' });
   const actions = page.getByRole('group', { name: '選んだ一節の操作' });
@@ -75,7 +75,7 @@ test('files open directly while both task views include other goals', async ({ p
   await page.goto('/');
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
-  const files = page.getByRole('complementary', { name: 'メモ一覧' });
+  const files = page.getByRole('complementary', { name: '目標' });
   const tasks = page.getByRole('complementary', { name: 'タスク一覧' });
   const plan = tasks.getByRole('region', { name: '今日の一歩' });
   const all = tasks.getByRole('region', { name: 'すべてのタスク' });
@@ -101,8 +101,12 @@ test('files open directly while both task views include other goals', async ({ p
   await expect(complete).toHaveAttribute('aria-current', 'step');
   await complete.click();
   await expect(rows.first()).toContainText('先生に相談する');
+  await expect(rows.first()).toHaveAttribute('data-flow-state', 'passed');
+  await expect(rows.last()).toHaveAttribute('data-flow-state', 'current');
   await expect(plan.getByRole('button', { name: '動作確認をするを完了', exact: true })).toHaveAttribute('aria-current', 'step');
   await plan.getByRole('button', { name: '先生に相談するを未完了に戻す' }).click();
+  await expect(rows.first()).toHaveAttribute('data-flow-state', 'current');
+  await expect(rows.last()).not.toHaveAttribute('data-flow-state');
   await consult.press('Alt+ArrowDown');
   await expect(rows.last()).toContainText('先生に相談する');
   await expect(plan.getByText('次に取り組む', { exact: true })).toHaveCount(0);
@@ -141,7 +145,7 @@ test('files open directly while both task views include other goals', async ({ p
 
 test('the sidebar creates, edits and folds goals without losing their files', async ({ page }) => {
   await page.goto('/');
-  const sidebar = page.getByRole('complementary', { name: 'メモ一覧' });
+  const sidebar = page.getByRole('complementary', { name: '目標' });
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
   const folder = sidebar.getByRole('button', { name: '卒業制作', exact: true });
   await expect(sidebar.getByRole('navigation', { name: '卒業制作のメモ' })).toBeVisible();
@@ -239,6 +243,11 @@ test('browser-style tabs keep notes open alongside the calendar and graph', asyn
   const today = page.getByRole('region', { name: '今日の一歩' });
 
   await expect(fileTab).toHaveAttribute('aria-selected', 'true');
+  const frames = await tabs.locator('.gw-fixed-tab, .gw-note-tab').evaluateAll(elements => elements.map(element => {
+    const { top, height } = element.getBoundingClientRect();
+    return { top, height };
+  }));
+  expect(frames).toEqual([frames[0], frames[0], frames[0]]);
   await editor.getByRole('button', { name: '段落を今日に追加「' + quote + '」' }).click();
   await fileTab.press('ArrowLeft');
   await expect(graphTab).toBeFocused();
@@ -259,7 +268,7 @@ test('browser-style tabs keep notes open alongside the calendar and graph', asyn
   await calendar.getByRole('button', { name: '今日', exact: true }).click();
   await expect(entries.getByRole('button', { name: quote, exact: true })).toBeVisible();
 
-  await page.getByRole('complementary', { name: 'メモ一覧' }).getByRole('button', { name: '気になる動き', exact: true }).click();
+  await page.getByRole('complementary', { name: '目標' }).getByRole('button', { name: '気になる動き', exact: true }).click();
   const webTab = tabs.getByRole('tab', { name: '気になる動き', exact: true });
   await expect(webTab).toHaveAttribute('aria-selected', 'true');
   await expect(fileTab).toBeVisible();

@@ -90,7 +90,7 @@ export default function GoalWorkspaceTabs({ workspace, state, onSelect, onClose,
           const id = noteTabId(note);
           const name = file.title.trim() || '無題のメモ';
           return <div className="gw-note-tab" key={id} data-active={state.active === id}>
-            <Tabs.Trigger value={id} ref={control(id)} title={owner.title + ' / ' + name} aria-keyshortcuts="Delete"
+            <Tabs.Trigger value={id} ref={control(id)} aria-description={owner.title} aria-keyshortcuts="Delete"
               onKeyDown={event => {
                 if (event.key !== 'Delete') return;
                 event.preventDefault();

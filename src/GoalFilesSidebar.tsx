@@ -96,9 +96,9 @@ export default function GoalFilesSidebar({ active, currentNoteId, goals, onOpen,
     </div>
   </form>;
 
-  return <aside className="gw-sidebar" aria-label="メモ一覧">
+  return <aside className="gw-sidebar" aria-labelledby={formId + '-heading'}>
     <div className="gw-section-heading">
-      <h2>メモ</h2>
+      <h2 id={formId + '-heading'}>目標</h2>
       <button type="button" className="gw-icon" aria-label="目標を追加" title="目標を追加"
         aria-expanded={panel?.mode === 'create'} onClick={event => {
           if (panel?.mode === 'create') closeEditor();
