@@ -25,9 +25,9 @@ users/{uid}/workspaces/personal
 
 実線は所有関係と保存先の親子、破線は復号したデータ内の参照を示す。元のメモを削除したあとも、作業や目標に残った引用は表示できるため、元のメモとの関係は0〜1件とする。
 
-draw.ioファイルでE-R図と保存フィールドの2ページを編集できる。[PlanaのFirestore設計（draw.io）](database-er.drawio)
+E-R図の各ドキュメントに、フィールド名と型を入れ子まで記載している。Firestoreに保存するフィールドと、端末で復号して使うフィールドも図の中で確認できる。draw.ioファイルには、E-R図と保存フィールドの概要が入っている。[PlanaのFirestore設計（draw.io）](database-er.drawio)
 
-![PlanaのFirestore設計のE-R図](database-er.png)
+[![PlanaのFirestore設計のE-R図](database-er.png)](database-er.png)
 
 Firestore Security Rulesの全文とBunでの初期設定は、次の手順を参照する。[Firebase初期設定とルール](firestore-setup.md)
 
