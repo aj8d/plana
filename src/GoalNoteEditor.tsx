@@ -4,9 +4,9 @@ import { closeHistory, history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { Fragment, Schema, Slice, type Node as TextNode } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { EditorView } from 'prosemirror-view';
+import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import type { NoteText, WorkspaceNote } from './goal-workspace';
-import { selectedPassage, type PassageRange } from './passage-range';
+import { locatePassage, selectedPassage, type PassageRange } from './passage-range';
 import 'prosemirror-view/style/prosemirror.css';
 
 const schema = new Schema({
@@ -27,6 +27,7 @@ type Props = {
   cacheKey: string;
   editorCache: Map<string, EditorState>;
   draggedParagraph: number | null;
+  taskPassages: PassageRange[];
   onChange: (text: NoteText, movedPassage?: (passage: PassageRange) => number | undefined) => void;
   onSelection: (range: PassageRange | null) => void;
   onDragStart: (event: globalThis.DragEvent, range: PassageRange, index?: number) => void;
@@ -86,6 +87,43 @@ function editorPosition(doc: TextNode, offset: number) {
   return position;
 }
 
+function taskDecorations(doc: TextNode, passages: PassageRange[], draggedParagraph: number | null) {
+  const { body } = readDocument(doc);
+  const ranges = passages.flatMap(passage => {
+    const start = locatePassage(body, passage);
+    return start < 0 ? [] : [{ start, end: start + passage.text.length }];
+  }).sort((a, b) => a.start - b.start);
+  const merged: typeof ranges = [];
+  for (const range of ranges) {
+    const previous = merged.at(-1);
+    if (previous && range.start < previous.end) previous.end = Math.max(previous.end, range.end);
+    else merged.push(range);
+  }
+
+  const decorations: Decoration[] = [];
+  doc.forEach((node, position, index) => {
+    const text = paragraphText(node);
+    const start = position - index;
+    const end = start + text.length;
+    const trimmedStart = end - text.trimStart().length;
+    const trimmedEnd = start + text.trimEnd().length;
+    const whole = trimmedEnd > trimmedStart && merged.some(range => range.start <= trimmedStart && range.end >= trimmedEnd);
+    if (whole || index === draggedParagraph) {
+      const attributes: Record<string, string> = {};
+      if (whole) attributes['data-task-source'] = 'true';
+      if (index === draggedParagraph) attributes['data-drag-source'] = 'true';
+      decorations.push(Decoration.node(position, position + node.nodeSize, attributes));
+    }
+    if (!whole) for (const range of merged) {
+      const from = Math.max(start, range.start);
+      const to = Math.min(end, range.end);
+      if (from < to) decorations.push(Decoration.inline(position + 1 + from - start, position + 1 + to - start,
+        { class: 'gw-task-source-text' }));
+    }
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
 function movedPassages(before: TextNode, after: TextNode) {
   if (before.childCount !== after.childCount) return;
   const oldStarts = new Map<TextNode, number>();
@@ -140,10 +178,7 @@ function paragraphView(node: TextNode, view: EditorView, getPos: () => number | 
   }
 
   handle.addEventListener('dragstart', event => {
-    act((range, index) => {
-      event.dataTransfer?.setDragImage(dom, dom.offsetWidth - 12, dom.offsetHeight / 2);
-      callbacks.current.onDragStart(event, range, index);
-    });
+    act((range, index) => callbacks.current.onDragStart(event, range, index));
   });
   handle.addEventListener('click', () => act(range => callbacks.current.onAddParagraph(range)));
   update(node);
@@ -156,7 +191,7 @@ function paragraphView(node: TextNode, view: EditorView, getPos: () => number | 
 }
 
 export default function GoalNoteEditor(props: Props) {
-  const { draggedParagraph, jump } = props;
+  const { draggedParagraph, jump, taskPassages } = props;
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const callbacks = useRef(props);
@@ -206,6 +241,11 @@ export default function GoalNoteEditor(props: Props) {
     view.current = editor;
     return () => { editor.destroy(); view.current = null; };
   }, []);
+
+  useLayoutEffect(() => {
+    view.current?.setProps({ decorations: state => taskPassages.length || draggedParagraph !== null
+      ? taskDecorations(state.doc, taskPassages, draggedParagraph) : DecorationSet.empty });
+  }, [taskPassages, draggedParagraph]);
 
   useLayoutEffect(() => {
     const editor = view.current;

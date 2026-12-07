@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { ArrowUpRight, Check, Circle, Plus, X } from 'lucide-react';
 import type { EditorState } from 'prosemirror-state';
 import GoalFilesSidebar from './GoalFilesSidebar';
@@ -49,10 +49,13 @@ export default function GoalWorkspaceHome() {
   const [focusTitle, setFocusTitle] = useState(false);
   const titleField = useRef<HTMLInputElement>(null);
   const editorCache = useRef(new Map<string, EditorState>());
+  const surface = useRef<HTMLElement>(null);
 
   const goal = workspace.goals.find(entry => entry.id === workspace.activeGoalId) ?? workspace.goals[0];
   const note = goal.notes.find(entry => entry.id === goal.activeNoteId) ?? goal.notes[0];
   const currentNoteTab = noteTabId({ goalId: goal.id, noteId: note.id });
+  const taskPassages = useMemo(() => goal.steps.filter(step => step.source.noteId === note.id).map(step => step.source),
+    [goal.steps, note.id]);
   const todaySteps = workspace.goals.flatMap(owner => {
     const byId = new Map(owner.steps.map(step => [step.id, step]));
     return owner.todayIds.flatMap(id => {
@@ -63,6 +66,26 @@ export default function GoalWorkspaceHome() {
   const nextStep = todaySteps.find(({ step }) => !step.completedOn);
   const goalsWithTasks = workspace.goals.filter(owner => owner.steps.length > 0);
   const dragType = dragSource?.kind === 'today' ? todayOrderDrag : passageDrag;
+  const dragGoal = workspace.goals.find(owner => owner.id === dragSource?.goalId);
+  const slotIndex = dragSource && overToday ? dropSlotIndex(dragSource.goalId, todayInsertion) : -1;
+  const endDrag = useCallback(() => {
+    setDragSource(null);
+    setOverToday(false);
+    setTodayInsertion(undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!dragSource) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') endDrag();
+    };
+    window.addEventListener('keydown', escape, true);
+    window.addEventListener('dragend', endDrag, true);
+    return () => {
+      window.removeEventListener('keydown', escape, true);
+      window.removeEventListener('dragend', endDrag, true);
+    };
+  }, [dragSource, endDrag]);
 
   useEffect(() => {
     try {
@@ -196,21 +219,47 @@ export default function GoalWorkspaceHome() {
     if (!transfer) return;
     transfer.setData(passageDrag, source.noteId);
     transfer.effectAllowed = paragraph === null ? 'copy' : 'copyMove';
+    setDragCard(transfer, source.text, goalColor(goal));
     setDragSource({ kind: 'passage', goalId: goal.id, source, paragraph });
   }
 
-  function endDrag() {
-    setDragSource(null);
-    setOverToday(false);
-    setTodayInsertion(undefined);
+  function setDragCard(transfer: DataTransfer, text: string, color: GoalColor) {
+    if (!surface.current) return;
+    const card = document.createElement('div');
+    card.className = 'gw-drag-card';
+    card.dataset.color = color;
+    card.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('span');
+    title.textContent = text;
+    card.append(title);
+    surface.current.append(card);
+    transfer.setDragImage(card, 18, 18);
+    requestAnimationFrame(() => card.remove());
   }
 
   function dropBeforeOrAfter(event: DragEvent, source: PlanDrag): TodayInsertion | undefined {
-    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-today-step]') : null;
-    if (target?.dataset.goal !== source.goalId || !target.dataset.todayStep) return;
+    // Keep the native drop surface still while the cards underneath it make room.
+    const target = document.elementsFromPoint(event.clientX, event.clientY).find((element): element is HTMLElement =>
+      element instanceof HTMLElement && element.matches('.gw-plan-slot, [data-today-step]') && event.currentTarget.contains(element));
+    if (target?.classList.contains('gw-plan-slot')) return todayInsertion;
+    if (target?.dataset.goal !== source.goalId || !target.dataset.todayStep) {
+      if (source.kind === 'today') return;
+      const last = todaySteps[dropSlotIndex(source.goalId, undefined) - 1];
+      return last?.owner.id === source.goalId ? { targetId: last.step.id, edge: 'after' } : undefined;
+    }
     if (source.kind === 'today' && target.dataset.todayStep === source.stepId) return;
     const bounds = target.getBoundingClientRect();
     return { targetId: target.dataset.todayStep, edge: event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after' };
+  }
+
+  function dropSlotIndex(goalId: string, anchor: TodayInsertion | undefined) {
+    if (anchor) {
+      const index = todaySteps.findIndex(({ owner, step }) => owner.id === goalId && step.id === anchor.targetId);
+      if (index >= 0) return index + (anchor.edge === 'after' ? 1 : 0);
+    }
+    const position = workspace.goals.findIndex(owner => owner.id === goalId);
+    const throughOwner = new Set(workspace.goals.slice(0, position + 1).map(owner => owner.id));
+    return todaySteps.filter(({ owner }) => throughOwner.has(owner.id)).length;
   }
 
   function moveToday(stepId: string, goalId: string, insertion: TodayInsertion) {
@@ -218,7 +267,9 @@ export default function GoalWorkspaceHome() {
     setAnnouncement('今日の順番を変更しました。');
   }
 
-  return <main className="goal-workspace" data-color={goalColor(goal)}>
+  const previewSlot = <li className="gw-plan-slot" aria-hidden="true" data-color={dragGoal && goalColor(dragGoal)} />;
+
+  return <main className="goal-workspace" data-color={goalColor(goal)} ref={surface}>
     <GoalFilesSidebar active={goal} currentNoteId={note.id} goals={workspace.goals} onOpen={openNote}
       onAddNote={createNote} onCreate={createGoal}
       onOpenSource={openSource} onAddToToday={addToToday} onDivide={divide}
@@ -256,7 +307,7 @@ export default function GoalWorkspaceHome() {
                   onDragEnd={endDrag} onClick={() => addStep(selection, true)}><ArrowUpRight size={14} />今日取り組む</button>
               </div>}
             </div>
-            <GoalNoteEditor note={note} jump={jump} cacheKey={currentNoteTab} editorCache={editorCache.current}
+            <GoalNoteEditor note={note} jump={jump} cacheKey={currentNoteTab} editorCache={editorCache.current} taskPassages={taskPassages}
               draggedParagraph={dragSource?.kind === 'passage' && dragSource.goalId === goal.id &&
                 dragSource.source.noteId === note.id ? dragSource.paragraph : null}
               onChange={({ body, softBreaks }, movedPassage) => updateGoal(current => {
@@ -307,12 +358,14 @@ export default function GoalWorkspaceHome() {
         {taskView === 'today' && <time dateTime={today}>{Number(today.slice(5, 7))}/{Number(today.slice(8, 10))}</time>}
       </div>
       {taskView === 'today' ? <section className="gw-today" aria-label="今日の一歩">
-        {todaySteps.length === 0 && <p className="gw-empty">メモの段落をここにドラッグできます。</p>}
+        {todaySteps.length === 0 && slotIndex < 0 && <p className="gw-empty">メモの段落をここにドラッグできます。</p>}
         <ol className="gw-today-list">
           {todaySteps.map(({ owner, step }, index) => {
             const isNext = owner.id === nextStep?.owner.id && step.id === nextStep?.step.id;
-            return <li key={owner.id + '/' + step.id} className="gw-today-row" data-goal={owner.id} data-today-step={step.id}
-              data-insert={owner.id === dragSource?.goalId && todayInsertion?.targetId === step.id ? todayInsertion.edge : undefined}
+            return <Fragment key={owner.id + '/' + step.id}>
+              {slotIndex === index && previewSlot}
+              <li className="gw-today-row" data-goal={owner.id} data-today-step={step.id}
+              data-drag-source={dragSource?.kind === 'today' && dragSource.goalId === owner.id && dragSource.stepId === step.id}
               data-color={goalColor(owner)} data-done={!!step.completedOn}>
               <button type="button" className="gw-check" aria-current={isNext ? 'step' : undefined}
                 aria-label={step.source.text + (step.completedOn ? 'を未完了に戻す' : 'を完了')}
@@ -329,6 +382,7 @@ export default function GoalWorkspaceHome() {
                   onDragStart={event => {
                     event.dataTransfer.setData(todayOrderDrag, step.id);
                     event.dataTransfer.effectAllowed = 'move';
+                    setDragCard(event.dataTransfer, step.source.text, goalColor(owner));
                     setDragSource({ kind: 'today', goalId: owner.id, stepId: step.id });
                   }} onDragEnd={endDrag}
                   onKeyDown={event => {
@@ -341,10 +395,13 @@ export default function GoalWorkspaceHome() {
                   }}>{step.source.text}</button>
                 <small className="gw-step-goal">{owner.title}</small>
               </div>
-            </li>;
+              </li>
+            </Fragment>;
           })}
+          {slotIndex === todaySteps.length && previewSlot}
         </ol>
       </section> : <section className="gw-all-tasks" aria-label="すべてのタスク">
+        {dragSource?.kind === 'passage' && overToday && <p className="gw-plan-slot">ここに置くと今日に追加</p>}
         {goalsWithTasks.length === 0 && <p className="gw-empty">タスクはありません。</p>}
         {goalsWithTasks.map(owner => <section key={owner.id} className="gw-task-group" data-color={goalColor(owner)}>
           <h2><span className="gw-goal-dot gw-goal-gradient" />{owner.title}</h2>

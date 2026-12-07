@@ -31,6 +31,7 @@ test('a step from a note stays linked through planning, completion and a source 
 
   await selectText(editor, first);
   await actions.getByRole('button', { name: 'ステップにする', exact: true }).click();
+  await expect(editor.locator('.gw-task-source-text')).toHaveText(first);
   await expect(path.getByRole('button', { name: first, exact: true })).toBeVisible();
   await expect(plan.getByRole('button', { name: first, exact: true })).toHaveCount(0);
 
@@ -62,6 +63,7 @@ test('a step from a note stays linked through planning, completion and a source 
   await editor.press('Control+a');
   await page.keyboard.insertText('メモを整理し直した。');
   await expect(sources.getByText('元の一節は編集済み')).toHaveCount(2);
+  await expect(editor.locator('.gw-task-source-text')).toHaveCount(0);
   await plan.getByRole('button', { name: second, exact: true }).click();
   await expect(editor).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('元の一節が見つからないため、メモを開きました。');
@@ -275,4 +277,47 @@ test('browser-style tabs keep notes open alongside the calendar and graph', asyn
   await expect(calendarTab).toHaveAttribute('aria-selected', 'true');
   await expect(graphTab).toBeVisible();
   await expect(tabs.getByRole('tab')).toHaveCount(2);
+});
+
+test('dragging a paragraph opens a card-sized slot and marks the source after dropping', async ({ page }) => {
+  await page.goto('/');
+  const editor = page.getByRole('textbox', { name: 'メモ本文' });
+  const plan = page.getByRole('region', { name: '今日の一歩' });
+  const handles = editor.getByRole('button', { name: /^段落を今日に追加/ });
+  await handles.first().click();
+  const firstTask = plan.getByRole('listitem').first();
+  const source = editor.locator('.gw-note-paragraph').nth(1);
+  const grip = await handles.nth(1).boundingBox();
+  const target = await firstTask.boundingBox();
+  if (!grip || !target) throw new Error('Missing drag source or target');
+
+  const x = target.x + 45;
+  const y = target.y + 9;
+  const start = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+  const slot = plan.locator('.gw-plan-slot');
+  async function dragToSlot() {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 12 });
+    await page.mouse.move(x + 1, y + 1);
+    await expect(slot).toBeVisible();
+  }
+
+  await dragToSlot();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(slot).toHaveCount(0);
+  await expect(plan.getByRole('listitem')).toHaveCount(1);
+  await expect(source).not.toHaveAttribute('data-task-source', 'true');
+
+  await dragToSlot();
+  await expect(source).toHaveAttribute('data-drag-source', 'true');
+  await expect(source).not.toHaveAttribute('data-task-source', 'true');
+  await page.mouse.up();
+
+  await expect(slot).toHaveCount(0);
+  await expect(firstTask).toContainText('別の人が読んでも同じ手順でテストできるようにしたい。');
+  await expect(source).toHaveAttribute('data-task-source', 'true');
+  await page.reload();
+  await expect(source).toHaveAttribute('data-task-source', 'true');
 });
