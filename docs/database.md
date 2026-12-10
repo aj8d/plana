@@ -1,6 +1,6 @@
 # PlanaのFirestore定義案
 
-メモをファイル単位で管理する同期版の設計案。Firebase AuthenticationとCloud Firestoreを使う方向で、初版の同期は本人の複数端末に限定する。本文などを端末で暗号化してから送り、すべての端末を失った場合は本人が保管した復旧コードで開き直せるようにする。ログイン方式はGoogleログインとメールアドレス＋パスワード。端末での保存方法は検討を続ける。
+メモをファイル単位で管理する同期版の設計案。Firebase AuthenticationとCloud Firestoreを使う方向で、初版の同期は本人の複数端末に限定する。本文などを端末で暗号化してから送り、すべての端末を失った場合は本人が保管した復旧コードで開き直せるようにする。メールでのログインにはFirebase Authenticationのメールリンク認証を採用する。端末での保存方法は検討を続ける。
 
 同期版では、ファイルを開いて日をまたいで書き足せる。同じ日に複数のファイルを作ることもできる。右側の作業の流れは目標ごとに持ち、未完了の作業を日をまたいで引き継ぐ。ホームのファイル単位の試作は `plana.goal-workspace.v1`、`/notebook` の日別メモと日別プランは `plana.notebook.v1` にブラウザ内で保存する。Obsidian Syncからはアカウントへのログインと暗号化データを開く手段の分け方を参照する。[Obsidian Syncのセキュリティとプライバシー](https://help.obsidian.md/sync/security)
 
@@ -19,7 +19,7 @@ users/{uid}/workspaces/personal
 └─ keyEnvelopes/{keyId}               復旧コードで開く鍵
 ```
 
-`uid` はFirebase Authenticationが発行するアカウントID。Firestoreではこのパスを所有者の境界として使う。メールアドレスはAuthentication側で管理する。`users/{uid}` は親パスとして使う。ログイン中のUIDとパスの `{uid}` をルールで照合する。
+`uid` はFirebase Authenticationが発行するアカウントID。`users/{uid}` は親パスとして使う。Firestore Security Rulesは `request.auth.uid` とパスの `{uid}` を照合する。メールアドレス・ログイン方法・メールリンクの認証コードはAuthenticationで扱う。同じFirebaseプロジェクト内で既存のUIDを維持すれば、メールリンク認証でも同じワークスペースを使い、既存の鍵エンベロープを読み出せる。Firestoreのフィールド追加やデータ移行は不要。
 
 ## E-R図
 
@@ -110,18 +110,18 @@ Firestore側から分かるのはUID、パス、コレクションごとの件�
 
 ## ログインから復旧まで
 
-1. 初回にログインした端末で、本文用の鍵と十分なランダム性を持つ復旧コードを生成する。本人がコードを保管できるようにする。
+1. Firebase Authenticationでログインを完了したら、UIDからワークスペースを探す。初回でワークスペースがまだない場合は、端末で本文用の鍵と十分なランダム性を持つ復旧コードを生成する。本人がコードを保管できるようにする。
 2. 復旧コードから導出した鍵で本文用の鍵を包み、包んだ鍵だけを `keyEnvelopes` に保存する。最初のワークスペースと鍵エンベロープは一つのトランザクションで作成する。別端末が先に作っていた場合は既存のワークスペースを開く。メモは端末で認証付き暗号化してからFirestoreへ送る。初回の設定と鍵の保存形式は初期設定ガイドに記載する。[暗号化の保存形式と初期化](firestore-setup.md#web-sdkからの初期化と復旧)
 3. 新しい端末では、まず同じFirebaseアカウントでログインし、復旧コードを入力する。端末で鍵を開いてデータを復号する。すべての端末とコードを失った場合、運営とFirebaseには本文を復号する手段がない。端末に鍵を保持する期間はローカル保存の設計で決める。
 
-一人がGoogleログインとメールアドレス＋パスワードを同じワークスペースで使う場合は、既存のFirebaseアカウントにログインしたうえで、もう一方のログイン方式を連携してUIDを保つ。[Firebaseのアカウント連携](https://firebase.google.com/docs/auth/web/account-linking)
+Googleログインを併用する場合も、既存のFirebaseアカウントにログインしたうえで認証方法を連携し、元のUIDを保つ。別のUIDでワークスペースを作ると、保存先も別になる。鍵の保護と設定の暗号化にはワークスペースのパスも使うため、別UIDへの統合が必要になった場合は復号・再暗号化を含む移行として扱う。[Firebaseのアカウント連携](https://firebase.google.com/docs/auth/web/account-linking) · [鍵と設定の暗号化](../src/crypto/prepareEncryption.ts)
 
 ## Firebaseコンソールでの操作
 
 1. [Firebaseコンソール](https://console.firebase.google.com/)で開発用プロジェクトを作成する。既存のプロジェクトを使う場合は、対象が開発用か確認する。
 2. **Firestore Database → データベースを作成**を開き、**Standard edition** と **`(default)`** を選ぶ。日本中心なら東京の `asia-northeast1` が候補。既存プロジェクトの設定によって選択が固定されている場合があるので、作成前に確認する。開始モードは**本番環境モード**を選び、クライアントからのアクセスはRulesを用意した後に開ける。[作成手順](https://firebase.google.com/docs/firestore/quickstart#create) · [ロケーション一覧](https://firebase.google.com/docs/firestore/locations)
 3. **プロジェクトの設定 → 全般 → マイアプリ**の **Web（`</>`）** でWebアプリを登録し、表示された `firebaseConfig` を控える。Hostingの設定はこの登録と別に決められる。[Webアプリの登録](https://firebase.google.com/docs/web/setup#register-app)
-4. **Authentication → ログイン方法**で、**Google** と **メール / パスワード**を有効化する。[Authenticationの設定手順](firestore-setup.md#authenticationの設定)
+4. **Authentication → ログイン方法**で、メールリンク認証を有効にする。Googleログインを併用する場合の設定も初期設定ガイドを参照する。[Authenticationの設定手順](firestore-setup.md#authenticationの設定)
 5. **Firestore Database → データ**では、アプリが書き込んだドキュメントを確認する。初回ログイン後、アプリがAuthのUIDを使ってワークスペースと復旧用の鍵を作る。タスク・目標などのコレクションは各作成処理の最初の書き込みで現れる。所有者の判定にはパスのUIDを使う。[Firestoreのデータモデル](https://firebase.google.com/docs/firestore/data-model)
 6. **Firestore Database → ルール**で、許可するパスごとに `request.auth.uid == uid` を確認し、書き込みフィールドと型、暗号文などの上限サイズを制限する。Emulator Suiteで未ログイン、本人、別UIDの読み書きを検証してから適用する。CLIのセットアップとローカル検証手順は初期設定ガイドを参照する。[Firebase初期設定とルール](firestore-setup.md) アカウント退会の実装では、Authのアカウント削除に加えてサブコレクションの削除も設計する。[Security Rules](https://firebase.google.com/docs/firestore/security/get-started) · [Firestore Emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) · [ユーザーデータの削除](https://firebase.google.com/docs/extensions/official/delete-user-data)
 
