@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+
+test('昨日の参照を選んで今日の末尾へ追加し、最後に追加した分だけ戻す', async ({ page }) => {
+  await page.goto('/prototype/handoff');
+  await expect(page.getByRole('heading', { name: '今日をひらく' })).toBeVisible();
+  const toggle = page.getByRole('button', { name: /引き継ぎの候補/ });
+  const plan = page.getByRole('region', { name: '今日の予定' });
+  const login = page.getByRole('checkbox', { name: /ログイン失敗時/ });
+  const talk = page.getByRole('checkbox', { name: /企業選び/ });
+  const ids = () => plan.getByRole('listitem').evaluateAll(rows => rows.map(row => row.getAttribute('data-task-id')));
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(login).toBeChecked();
+  await expect(talk).toBeChecked();
+  await expect(page.getByRole('checkbox')).toHaveCount(2);
+  await talk.uncheck();
+  await login.uncheck();
+  await expect(page.getByRole('button', { name: '0件を今日の予定に追加' })).toBeDisabled();
+  await login.check();
+  await page.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await expect(talk).not.toBeChecked();
+  await page.getByRole('button', { name: '1件を今日の予定に追加' }).click();
+  expect(await ids()).toEqual(['check', 'login']);
+  const added = plan.locator('[data-task-id="login"]');
+  await expect(added).toContainText('ログイン失敗時の戻り先を書く');
+  await expect(added.locator('time')).toHaveAttribute('datetime', '2026-12-18');
+  await toggle.click();
+  await expect(login).toHaveCount(0);
+  await talk.check();
+  await page.getByRole('button', { name: '1件を今日の予定に追加' }).click();
+  expect(await ids()).toEqual(['check', 'login', 'talk']);
+  await toggle.click();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  expect(await ids()).toEqual(['check', 'login']);
+  await expect(talk).toBeVisible();
+  await expect(login).toHaveCount(0);
+});
+
+test('スマホ幅で複数目標の候補を一括追加して戻せる', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/prototype/handoff/');
+  const toggle = page.getByRole('button', { name: /引き継ぎの候補/ });
+  await toggle.click();
+  await page.getByRole('button', { name: '2件を今日の予定に追加' }).click();
+  const plan = page.getByRole('listitem');
+  await expect(plan).toHaveCount(3);
+  await expect(plan.nth(1)).toContainText('卒業制作');
+  await expect(plan.nth(2)).toContainText('就活プレゼン');
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(plan).toHaveCount(1);
+  await expect(plan.first()).toContainText('タスク期限を確認する');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
