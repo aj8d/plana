@@ -9,9 +9,11 @@ const GoalWorkspaceHome = React.lazy(() => import('./GoalWorkspaceHome'));
 const NotebookHome = React.lazy(() => import('./NotebookHome'));
 const PlanningHome = React.lazy(() => import('./PlanningHome'));
 const HandoffNote = React.lazy(() => import('./HandoffNote'));
+const PaperHandoff = React.lazy(() => import('./PaperHandoff'));
 const route = window.location.pathname.replace(/\/$/, '');
 const Workspace = route === '/interaction' ? InteractionPrototype
   : route === '/prototype/handoff' ? HandoffNote
+  : route === '/prototype/paper-handoff' ? PaperHandoff
   : route === '/plan-map' ? PlanningHome
   : route === '/notebook' ? NotebookHome
   : GoalWorkspaceHome;
