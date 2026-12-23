@@ -9,6 +9,8 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+//jjjjjjjjjjj
+
 const { apiKey, authDomain, projectId, appId } = firebaseConfig;
 if (!apiKey || !authDomain || !projectId || !appId) {
   throw new Error("FirebaseのWebアプリ設定を .env.local に入力してください。");
