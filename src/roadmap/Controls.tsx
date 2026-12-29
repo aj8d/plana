@@ -26,7 +26,7 @@ export function ModeDialog({ planner, close }: { planner: ReturnType<typeof useP
     <h3>デモモード { !enabled && '・使用中' }</h3>
     <p>AIを使わず、区切り文字や「今は〜中」などの言葉を手がかりに整理します。候補はサンプルです。</p>
     <h3>ブラウザ内蔵AI {enabled && '・使用中'}</h3>
-    <p>対応する Chrome で Gemini Nano が工程を読み取り、候補を考えます。入力はこの端末で処理します。</p>
+    <p>対応する Chrome で Gemini Nano が工程を読み取り、現在地からゴールまでに抜けていそうな工程を提案します。入力はこの端末で処理します。</p>
     {!enabled && <p role="status">{progress !== null
       ? '準備中… ' + Math.round(progress * 100) + '%'
       : !availability ? '利用できるか確認しています…'
@@ -62,8 +62,14 @@ export function EditDialog({ plan, index, close, save }: { plan: Plan; index: nu
     <p>ゴールに近い順に上から並べます。ピンで現在地を選べます。</p>
     <form onSubmit={e => {
       e.preventDefault();
-      if (!invalid) save({ goal: names[0], steps: names.slice(1),
-        current: items.find(row => row.id === pin)?.text.trim() || null, finished: false });
+      if (invalid) return;
+      const current = items.find(row => row.id === pin)?.text.trim() || null;
+      const original = [plan.goal, ...plan.steps];
+      if (current === plan.current && names.length === original.length && names.every((s, i) => s === original[i])) {
+        close();
+        return;
+      }
+      save({ goal: names[0], steps: names.slice(1), current, finished: false });
     }}>
       {items.map(({ id, text }, i) => <div className="rm-edit" key={id}>
         <button type="button" aria-label={text + 'を現在地にする'} aria-pressed={pin === id}

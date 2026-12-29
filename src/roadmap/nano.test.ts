@@ -97,3 +97,44 @@ test('中断後に届いた回答は採用せずにセッションを解放す�
   expect(released).toBe(true);
   nano.destroy();
 });
+
+test('全工程を一度に渡し、現在地からゴールまでの区間だけを時系列で指定する', async () => {
+  const context = { goal: 'ゲーム公開', steps: ['テスト', '設計', '調査'], current: '設計' };
+  const valid = { gap: 1, title: '実装', reason: 'テストするゲームが必要です。' };
+  const calls: string[] = [];
+  const replies = [
+    { proposals: [null, { ...valid, gap: '1' }, { ...valid, title: 42 }, { ...valid, reason: ' ' },
+      { ...valid, title: ' 実装 ' }] },
+    { proposals: [] },
+    { proposals: valid },
+    null,
+  ];
+  host.LanguageModel = {
+    create: async () => ({
+      clone: async () => ({
+        async prompt(text: string, { responseConstraint }: { responseConstraint: object }) {
+          calls.push(text);
+          expect(responseConstraint).toMatchObject({
+            required: ['proposals'],
+            properties: { proposals: { maxItems: 3, items: { required: ['gap', 'title', 'reason'] } } },
+          });
+          return JSON.stringify(replies.shift());
+        },
+        destroy() {},
+      }),
+      destroy() {},
+    }),
+  };
+  const nano = await createNano(idle, () => {});
+  expect(await nano.review({ ...context, current: context.goal }, idle)).toEqual([]);
+  expect(await nano.review(context, idle)).toEqual([valid]);
+  expect(calls).toHaveLength(1);
+  expect(JSON.parse(calls[0].split('\n').at(-1)!)).toEqual({
+    ...context,
+    gaps: [{ gap: 0, from: 'テスト', to: 'ゲーム公開' }, { gap: 1, from: '設計', to: 'テスト' }],
+  });
+  expect(await nano.review(context, idle)).toEqual([]);
+  await expect(nano.review(context, idle)).rejects.toThrow();
+  await expect(nano.review(context, idle)).rejects.toThrow();
+  nano.destroy();
+});

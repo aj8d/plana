@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { nanoAvailability, createNano, type Nano } from './nano';
-import { demoSuggestions, demoTurn } from './demo';
-import type { Context, Turn } from './types';
+import { demoReview, demoSuggestions, demoTurn } from './demo';
+import type { Context, ReviewContext, Turn } from './types';
 
 type Availability = Awaited<ReturnType<typeof nanoAvailability>>;
 
@@ -89,7 +89,15 @@ export function usePlanner() {
     }
   }
 
+  // Review runs in the background. It must never block editing or silently substitute a demo.
+  const review = useCallback(async (ctx: ReviewContext, signal: AbortSignal) => {
+    if (!enabled) return demoReview(ctx);
+    if (!nano.current) throw new Error('内蔵AIが停止しました。');
+    return nano.current.review(ctx, signal);
+  }, [enabled]);
+
   return {
+    review,
     enabled, availability, progress, busy, notice, setNotice, start, demo, cancel,
     turn: (ctx: Context, text: string) =>
       run<Turn>(() => demoTurn(ctx, text), (model, signal) => model.turn(ctx, text, signal)),

@@ -1,11 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, Award, Check, ChevronDown, CircleHelp, Download, Flag, GraduationCap,
+  ArrowRight, Award, Check, ChevronDown, CircleHelp, Download, GraduationCap,
   Lightbulb, MapPin, Pencil, Plane, RotateCcw, Route, Send, Sparkles, Undo2,
 } from 'lucide-react';
 import { Dialog, downloadPlan, EditDialog, ModeDialog } from './Controls';
 import { demoSuggestions, needsHelp } from './demo';
 import { addTurn, blank, type Plan } from './plan';
+import { Timeline } from './Timeline';
+import { useDraft } from './useDraft';
+import { decide, type Draft, type Review } from './review';
 import { usePlanner } from './usePlanner';
 import guide from './guide.svg';
 import summit from './summit.svg';
@@ -18,10 +21,12 @@ const examples = [
   { icon: Plane, label: '旅行の計画' },
 ];
 
-function prompt(plan: Plan, suggestions: boolean): ReactNode {
+function prompt(plan: Plan, suggestions: boolean, result?: Review): ReactNode {
   const latest = plan.steps.at(-1);
   const short = (text: string) => text.length > 30 ? text.slice(0, 28) + '…' : text;
   if (plan.finished) return <>ロードマップができました！<br/>「{short(plan.current ?? plan.goal)}」から始めましょう。</>;
+  const proposal = result?.pending[0];
+  if (proposal) return <>「{short(plan.steps[proposal.gap])}」のあとに<br/>「{short(proposal.title)}」を入れませんか？</>;
   if (plan.current) return <>「{short(plan.current)}」を<br/>現在地にしますか？</>;
   if (suggestions) return plan.goal ? 'こんな工程はどうですか？' : 'こんなゴールはどうですか？';
   if (!plan.goal) return <>こんにちは！<br/>どんなことを達成したいですか？</>;
@@ -29,59 +34,18 @@ function prompt(plan: Plan, suggestions: boolean): ReactNode {
   return <>「{short(latest)}」の前に、<br/>何ができているといいですか？</>;
 }
 
-function Timeline({ plan, edit, disabled }: { plan: Plan; edit(index: number): void; disabled: boolean }) {
-  const list = useRef<HTMLOListElement>(null);
-  const [scrolled, setScrolled] = useState(false);
-  const positions = useRef(new Map<HTMLElement, number>());
-  useLayoutEffect(() => {
-    const el = list.current;
-    if (!el) return;
-    const pin = el.querySelector<HTMLElement>('[data-current=true]');
-    el.scrollTop = pin ? pin.offsetTop - el.clientHeight / 2 : el.scrollHeight;
-    const next = new Map<HTMLElement, number>();
-    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    for (const row of el.querySelectorAll('li')) {
-      const top = row.offsetTop - el.scrollTop;
-      const previous = positions.current.get(row);
-      if (animate && previous !== undefined && previous !== top) {
-        row.animate([{ transform: 'translateY(' + (previous - top) + 'px)' }, { transform: 'none' }],
-          { duration: 300, easing: 'ease-out' });
-      }
-      next.set(row, top);
-    }
-    positions.current = next;
-  }, [plan]);
-  return <ol ref={list} className="rm-timeline" aria-label="ゴールから逆算した工程"
-    data-scrolled={scrolled} onScroll={e => setScrolled(e.currentTarget.scrollTop > 38)}>
-    {[plan.goal, ...plan.steps].map((text, index) => {
-      const current = plan.current === text;
-      return <li key={text} data-current={current}>
-        <span className="rm-node">{!index ? <Flag size={21} fill="currentColor"/> :
-          current ? <MapPin size={20}/> : <span/>}</span>
-        <button disabled={disabled} onClick={() => edit(index)} aria-label={plan.finished ? undefined : text + 'を編集'}>
-          {!index && <small>ゴール{scrolled && plan.steps.length > 0 && <span>全{plan.steps.length}工程 ↑</span>}</small>}
-          <strong>{text}</strong>
-          {current && <em><MapPin size={13}/>現在地</em>}
-        </button>
-      </li>;
-    })}
-    {!plan.current && <li className="rm-next">
-      <span className="rm-node"><span/></span>
-      <span>{plan.steps.length ? 'その前に必要なことは？' : 'ゴールの前に必要なことは？'}</span>
-    </li>}
-  </ol>;
-}
-
 export default function RoadmapSetup() {
-  const [history, setHistory] = useState<Plan[]>([blank]);
-  const plan = history[history.length - 1];
   const [input, setInput] = useState('');
   const hasDraft = !!input.trim();
   const [choices, setChoices] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [editIndex, setEditIndex] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
+  const finish = useRef<HTMLButtonElement>(null);
+  const map = useRef<HTMLElement>(null);
   const planner = usePlanner();
+  const { history, setHistory, plan, result, checking, retry } = useDraft(planner);
+  const pending = result?.pending.length ?? 0;
   const { busy, enabled, notice, setNotice } = planner;
   const focus = () => requestAnimationFrame(() => field.current?.focus({ preventScroll: true }));
   const close = () => setPanel(null);
@@ -90,14 +54,22 @@ export default function RoadmapSetup() {
 
   useEffect(() => { document.title = 'ロードマップを作成 | Plana'; }, []);
 
-  function update(plans: Plan[]) {
+  function update(plans: Draft[]) {
     setHistory(plans);
     setNotice('');
     setChoices([]);
     close();
     if (!plans.at(-1)?.current) focus();
   }
-  const push = (next: Plan) => update([...history, next]);
+  const push = (next: Draft) => update([...history, next]);
+
+  function decideProposal(accept: boolean, keyboard: boolean) {
+    push(decide(plan, accept));
+    if (keyboard) requestAnimationFrame(() => {
+      const next = map.current?.querySelector<HTMLButtonElement>('.rm-actions button');
+      (next ?? finish.current)?.focus();
+    });
+  }
 
   async function suggest() {
     if (choices.length) {
@@ -150,7 +122,7 @@ export default function RoadmapSetup() {
       </header>
       <div className={'rm-guide' + (choices.length ? ' has-choices' : '')}>
         <div className="rm-speech" aria-live="polite">
-          {busy ? '考えています…' : prompt(plan, !!choices.length)}
+          {busy ? '考えています…' : checking ? <>ゴールまでの道のりを<br/>見直しています…</> : prompt(plan, !!choices.length, result)}
         </div>
         <img src={guide} alt="" className="rm-robot"/>
       </div>
@@ -160,8 +132,11 @@ export default function RoadmapSetup() {
           <button className="rm-primary" onClick={() => downloadPlan(plan)}><Download size={18}/>テキストで保存</button>
           <button onClick={() => update(history.slice(0, -1))}>確認に戻る</button>
         </> : <>
-          <button className="rm-primary" onClick={() => push({ ...plan, finished: true })}>ここを現在地にして完成<Check size={18}/></button>
-          <button onClick={() => push({ ...plan, current: null })}>もう少しさかのぼる</button>
+          <button ref={finish} className={pending || checking ? 'rm-optional' : 'rm-primary'}
+            onClick={() => push({ ...plan, review: undefined, finished: true })}>
+            {checking ? '見直しを待たずに完成' : pending ? '追加せずに完成' : 'ここを現在地にして完成'}<Check size={18}/>
+          </button>
+          <button onClick={() => push({ ...plan, review: undefined, current: null })}>もう少しさかのぼる</button>
         </>}
       </div> : <div className="rm-controls">
         {choices.length > 0 && <div className="rm-options">
@@ -196,7 +171,7 @@ export default function RoadmapSetup() {
         </form>
       </div>}
     </section>
-    <section className="rm-card rm-map" aria-label="ロードマップ">
+    <section ref={map} className="rm-card rm-map" aria-label="ロードマップ">
       <header>
         <h1><Route size={21}/>ロードマップ</h1>
         <div>
@@ -217,10 +192,17 @@ export default function RoadmapSetup() {
         </div>
         <img src={summit} alt=""/>
       </div> : <>
-        <Timeline plan={plan} edit={edit} disabled={busy || plan.finished}/>
+        <Timeline plan={plan} edit={edit} disabled={busy || plan.finished}
+          review={result} onDecide={decideProposal}/>
         <div className="rm-caption" role="status">
-          {plan.finished ? 'セットアップ完了' : plan.current ? '現在地を確認してください' :
-            plan.steps.length ? '工程は、編集ボタンで並べ替えられます。' : '複数の工程は「、」で区切って入力できます。'}
+          {plan.finished ? 'セットアップ完了'
+            : checking ? '現在地からゴールまでの工程を確認しています…'
+            : result?.failed ? <>提案を取得できませんでした。<button onClick={retry}>もう一度試す</button></>
+            : pending ? '「追加する」を選んだ提案だけが残ります。'
+            : result?.feedback ? result.feedback
+            : result ? '追加の提案はありません。'
+            : plan.current ? '現在地を確認してください'
+            : plan.steps.length ? '工程は、編集ボタンで並べ替えられます。' : '複数の工程は「、」で区切って入力できます。'}
         </div>
       </>}
     </section>
@@ -239,6 +221,8 @@ export default function RoadmapSetup() {
       <p>「設計、実装、テスト」のように取り組む順に書くと、ゴールに近い工程から上に並びます。迷ったら「候補を見る」を押してください。</p>
       <h3>3　今の自分にたどり着いたら</h3>
       <p>「今は設計中」と入力するか、「ここから始める」を選びます。鉛筆ボタンから名前や順番、現在地を変更できます。</p>
+      <h3>4　ゴールまでの道のりを見直す</h3>
+      <p>現在地を選ぶと、途中に必要そうな工程があれば点線で提案します。「追加する」か「見送る」を選べます。そのまま完成すると未選択の提案は入りません。</p>
       <p>この試作では再読み込みで内容が消えます。完成後はテキストで保存できます。</p>
       <footer><button className="rm-primary" onClick={close}><Sparkles size={16}/>続ける</button></footer>
     </Dialog>}

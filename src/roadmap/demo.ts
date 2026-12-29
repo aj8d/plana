@@ -1,4 +1,4 @@
-import type { Context, Turn } from './types';
+import type { Context, Proposal, ReviewContext, Turn } from './types';
 
 // Offline demo. Preserve free-form labels and only infer a position from an explicit cue.
 const now = /^(?:今は|現在地?は?|現状は|いまは|今ちょうど|(?:I'm |I am )?(?:currently |working on ))\s*/i;
@@ -14,6 +14,10 @@ export function needsHelp(input: string) {
 
 function positionTitle(item: string) {
   if (thisStep.test(item) || /^(?:ここから|ここなら|これなら)?(?:今すぐ|今から)?(?:できる|できます|OK)$/i.test(item)) return '';
+  // In a contrast like "設計書は大体完成してるけど、実装はまだ進んでない",
+  // keep both titles. The later update sets the current position.
+  const status = item.replace(now, '').match(/^(.+?)(?:は|が|まで)(?:もう|まだ)?(?:大体|だいたい|ほぼ|ほとんど|あまり|全然)?(?:完成して(?:い?る|います)|進んで(?:い?ない|いません))(?:けど|けれども?|が)?$/);
+  if (status) return status[1].trim();
   if (now.test(item) || progress.test(item) || ready.test(item)) {
     const title = item.replace(now, '').replace(progress, '').replace(ready, '')
       .replace(/(?:[がをはに]|まで|から|なら|の)?(?:もう|すでに|既に|今すぐ|今から|すぐに?)?(?:ほとんど|ほぼ|だいたい)?$/, '').trim();
@@ -83,4 +87,50 @@ export function demoSuggestions({ goal, steps }: Context): string[] {
   });
   const general = ['一度試してみる', '必要なものを準備する', '手順を調べる', '条件を整理する', '使える時間を確認する'];
   return [...stages.slice(next), ...general].filter(item => item !== goal && !steps.includes(item)).slice(0, 3);
+}
+
+// Sample pairs for the offline review. An unfamiliar pair needs no suggestion.
+const coding = /コーディング|実装|コードを書/;
+const testing = /(?<!コン)テスト|動作確認|動作を確認|動作チェック|検証/;
+const appDelivery = /アプリ|Webサイト|卒業制作|発表準備|リリース|本番公開/i;
+const exam = /資格|検定|受験|合格|TOEIC/i;
+const trip = /旅行|海外に行|出発|渡航|荷物.*準備|荷造り/;
+const reviewSamples = [
+  {
+    upper: appDelivery, lower: coding, covered: testing,
+    title: 'テスト', reason: '実装した機能が想定どおりに動くか確認できます。',
+  },
+  {
+    upper: testing, lower: /画面設計|設計書|UI設計|画面デザイン/i, covered: coding,
+    title: 'コーディング', reason: '設計した内容を、実際に動かして試せる形にします。',
+  },
+  {
+    upper: exam, lower: /過去問|苦手分野の復習|弱点の克服/, covered: /模擬試験|模試|本番形式/,
+    title: '模擬試験を受ける', reason: '本番の制限時間で解いて、時間配分を確かめられます。',
+  },
+  {
+    upper: exam, lower: /教材|参考書|試験範囲/, covered: /過去問|問題演習|練習問題/,
+    title: '過去問を解く', reason: 'よく出る問題と、復習が必要な分野を把握できます。',
+  },
+  {
+    upper: trip, lower: /旅程|行き先|日程/, covered: /予約|チケット|手配|航空券/,
+    title: '交通手段と宿を予約する', reason: '決めた日程に合わせて、移動と宿泊の空きを確保できます。',
+  },
+  {
+    upper: trip, lower: /予算/, covered: /旅程|旅行計画|旅行プラン|日程/,
+    title: '旅程を決める', reason: '予算に合わせて滞在日数と回る場所を決められます。',
+  },
+];
+
+export function demoReview({ goal, steps, current }: ReviewContext): Proposal[] {
+  const route = [goal, ...steps];
+  const position = route.indexOf(current);
+  const proposals: Proposal[] = [];
+  for (let gap = 0; gap < position && proposals.length < 3; gap++) {
+    const sample = reviewSamples.find(({ upper, lower, covered, title }) =>
+      upper.test(route[gap]) && lower.test(route[gap + 1]) &&
+      !route.some(step => covered.test(step)) && !proposals.some(p => p.title === title));
+    if (sample) proposals.push({ gap, title: sample.title, reason: sample.reason });
+  }
+  return proposals;
 }
