@@ -12,8 +12,10 @@ const HandoffNote = React.lazy(() => import('./HandoffNote'));
 const PaperHandoff = React.lazy(() => import('./PaperHandoff'));
 const RoadmapSetup = React.lazy(() => import('./roadmap/RoadmapSetup'));
 const NanoCheck = React.lazy(() => import('./roadmap/NanoCheck'));
+const FocusHome = React.lazy(() => import('./focus/FocusHome'));
 const route = window.location.pathname.replace(/\/$/, '');
 const Workspace = route === '/interaction' ? InteractionPrototype
+  : route === '/prototype/focus-home' ? FocusHome
   : route === '/prototype/handoff' ? HandoffNote
   : route === '/prototype/paper-handoff' ? PaperHandoff
   : route === '/prototype/ai-roadmap-setup' ? RoadmapSetup

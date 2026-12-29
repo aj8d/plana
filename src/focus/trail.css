@@ -1,0 +1,73 @@
+.ft-trail {
+  --pitch:clamp(88px,10.5svh,100px);
+  --duration:.36s;
+  width:clamp(290px,28vw,384px);
+  position:relative;
+  padding:0 4px;
+}
+.ft-heading,.ft-goal,.ft-select,.ft-step,.ft-node,.ft-end,.ft-now {display:flex; align-items:center;}
+.ft-heading {gap:3px;padding-inline:5px;}
+.ft-goal {min-width:0;gap:13px;font-weight:650;color:var(--fk-ink);font-size:15px;line-height:1.55;padding:7px;text-align:left;border-radius:10px}
+.ft-goal span,.ft-label {display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;overflow-wrap:anywhere}
+.ft-goal svg {color:var(--fk-blue)}
+.ft-goal:hover,.ft-select:hover {background:#eaf1ff}
+.ft-select {position:relative;width:32px;height:32px;flex:none;justify-content:center;border-radius:50%;color:var(--fk-muted)}
+.ft-select select {opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.ft-select:focus-within {outline:2px solid var(--fk-blue)}
+.ft-rail {
+  height:calc(5 * var(--pitch));
+  overflow-y:auto; scrollbar-width:none; scroll-snap-type:y proximity;
+  position:relative; overscroll-behavior-y:contain;
+  mask-image:linear-gradient(to bottom, transparent,black 14%,black 86%,transparent);
+}
+.ft-rail::-webkit-scrollbar {display:none}
+.ft-rail::before,.ft-rail::after {content:'';display:block;height:calc(var(--pitch)*2)}
+.ft-step {
+  height:var(--pitch);width:100%;text-align:left;position:relative;gap:16px;padding:0 5px 0 3px;
+  scroll-snap-align:center;color:#566882;font-size:15px;
+  transition:color .2s;
+}
+.ft-step::before {content:'';position:absolute;left:19.5px;top:0;bottom:0;width:1px;background:var(--fk-line)}
+.ft-step:first-child::before {top:50%}
+.ft-step:last-child::before {bottom:50%}
+.ft-node {
+  position:relative;flex:none;justify-content:center;z-index:1;background:#b0c0da;
+  width:10px;height:10px;margin:0 12px;border-radius:50%;box-shadow:0 0 0 5px #f6f9ff;color:white;
+}
+.ft-step[data-done=true] .ft-node {background:#89a1bf;width:17px;height:17px;margin-inline:8.5px}
+.ft-step[aria-current] .ft-node {
+  background:var(--fk-blue);height:34px;width:34px;margin:0;
+  box-shadow:0 0 0 6px #e0ebff,0 5px 15px #2a66d52c;
+}
+.ft-now {color:#2c63d4;line-height:1.3;font-size:12px;font-weight:650;gap:5px}
+.ft-info {min-width:0;flex:1;display:grid;gap:3px;line-height:1.5;font-weight:500}
+.ft-info small {font-size:12px;color:var(--fk-muted);font-weight:400}
+.ft-step[aria-current] .ft-info {font-size:clamp(16px,1.3vw,19px);color:var(--fk-ink);font-weight:650}
+.ft-step[aria-current] {color:var(--fk-blue)}
+.ft-step[aria-current] .ft-label {line-height:1.36}
+.ft-open {opacity:0;transition:opacity .25s}
+.ft-step:hover,.ft-step:focus-visible {color:var(--fk-blue)}
+.ft-step:hover .ft-open,.ft-step:focus-visible .ft-open {opacity:1}
+.ft-trail .ft-step:focus-visible {outline-offset:-2px;border-radius:12px}
+.ft-rail:focus-visible {outline:none;box-shadow:inset 2px 0 var(--fk-blue)}
+.ft-rail {--near:1;--far:.16}
+.ft-rail .ft-step {opacity:var(--far);transition:opacity var(--duration),color .2s}
+.ft-rail .ft-step:is([aria-current],:has(+ [aria-current]),[aria-current]+.ft-step) {opacity:var(--near)}
+.ft-trail[data-browse=true] .ft-rail,.ft-rail:not(:has([aria-current])) {--far:1}
+.ft-trail:has(.ft-rail:focus-visible) .ft-rail,.ft-rail:focus-within {--far:1}
+.ft-end {justify-content:space-between;margin-left:6px;min-height:35px}
+.ft-end span {color:var(--fk-muted);font-size:13px}
+.ft-end .fk-link {color:var(--fk-muted)}
+.ft-empty {text-align:center;display:grid;place-items:center;gap:10px;color:var(--fk-muted);font-size:14px;line-height:1.7;padding:48px 15px}
+.ft-empty h2 {font-size:17px;color:var(--fk-ink);margin:0}
+.ft-empty p {margin:0}
+@media(max-width:830px) {
+  .ft-trail {width:min(420px,100%);--pitch:86px}
+  .ft-rail {height:calc(var(--pitch)*3.45);overscroll-behavior-y:auto;mask-image:linear-gradient(transparent,black 8%,black 92%,transparent)}
+  .ft-rail::before,.ft-rail::after {height:calc(var(--pitch)*1.225)}
+  .ft-trail .ft-rail {--far:.32}
+  .ft-goal {font-size:14px}
+  .ft-step {font-size:14px}
+  .ft-empty {padding:20px 10px}
+}
+@media(pointer:coarse){.ft-select {width:44px;height:44px}.ft-trail .ft-end button {min-height:44px}}

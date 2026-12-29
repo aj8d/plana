@@ -1,0 +1,71 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const route = '/prototype/focus-home';
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+test.use({ timezoneId: 'Asia/Tokyo' });
+
+test('全体図で子タスクを作って編集し、ホームの現在地と目標の切り替えに反映する', async ({ page }) => {
+  await page.goto(route);
+  await button(page, '全体図').click();
+  const parent = 'ログイン画面の見た目を整える';
+  const addChild = button(page, parent + 'の子タスクを追加');
+  const children = page.getByRole('listitem').filter({ has: addChild }).getByRole('list');
+  const title = page.getByRole('textbox', { name: 'タスク名' });
+  await addChild.click();
+  await title.fill('余白を調整する');
+  await button(page, '追加する').click();
+  const current = children.locator('[aria-current="step"]');
+  await expect(current).toContainText('余白を調整する');
+  await button(page, '現在地へ').click();
+  await expect(current).toBeFocused();
+  await current.press('Enter');
+  const revised = '送信ボタンの余白を調整する';
+  await title.fill(revised);
+  await button(page, '保存する').click();
+  await expect(current).toContainText(revised);
+  await button(page, 'ホーム').click();
+  await expect(page.locator('[aria-current="step"]')).toContainText(revised);
+
+  await button(page, '全体図').click();
+  await button(page, '目標を追加').click();
+  await page.getByRole('textbox', { name: '目標名' }).fill('写真展を開く');
+  await button(page, '追加する').click();
+  await expect(button(page, '写真展を開くを編集')).toBeVisible();
+  await expect(addChild).toHaveCount(0);
+  await page.getByRole('combobox', { name: '表示する目標' }).selectOption({ label: '卒業制作で Plana を実演する' });
+  await expect(children).toContainText(revised);
+});
+
+test('カレンダーから追加した予定は再読み込み後も残り、予定日と完了日の両方で確認できる', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(new Date('2024-02-29T10:00:00Z'));
+  await page.goto(route);
+  await button(page, 'カレンダー').click();
+  const agenda = page.getByRole('region', { name: '選んだ日のタスク' });
+  const selected = page.getByRole('group', { name: '日付を選択' }).getByRole('button', { pressed: true });
+  await expect(agenda).toContainText('ログイン画面の見た目を整える');
+  await selected.press('ArrowRight');
+  await expect(selected).toHaveAccessibleName(/^3月1日/);
+  await expect(selected).toBeFocused();
+  await button(page, '前の月').click();
+  await page.getByRole('button', { name: /^2月28日/ }).click();
+  await button(page, '予定を追加').click();
+  await expect(page.getByLabel('予定日')).toHaveValue('2024-02-28');
+  const title = '発表資料を読み直す';
+  await page.getByRole('textbox', { name: 'タスク名' }).fill(title);
+  await button(page, '追加する').click();
+  const entry = agenda.getByRole('button', { name: title });
+  await expect(entry).toContainText('予定');
+  await page.reload();
+  await button(page, 'カレンダー').click();
+  await selected.press('ArrowLeft');
+  await entry.click();
+  await page.getByRole('checkbox', { name: 'タスクを完了' }).check();
+  await button(page, '保存する').click();
+  await expect(entry).toContainText('2月29日（木）に完了');
+  await button(page, '今日').click();
+  await expect(entry).toContainText('完了');
+  await expect(selected).toHaveAccessibleName(/^2月29日/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
