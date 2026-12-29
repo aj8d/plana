@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nanoAvailability, createNano, type Nano } from './nano';
 import { demoReview, demoSuggestions, demoTurn } from './demo';
+import { groundTurn } from './grounding';
 import type { Context, ReviewContext, Turn } from './types';
 
 type Availability = Awaited<ReturnType<typeof nanoAvailability>>;
@@ -71,15 +72,17 @@ export function usePlanner() {
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    const timeout = window.setTimeout(() => controller.abort(), 45000);
+    const fail = () => {
+      if (request.current !== controller) return;
+      demo();
+      setNotice('内蔵AIが応答できなかったため、デモに切り替えました。もう一度お試しください。');
+    };
+    const timeout = window.setTimeout(fail, 45000);
     try {
       const result = await ai(nano.current, controller.signal);
       if (!controller.signal.aborted) return result;
     } catch {
-      if (request.current === controller) {
-        demo();
-        setNotice('内蔵AIが応答できなかったため、デモに切り替えました。もう一度お試しください。');
-      }
+      fail();
     } finally {
       window.clearTimeout(timeout);
       if (request.current === controller) {
@@ -89,7 +92,7 @@ export function usePlanner() {
     }
   }
 
-  // Review runs in the background. It must never block editing or silently substitute a demo.
+  // A failed review must never silently substitute demo proposals.
   const review = useCallback(async (ctx: ReviewContext, signal: AbortSignal) => {
     if (!enabled) return demoReview(ctx);
     if (!nano.current) throw new Error('内蔵AIが停止しました。');
@@ -100,7 +103,7 @@ export function usePlanner() {
     review,
     enabled, availability, progress, busy, notice, setNotice, start, demo, cancel,
     turn: (ctx: Context, text: string) =>
-      run<Turn>(() => demoTurn(ctx, text), (model, signal) => model.turn(ctx, text, signal)),
+      run<Turn>(() => demoTurn(ctx, text), (model, signal) => model.turn(ctx, text, signal).then(turn => groundTurn(ctx, text, turn))),
     suggest: (ctx: Context) =>
       run(() => demoSuggestions(ctx), (model, signal) => model.suggest(ctx, signal)),
   };

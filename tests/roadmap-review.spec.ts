@@ -70,7 +70,7 @@ test('「候補を見る」と見直しを分け、既に含む工程は提案�
 
 // Simulate the optional Prompt API without downloading a model. The route and all
 // application logic, including response parsing and session isolation, are real.
-async function openNano(page: Page, scenario: 'several' | 'retry' | 'late') {
+async function openNano(page: Page, scenario: 'several' | 'retry' | 'late' | 'screenshot') {
   await page.addInitScript(scenario => {
     const review = { gap: 1, title: '動作テスト', reason: '発表でログインできるか確かめます。' };
     const release = { gap: 0, title: 'リハーサル', reason: '本番と同じ制限時間で通します。' };
@@ -83,12 +83,18 @@ async function openNano(page: Page, scenario: 'several' | 'retry' | 'late') {
           destroy() {},
           async prompt(text: string, options: { responseConstraint: { required: string[] }; signal: AbortSignal }) {
             if (!options.responseConstraint.required.includes('proposals')) {
-              return JSON.stringify({ goal: '卒業制作の発表', steps: ['発表準備', '実装', '設計'], current: '実装' });
+              if (scenario === 'screenshot') {
+                return JSON.stringify({ goal: 'タスク管理アプリ作成', steps: ['テスト', 'コーディング'], current: 'コーディング' });
+              }
+              return JSON.stringify({ goal: '卒業制作の発表', steps: ['設計', '実装', '発表準備'], current: '実装' });
             }
             const data = JSON.parse(text.split('\n').at(-1)!);
             const body = document.body.dataset;
             body.calls = String(++calls);
             body.roadmap = JSON.stringify(data);
+            if (scenario === 'screenshot') {
+              return JSON.stringify({ proposals: [{ ...release, title: '要件定義' }] });
+            }
             if (scenario === 'retry' && calls === 1) throw new Error('busy');
             if (scenario === 'late' && calls === 1) {
               options.signal.addEventListener('abort', () => { body.cancelled = 'yes'; });
@@ -107,7 +113,9 @@ async function openNano(page: Page, scenario: 'several' | 'retry' | 'late') {
   await page.goto(route);
   await button(page, 'デモモード').click();
   await button(page, '内蔵AIを使う').click();
-  await say(page, '卒業制作を発表したい。設計後の実装中で、発表準備も必要です。');
+  await say(page, scenario === 'screenshot'
+    ? '卒業制作でタスク管理アプリを作りたい。設計書は大体完成してるけど、コーディングはまだほとんど進んでない。'
+    : '卒業制作を発表したい。設計後の実装中で、発表準備も必要です。');
 }
 
 test('AIの見直しは一度だけ。理由と位置を表示して現在地から順に確認する', async ({ page }) => {
@@ -116,8 +124,8 @@ test('AIの見直しは一度だけ。理由と位置を表示して現在地か
   await expect(card(page)).toContainText('発表でログインできるか確かめます。');
   await expect(page.getByRole('listitem').nth(2)).toContainText('動作テスト');
   expect(await page.evaluate(() => JSON.parse(document.body.dataset.roadmap!))).toMatchObject({
-    goal: '卒業制作の発表', steps: ['発表準備', '実装', '設計'], current: '実装',
-    gaps: [{ gap: 0, from: '発表準備', to: '卒業制作の発表' }, { gap: 1, from: '実装', to: '発表準備' }],
+    goal: '卒業制作の発表', current: '実装', past: ['設計'],
+    gaps: [{ gap: 1, from: '実装', to: '発表準備' }, { gap: 0, from: '発表準備', to: '卒業制作の発表' }],
   });
   await button(page, '追加する').click();
   await expect(page.getByRole('listitem').nth(1)).toContainText('リハーサル');
@@ -139,27 +147,47 @@ test('見直し失敗でも内蔵AIのまま再試行でき、モード変更後
   await expect(steps(page)).toHaveText(['卒業制作の発表', '発表準備', '実装', '設計']);
 });
 
-for (const action of ['編集', '完成', 'やり直し']) {
-  test('見直しを待たずに' + action + 'しても遅れて届いた応答が反映されない', async ({ page }) => {
-    await openNano(page, 'late');
-    await expect(page.locator('body')).toHaveAttribute('data-calls', '1');
-    if (action === '編集') {
-      await button(page, '実装を編集').click();
-      await page.getByRole('textbox', { name: '工程2' }).fill('ログイン処理');
-      await button(page, '変更を反映').click();
-      await expect(page.getByRole('status')).toHaveText('追加の提案はありません。');
-    } else if (action === '完成') {
-      await button(page, '見直しを待たずに完成').click();
-    } else {
-      await button(page, '最初からやり直す').click();
-      await button(page, 'やり直す').click();
-    }
-    await expect(page.locator('body')).toHaveAttribute('data-cancelled', 'yes');
-    await page.evaluate(() => window.dispatchEvent(new Event('late-answer')));
-    await expect(page.locator('body')).toHaveAttribute('data-replied', 'yes');
-    await expect(card(page)).toHaveCount(0);
-    if (action === '編集') await expect(page.getByRole('listitem').nth(2)).toHaveText(/ログイン処理.*現在地/);
-    if (action === '完成') await expect(page.getByRole('status')).toHaveText('セットアップ完了');
-    if (action === 'やり直し') await expect(page.getByRole('textbox', { name: '目標' })).toBeEmpty();
-  });
-}
+test('応答が遅くても工程と提案を一度に表示する', async ({ page }) => {
+  await openNano(page, 'late');
+  await expect(page.locator('body')).toHaveAttribute('data-calls', '1');
+  await expect(page.getByText('考えています…')).toBeVisible();
+  await expect(steps(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /完成/ })).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('late-answer')));
+  await expect(steps(page)).toHaveText(['卒業制作の発表', '発表準備', '実装', '設計']);
+  await expect(card(page)).toContainText('動作テスト');
+  await expect(button(page, '追加せずに完成')).toBeEnabled();
+});
+
+test('見直しを省くと遅れて届いた応答が編集後に反映されない', async ({ page }) => {
+  await openNano(page, 'late');
+  await expect(page.locator('body')).toHaveAttribute('data-calls', '1');
+  await button(page, '見直しを省く').press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-cancelled', 'yes');
+  await button(page, '実装を編集').click();
+  await page.getByRole('textbox', { name: '工程2' }).fill('ログイン処理');
+  await button(page, '変更を反映').click();
+  await expect(page.getByRole('status')).toHaveText('追加の提案はありません。');
+  await page.evaluate(() => window.dispatchEvent(new Event('late-answer')));
+  await expect(page.locator('body')).toHaveAttribute('data-replied', 'yes');
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByRole('listitem').nth(2)).toHaveText(/ログイン処理.*現在地/);
+});
+
+test('卒業制作で未言及のテストや現在地より前の要件定義を混ぜない', async ({ page }) => {
+  await openNano(page, 'screenshot');
+  await expect(steps(page)).toHaveText(['タスク管理アプリ作成', 'コーディング', '設計書']);
+  await expect(page.getByRole('listitem').nth(1)).toContainText('現在地');
+  await expect(page.getByRole('status')).toHaveText('追加の提案はありません。');
+  await expect(card(page)).toHaveCount(0);
+});
+
+test('資格取得でも現在地より上に提案を追加する', async ({ page }) => {
+  await page.goto(route);
+  await say(page, '簿記3級に合格したい');
+  await say(page, '今は過去問の途中');
+  await expect(card(page)).toContainText('模擬試験を受ける');
+  await button(page, '追加する').click();
+  await expect(steps(page)).toHaveText(['簿記3級に合格したい', '模擬試験を受ける', '過去問']);
+  await expect(page.getByRole('listitem').nth(2)).toContainText('現在地');
+});

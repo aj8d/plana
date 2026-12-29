@@ -53,16 +53,15 @@ const reviewFields = {
     },
   },
 };
-const reviewPrompt = `確定したロードマップ全体を見て、現在地 current から目標 goal までに抜けている重要な中間工程だけを探してください。
-steps はゴールに近い順、gaps は追加できる区間です。各区間は実際に進む順に from → 追加工程 → to となります。gap の番号はそのまま使ってください。
-次の工程に進むために必要な作業や品質を確かめる工程を検討してください。既存の工程と同じ粒度で、言い換え、重複、細かい手順は省きます。
-proposals は重要な順に全体で0〜3件、同じ区間には1件まで。十分なら空配列にしてください。
-title は短い工程名、reason は目標や前後の作業に即して、その工程が役立つ理由を説明する短い一文です。`;
-const extract = `最新の発言 input から本人が述べたことだけを抽出してください。作業を補わないでください。
-goal は初回なら最終目標。既にある場合は変更しません。
-steps は今回追加する工程名だけです。目標や既存項目は含めません。なければ空配列です。
-ゴールに近いものから着手順をさかのぼります。「設計書、コーディング、テスト、発表準備かな」なら ["発表準備","テスト","コーディング","設計書"] です。
-current は本人が着手中か今すぐ始められると話した工程名です。「内部設計書はもうほとんど終わってる」なら「内部設計書」。単なる列挙など、現在地が不明なら空文字です。`;
+const reviewPrompt = `現在地 current から目標 goal までに欠けている重要な中間工程だけを探してください。
+past は現在地より前の工程です。現在地までに済ませるべき前提作業は提案しません。
+gaps は現在地からゴールへ進む順です。from を終えた後、to に進む前に必要な工程だけを提案し、区間外の作業、既存工程の言い換え、細かい手順は省きます。
+区間の gap 番号をそのまま使い、title に短い工程名、reason に前後の工程に即した具体的な理由を一文で書きます。
+proposals は全体で0〜3件、同じ区間には1件まで。必要な工程がなければ空配列を返してください。`;
+const extract = `最新の発言 input に明記された内容だけを抽出してください。工程名は原文の短い連続した部分をそのまま使い、言い換えや補完をしません。
+goal は初回なら最終目標。既存の目標は変更しません。
+入力の steps は既存の工程を実際に行う順に並べたものです。出力の steps は今回追加する工程だけを、完了済み → 現在 → 今後の順に並べます。過去の工程も残し、目標や既存工程は除きます。追加がなければ空配列です。
+current は今取り組んでいるか今すぐ始められると明記された工程名です。既存の工程ならその名前を使います。完了済みや将来の予定は選ばず、不明なら空文字を返してください。`;
 
 function title(value: unknown): string {
   if (typeof value !== 'string' || !value.trim()) throw new Error('工程名を読み取れませんでした。');
@@ -111,10 +110,12 @@ export async function createNano(signal: AbortSignal, onProgress: (fraction: num
 
   return {
     async turn({ goal, steps }, input, signal) {
-      const reply = await ask(extract + '\n' + JSON.stringify({ goal, steps, input }), turnFields, signal);
+      // Nano reads and writes chronological order. The UI keeps the goal at the top.
+      const text = extract + '\n' + JSON.stringify({ goal, steps: [...steps].reverse(), input });
+      const reply = await ask(text, turnFields, signal);
       return {
         goal: goal || title(reply.goal),
-        steps: titles(reply.steps),
+        steps: titles(reply.steps).reverse(),
         current: reply.current === null || reply.current === '' ? null : title(reply.current),
       };
     },
@@ -134,8 +135,9 @@ export async function createNano(signal: AbortSignal, onProgress: (fraction: num
       const roadmap = [goal, ...steps];
       const position = roadmap.indexOf(current);
       if (position < 1) return [];
-      const gaps = steps.slice(0, position).map((from, gap) => ({ gap, from, to: roadmap[gap] }));
-      const text = reviewPrompt + '\n' + JSON.stringify({ goal, steps, current, gaps });
+      const past = steps.slice(position).reverse();
+      const gaps = steps.slice(0, position).map((from, gap) => ({ gap, from, to: roadmap[gap] })).reverse();
+      const text = reviewPrompt + '\n' + JSON.stringify({ goal, current, past, gaps });
       const { proposals } = await ask(text, reviewFields, signal);
       if (!Array.isArray(proposals)) throw new Error('工程の提案を読み取れませんでした。');
       const results: Proposal[] = [];

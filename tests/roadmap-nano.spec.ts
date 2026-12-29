@@ -37,7 +37,7 @@ test('内蔵AI非対応時はデモのまま続けられる', async ({ page }) =
 test('明示的に内蔵AIを選択して工程と候補を取得し、デモに戻っても工程が残る', async ({ page }) => {
   await openMode(page, 'ready');
   await page.getByRole('button', { name: '内蔵AIを使う' }).click();
-  await page.getByRole('textbox').fill('卒制');
+  await page.getByRole('textbox').fill('卒業制作の発表。デモの準備');
   await page.getByRole('button', { name: '送信' }).click();
   await page.getByRole('button', { name: '候補を見る' }).click();
   await page.getByRole('button', { name: '実機で動作確認' }).click();

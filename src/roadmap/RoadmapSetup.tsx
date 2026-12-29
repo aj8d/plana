@@ -44,9 +44,10 @@ export default function RoadmapSetup() {
   const finish = useRef<HTMLButtonElement>(null);
   const map = useRef<HTMLElement>(null);
   const planner = usePlanner();
-  const { history, setHistory, plan, result, checking, retry } = useDraft(planner);
+  const { history, setHistory, plan, result, checking, retry, skip } = useDraft(planner);
   const pending = result?.pending.length ?? 0;
-  const { busy, enabled, notice, setNotice } = planner;
+  const { enabled, notice, setNotice } = planner;
+  const busy = planner.busy || checking;
   const focus = () => requestAnimationFrame(() => field.current?.focus({ preventScroll: true }));
   const close = () => setPanel(null);
   const edit = (index: number) => { setEditIndex(index); setPanel('edit'); };
@@ -122,19 +123,21 @@ export default function RoadmapSetup() {
       </header>
       <div className={'rm-guide' + (choices.length ? ' has-choices' : '')}>
         <div className="rm-speech" aria-live="polite">
-          {busy ? '考えています…' : checking ? <>ゴールまでの道のりを<br/>見直しています…</> : prompt(plan, !!choices.length, result)}
+          {busy ? '考えています…' : prompt(plan, !!choices.length, result)}
         </div>
         <img src={guide} alt="" className="rm-robot"/>
       </div>
       {notice && <div className="rm-notice" role="alert">{notice}</div>}
-      {plan.current ? <div className="rm-review">
+      {checking && plan.current ? <div className="rm-review">
+        <button onClick={skip}>見直しを省く</button>
+      </div> : plan.current ? <div className="rm-review">
         {plan.finished ? <>
           <button className="rm-primary" onClick={() => downloadPlan(plan)}><Download size={18}/>テキストで保存</button>
           <button onClick={() => update(history.slice(0, -1))}>確認に戻る</button>
         </> : <>
-          <button ref={finish} className={pending || checking ? 'rm-optional' : 'rm-primary'}
+          <button ref={finish} className={pending ? 'rm-optional' : 'rm-primary'}
             onClick={() => push({ ...plan, review: undefined, finished: true })}>
-            {checking ? '見直しを待たずに完成' : pending ? '追加せずに完成' : 'ここを現在地にして完成'}<Check size={18}/>
+            {pending ? '追加せずに完成' : 'ここを現在地にして完成'}<Check size={18}/>
           </button>
           <button onClick={() => push({ ...plan, review: undefined, current: null })}>もう少しさかのぼる</button>
         </>}
@@ -144,7 +147,8 @@ export default function RoadmapSetup() {
             onClick={() => fill(value)}>{value}<ArrowRight size={15}/></button>)}
         </div>}
         <div className="rm-quick">
-          {busy ? <button onClick={planner.cancel}>中止する</button>
+          {checking ? <button onClick={skip}>見直しを省く</button>
+            : busy ? <button onClick={planner.cancel}>中止する</button>
             : !plan.goal && !choices.length ? examples.map(({ icon: Icon, label }, i) =>
               <button key={label} disabled={hasDraft} onClick={() => fill(demoSuggestions(blank)[i])}><Icon size={16}/>{label}</button>)
             : <>
@@ -171,7 +175,7 @@ export default function RoadmapSetup() {
         </form>
       </div>}
     </section>
-    <section ref={map} className="rm-card rm-map" aria-label="ロードマップ">
+    <section ref={map} aria-busy={busy} className="rm-card rm-map" aria-label="ロードマップ">
       <header>
         <h1><Route size={21}/>ロードマップ</h1>
         <div>
@@ -187,16 +191,16 @@ export default function RoadmapSetup() {
       </header>
       {!plan.goal ? <div className="rm-empty">
         <div>
-          <h2>あなたのゴール</h2>
-          <p>対話に合わせて、ここに道のりが描かれます。</p>
+          <h2>{busy ? '道のりを整理しています' : 'あなたのゴール'}</h2>
+          <p>{busy ? '工程と提案をまとめて表示します。' : '対話に合わせて、ここに道のりが描かれます。'}</p>
         </div>
         <img src={summit} alt=""/>
       </div> : <>
         <Timeline plan={plan} edit={edit} disabled={busy || plan.finished}
-          review={result} onDecide={decideProposal}/>
+          review={checking ? undefined : result} onDecide={decideProposal}/>
         <div className="rm-caption" role="status">
           {plan.finished ? 'セットアップ完了'
-            : checking ? '現在地からゴールまでの工程を確認しています…'
+            : checking ? '工程と提案をまとめています…'
             : result?.failed ? <>提案を取得できませんでした。<button onClick={retry}>もう一度試す</button></>
             : pending ? '「追加する」を選んだ提案だけが残ります。'
             : result?.feedback ? result.feedback

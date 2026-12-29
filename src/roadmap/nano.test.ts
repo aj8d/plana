@@ -25,7 +25,7 @@ test('日本語でモデルを起動し、編集後の入力ごとに独立し�
   const calls: string[] = [];
   const responses = [
     { goal: '卒業制作', steps: [], current: '' },
-    { goal: '別の目標', steps: ['テスト', '設計'], current: '設計' },
+    { goal: '別の目標', steps: ['取材', '執筆', '校正'], current: '執筆' },
     { suggestions: ['準備', '準備', '設計', '打合せ'] },
     { goal: '卒業制作', steps: [42], current: '' },
   ];
@@ -64,10 +64,13 @@ test('日本語でモデルを起動し、編集後の入力ごとに独立し�
   const nano = await createNano(idle, n => progress.push(n));
   expect(progress).toEqual([0.6]);
   expect(await nano.turn(initial, '卒業制作', idle)).toEqual({ goal: '卒業制作', steps: [], current: null });
-  const context = { goal: 'ゲームを公開', steps: ['審査'] };
-  expect(await nano.turn(context, 'テストの前に設計、今は設計中', idle))
-    .toEqual({ goal: context.goal, steps: ['テスト', '設計'], current: '設計' });
-  expect(calls[1]).toContain('ゲームを公開');
+  const context = { goal: '本を出版する', steps: ['製本', '印刷'] };
+  const input = '取材は終わって今は執筆中。次に校正する';
+  expect(await nano.turn(context, input, idle))
+    .toEqual({ goal: context.goal, steps: ['校正', '執筆', '取材'], current: '執筆' });
+  expect(JSON.parse(calls[1].split('\n').at(-1)!)).toEqual({ goal: context.goal, steps: ['印刷', '製本'], input });
+  expect(context.steps).toEqual(['製本', '印刷']);
+  expect(calls[1]).not.toContain('テスト');
   expect(calls[1]).not.toContain('卒業制作');
   expect(await nano.suggest({ ...context, steps: ['設計'] }, idle)).toEqual(['準備', '打合せ']);
   await expect(nano.turn(initial, '未解釈', idle)).rejects.toThrow();
@@ -98,8 +101,8 @@ test('中断後に届いた回答は採用せずにセッションを解放す�
   nano.destroy();
 });
 
-test('全工程を一度に渡し、現在地からゴールまでの区間だけを時系列で指定する', async () => {
-  const context = { goal: 'ゲーム公開', steps: ['テスト', '設計', '調査'], current: '設計' };
+test('過去の工程を分け、元の区間番号を保って現在地からゴールまで順に渡す', async () => {
+  const context = { goal: 'ゲーム公開', steps: ['テスト', '設計', '調査', '企画'], current: '設計' };
   const valid = { gap: 1, title: '実装', reason: 'テストするゲームが必要です。' };
   const calls: string[] = [];
   const replies = [
@@ -130,8 +133,8 @@ test('全工程を一度に渡し、現在地からゴールまでの区間だ�
   expect(await nano.review(context, idle)).toEqual([valid]);
   expect(calls).toHaveLength(1);
   expect(JSON.parse(calls[0].split('\n').at(-1)!)).toEqual({
-    ...context,
-    gaps: [{ gap: 0, from: 'テスト', to: 'ゲーム公開' }, { gap: 1, from: '設計', to: 'テスト' }],
+    goal: context.goal, current: context.current, past: ['企画', '調査'],
+    gaps: [{ gap: 1, from: '設計', to: 'テスト' }, { gap: 0, from: 'テスト', to: 'ゲーム公開' }],
   });
   expect(await nano.review(context, idle)).toEqual([]);
   await expect(nano.review(context, idle)).rejects.toThrow();

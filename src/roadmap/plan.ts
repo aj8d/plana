@@ -5,13 +5,18 @@ export const blank: Plan = { goal: '', steps: [], current: null, finished: false
 
 export function addTurn(plan: Plan, turn: Turn): Plan {
   const goal = plan.goal || turn.goal.trim();
-  const all = new Set([goal, ...plan.steps]);
-  for (const title of turn.steps) if (title.trim()) all.add(title.trim());
+  const known = new Set([goal, ...plan.steps]);
+  const added = new Set(turn.steps.map(title => title.trim()));
   // A model can mention the current milestone only in the current field.
   const current = turn.current?.trim() || null;
-  if (current) all.add(current);
-  if (!goal || (plan.goal && all.size === plan.steps.length + 1 && !current)) return plan;
-  return { goal, steps: Array.from(all).slice(1), current, finished: false };
+  if (current) added.add(current);
+  const fresh = [...added].filter(title => title && !known.has(title));
+  if (!goal || (plan.goal && !fresh.length && !current)) return plan;
+  // In goal-first order, work after an explicit prior milestone sits above it.
+  const anchor = turn.after ? plan.steps.indexOf(turn.after) : -1;
+  const index = anchor < 0 ? plan.steps.length : anchor;
+  const steps = [...plan.steps.slice(0, index), ...fresh, ...plan.steps.slice(index)];
+  return { goal, steps, current, finished: false };
 }
 
 export function planText(plan: Plan) {
