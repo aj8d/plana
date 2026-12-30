@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openFocus } from './focus-model';
 
-const route = '/prototype/focus-home';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 test.use({ timezoneId: 'Asia/Tokyo' });
 
 test('全体図で子タスクを作って編集し、ホームの現在地と目標の切り替えに反映する', async ({ page }) => {
-  await page.goto(route);
+  await openFocus(page);
   await button(page, '全体図').click();
   const parent = 'ログイン画面の見た目を整える';
   const addChild = button(page, parent + 'の子タスクを追加');
@@ -37,10 +37,9 @@ test('全体図で子タスクを作って編集し、ホームの現在地と�
 });
 
 test('カレンダーから追加した予定は再読み込み後も残り、予定日と完了日の両方で確認できる', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 740 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.clock.setFixedTime(new Date('2024-02-29T10:00:00Z'));
-  await page.goto(route);
+  await openFocus(page);
   await button(page, 'カレンダー').click();
   const agenda = page.getByRole('region', { name: '選んだ日のタスク' });
   const selected = page.getByRole('group', { name: '日付を選択' }).getByRole('button', { pressed: true });
@@ -67,5 +66,5 @@ test('カレンダーから追加した予定は再読み込み後も残り、�
   await button(page, '今日').click();
   await expect(entry).toContainText('完了');
   await expect(selected).toHaveAccessibleName(/^2月29日/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
 });

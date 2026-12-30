@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, History, House, MessageCircleMore,
-  NotebookPen, Settings2, Undo2, Waypoints, X,
+  ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, History, House, MapPin,
+  NotebookPen, SquarePen, Settings2, Undo2, Waypoints, X,
 } from 'lucide-react';
 import { dayLabel } from './dates';
 import { Composer } from './Composer';
 import { Editor, type EditorTarget } from './Editor';
 import { CalendarView, GoalMap } from './PlanningViews';
+import { NanoSetup } from './NanoSetup';
 import { Trail } from './Trail';
 import { context, focus, moveTask, putGoal, putTask, record, removeItem } from './workspace';
-import { usePreference, useToday, useWorkspace, type Space } from './storage';
+import { useSpace, useToday, useWorkspace, type Space } from './storage';
 import type { ViewProps, Workspace } from './types';
 import './focus.css';
 
@@ -41,37 +42,14 @@ function Modal({ name, close, children }: { name: string; close: () => void; chi
   </dialog>;
 }
 
-function Waves() {
-  return <svg className="fk-waves" aria-hidden="true" viewBox="0 0 1440 420" preserveAspectRatio="none">
-    <defs>
-      <linearGradient id="fk-brush"><stop stopColor="#799fff"/><stop offset=".53" stopColor="#72c4ff"/>
-        <stop offset="1" stopColor="#a8a6fa" stopOpacity=".12"/></linearGradient>
-    </defs>
-    {Array.from({ length: 31 }, (_, i) =>
-      <path key={i} d={`M-5 ${38 + i * 7} C390 ${40 + i * 1.4}, 500 ${523 - i * 4}, 910 ${308 + i * 2} S1290 ${225 + i * 4}, 1450 ${190 + i * 6}`}
-        fill="none" stroke="url(#fk-brush)" opacity={.19 - i * .004}/>)}
-  </svg>;
-}
-
-function Speak({ onClick, hasDraft }: { onClick: () => void; hasDraft: boolean }) {
-  return <button className="fk-speak" onClick={onClick} aria-label="Planaに伝える">
-    <span className="fk-rings" aria-hidden="true">
-      <span className="fk-orb"><span className="fk-sheen"/><MessageCircleMore strokeWidth={1.65}/></span>
-    </span>
-    <span>Planaに伝える</span>
-    <small>{hasDraft ? '下書きの続きから' : '作業の報告や、これからの予定を'}</small>
-  </button>;
-}
-
 export default function FocusHome() {
-  const [space, switchSpace] = usePreference('space', 'sample', 'personal');
-  return <Desk key={space} space={space} switchSpace={switchSpace}/>;
+  const [space, switchSpace] = useSpace();
+  return <NanoSetup><Desk key={space} space={space} switchSpace={switchSpace}/></NanoSetup>;
 }
 
 function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space) => void }) {
   const today = useToday();
   const { data, commit, undo, error, blocked } = useWorkspace(space, today);
-  const [preference, setPreference] = usePreference('interpreter', 'auto', 'local');
   const [view, setView] = useState(0);
   const [panel, setPanel] = useState<Panel>(null);
   const [removing, setRemoving] = useState(false);
@@ -114,7 +92,6 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
   const showNote = () => setPanel(ctx.current?.note ? 'note' : 'reports');
 
   return <main className="fk-shell" data-view={view}>
-    {view === 0 && <Waves/>}
     <header className="fk-header">
       <div className="fk-left">
         <div className="fk-brand"><svg viewBox="0 0 32 32" width="33" height="33" aria-hidden="true">
@@ -137,14 +114,28 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
     <div className="fk-body" inert={blocked}>
       {view === 0 ? <>
         <div className="fk-stage">
-          <Speak onClick={() => setPanel('report')} hasDraft={!!draft.trim()}/>
+          <section className="fk-sheet fk-resume" aria-labelledby="fk-current">
+            <div className="fk-kicker">
+              <MapPin size={16}/>{ctx.current ? 'ここから再開' : ctx.goal ? '次の一歩' : 'はじめに'}
+              {ctx.current?.day && <time dateTime={ctx.current.day}>
+                {ctx.current.day === today ? '今日の予定' : dayLabel(ctx.current.day) + 'の予定'}
+              </time>}
+            </div>
+            <h1 id="fk-current">{ctx.current?.title ?? ctx.goal?.title ?? 'やりたいことを書いてみよう'}</h1>
+            {reminder ? <button className="fk-reminder" onClick={showNote}>
+              <span><NotebookPen size={16}/>{ctx.current?.note ? '引継ぎメモ' : '前回の報告'}<ChevronRight size={16}/></span>
+              <span>{reminder}</span>
+            </button> : <p>{ctx.current ? '途中まで進んだことや、次にやることを記録できます。'
+              : ctx.goal ? '次に取り組むことを記録すると、タスクに追加できます。'
+              : '例えば「簿記3級に合格したい。明日は過去問を解く。」と書くと、目標と予定を一緒に作れます。'}</p>}
+            <div className="fk-record">
+              <button className="fk-action" onClick={() => setPanel('report')}><SquarePen size={17}/>作業を記録する</button>
+              {draft.trim() && <span>下書きがあります</span>}
+            </div>
+          </section>
           <Trail {...actions}/>
         </div>
         <footer className="fk-foot">
-          {reminder && <button className="fk-reminder" onClick={showNote}>
-            <NotebookPen size={18}/><span>{ctx.current?.note ? '引継ぎメモ' : '前回の報告'}</span>
-            <span>{reminder}</span><ChevronRight size={15}/>
-          </button>}
           {example && <button className="fk-link" onClick={() => setPanel('space')}>自分のデータで始める<ArrowRight size={15}/></button>}
         </footer>
       </> : view === 1 ? <GoalMap {...actions}/> : <CalendarView {...actions}/>}
@@ -152,8 +143,8 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
     {notice && !panel && !error && <div className="fk-toast" role="status"><Check size={17}/>{notice}
       {undo && <button onClick={undoChange}>元に戻す</button>}
     </div>}
-    {panel === 'report' && !blocked && <Modal name="Planaに伝える" close={close}>
-      <Composer ctx={ctx} example={example} preference={preference} draft={draft} write={setDraft}
+    {panel === 'report' && !blocked && <Modal name="作業を記録する" close={close}>
+      <Composer ctx={ctx} example={example} draft={draft} write={setDraft}
         save={changes => {
           const next = record(data, draft.trim(), changes, today);
           apply(next, next.reports[0].summary.length ? '報告を反映しました' : '報告を記録しました');
@@ -184,9 +175,8 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
     </Modal>}
     {panel === 'settings' && <Modal name="設定" close={close}>
       <div className="fk-options">
-        <label><input type="checkbox" checked={preference === 'auto'} onChange={e => setPreference(e.target.checked ? 'auto' : 'local')}/>
-          Chrome の内蔵AIを使う</label>
-        <p>対応する端末では Gemini Nano が報告を整理します。オフの場合や非対応の端末では、日付や言い回しをもとに簡易解析します。</p>
+        <strong>この端末での処理と保存</strong>
+        <p>作業メモは Chrome の Gemini Nano が端末内で整理します。候補は反映前に確認できます。</p>
         <p>データはこのブラウザに保存されます。端末間の同期や外部AIへの送信はありません。</p>
         <button className="fk-link" onClick={() => setPanel('space')}>作業スペースを切り替える<ChevronRight size={16}/></button>
         {undo && <button className="fk-link" onClick={undoChange}><Undo2 size={15}/>直前の変更を元に戻す</button>}
@@ -198,7 +188,7 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
         <button className="fk-action" onClick={() => openTask(ctx.current!.id)}>タスクを開く</button></div>
     </Modal>}
     {panel === 'reports' && <Modal name="報告履歴" close={close}>
-      {!data.reports.length && <p>「Planaに伝える」で残した報告がここに並びます。</p>}
+      {!data.reports.length && <p>「作業を記録する」で残した報告がここに並びます。</p>}
       {data.reports.map(entry => <article className="fk-entry" key={entry.id}>
         <small>{entry.day}　{data.goals.filter(g => g.id === entry.goalId || g.id === entry.relatedGoalId).map(g => g.title).join('・')}</small>
         <p>{entry.text}</p>

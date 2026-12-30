@@ -6,7 +6,7 @@ import './trail.css';
 
 export function Trail({ data, today, openTask, addTask, addGoal, selectGoal, editGoal }: ViewProps) {
   const goal = data.goals.find(g => g.id === data.activeGoalId);
-  const steps = data.tasks.filter(t => t.goalId === goal?.id).reverse();
+  const steps = data.tasks.filter(t => t.goalId === goal?.id);
   const rail = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -36,7 +36,7 @@ export function Trail({ data, today, openTask, addTask, addGoal, selectGoal, edi
   }
   if (!goal) return <section className="ft-trail ft-empty">
     <Flag size={24}/><h2>最初の目標</h2>
-    <p>やりたいことを Plana に伝えると、ここに道のりが並びます。</p>
+    <p>作業を記録すると、ここにタスクが並びます。</p>
     <button className="fk-link" onClick={addGoal}><Plus size={16}/>手入力で目標を作る</button>
   </section>;
   return <section className="ft-trail" aria-label="目標と現在地" data-browse={browsing}
@@ -60,7 +60,7 @@ export function Trail({ data, today, openTask, addTask, addGoal, selectGoal, edi
       </label>}
     </div>
     {!!steps.length ? <>
-      <div ref={rail} className="ft-rail" tabIndex={0} role="region" aria-label="タスクの流れ　上が次の作業"
+      <div ref={rail} className="ft-rail" tabIndex={0} role="region" aria-label="タスクの流れ　下が次の作業"
         onPointerDown={() => setBrowsing(true)}
         onScroll={e => {
           const item = anchor.current, box = e.currentTarget;
@@ -80,7 +80,7 @@ export function Trail({ data, today, openTask, addTask, addGoal, selectGoal, edi
         }}>
         {steps.map((task, i) => {
           const current = task.id === data.currentId;
-          const isAnchor = current || (!data.currentId && !i);
+          const isAnchor = current || (!data.currentId && i === steps.length - 1);
           return <button key={task.id} ref={isAnchor ? anchor : undefined} className="ft-step"
             aria-current={current ? 'step' : undefined} data-done={!!task.doneOn}
             onClick={() => openTask(task.id)}

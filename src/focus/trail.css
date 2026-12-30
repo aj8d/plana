@@ -1,14 +1,14 @@
 .ft-trail {
   --pitch:clamp(88px,10.5svh,100px);
   --duration:.36s;
-  width:clamp(290px,28vw,384px);
+  width:clamp(328px,28vw,384px);
   position:relative;
   padding:0 4px;
 }
 .ft-heading,.ft-goal,.ft-select,.ft-step,.ft-node,.ft-end,.ft-now {display:flex; align-items:center;}
 .ft-heading {gap:3px;padding-inline:5px;}
 .ft-goal {min-width:0;gap:13px;font-weight:650;color:var(--fk-ink);font-size:15px;line-height:1.55;padding:7px;text-align:left;border-radius:10px}
-.ft-goal span,.ft-label {display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;overflow-wrap:anywhere}
+.ft-goal span,.ft-label {text-wrap:balance;display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;overflow-wrap:anywhere}
 .ft-goal svg {color:var(--fk-blue)}
 .ft-goal:hover,.ft-select:hover {background:#eaf1ff}
 .ft-select {position:relative;width:32px;height:32px;flex:none;justify-content:center;border-radius:50%;color:var(--fk-muted)}

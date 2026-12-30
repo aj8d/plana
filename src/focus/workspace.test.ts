@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { interpretLocal } from './interpret';
 import { useWorkspace } from './storage';
 import type { Workspace } from './types';
 import { context, empty, focus, moveTask, putGoal, putTask, record, removeItem, sample } from './workspace';
@@ -12,8 +11,10 @@ const tomorrow = '2027-01-01';
 test('サンプルの報告から完了と翌日の予定変更を反映し、次の作業に進む', () => {
   const before = sample(today);
   const text = 'ログイン画面の見た目はできた。明日は入力欄と送信ボタンをつなぐ。';
-  const { changes } = interpretLocal(context(before, today), text);
-  const after = record(before, text, changes, today);
+  const after = record(before, text, [
+    { kind: 'complete', taskId: before.tasks[3].id, title: before.tasks[3].title },
+    { kind: 'schedule', taskId: before.tasks[4].id, title: before.tasks[4].title, day: tomorrow },
+  ], today);
   expect(after.tasks).toHaveLength(before.tasks.length);
   expect(after.tasks[3].doneOn).toBe(today);
   expect(context(after, today).current).toEqual({ ...before.tasks[4], day: tomorrow });
@@ -36,8 +37,10 @@ test('途中経過は引継ぎメモに残し、報告だけの保存では作�
 
 test('目標とタスクを作成し、表記ゆれを含む再報告でも重複しない', () => {
   const text = '今月中に簿記3級に合格したい。明日は過去問を解く。';
-  const { changes } = interpretLocal(context(empty, today), text);
-  const created = record(empty, text, changes, today);
+  const created = record(empty, text, [
+    { kind: 'goal', title: '今月中に簿記3級に合格したい' },
+    { kind: 'task', title: '過去問を解く', day: tomorrow },
+  ], today);
   const after = record(created, text, [
     { kind: 'goal', title: '今月中に簿記３級に合格したい' },
     { kind: 'task', title: '過去問を 解く。' },
@@ -116,7 +119,10 @@ test('目標を切り替えても選んでいた現在地に戻れる', () => {
 test('既存の作業の報告と新しい目標を一緒に保存しても両方の目標から確認できる', () => {
   const before = sample(today);
   const text = '今のタスクが終わった。旅行に行きたい。';
-  const after = record(before, text, interpretLocal(context(before, today), text).changes, today);
+  const after = record(before, text, [
+    { kind: 'complete', taskId: before.tasks[3].id, title: before.tasks[3].title },
+    { kind: 'goal', title: '旅行に行きたい' },
+  ], today);
   expect(after.goals).toHaveLength(2);
   expect(after.currentId).toBe(before.tasks[4].id);
   expect(context(after, today).recent[0].text).toBe(text);

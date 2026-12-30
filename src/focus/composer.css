@@ -1,6 +1,6 @@
 .fc-report { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .fc-report p { margin: 0; }
-.fc-context, .fc-send, .fc-reply, .fc-bottom, .fc-change label { display: flex; align-items: center; gap: 8px; }
+.fc-context, .fc-send, .fc-bottom, .fc-change label { display: flex; align-items: center; gap: 8px; }
 .fc-context { font-size: 13px; color: #315db2; }
 .fc-field { border: 1px solid var(--fk-line); background: #f9fbff; padding: 14px; border-radius: 16px; }
 .fc-field:focus-within { background: white; border-color: #79a6fe; box-shadow: 0 0 0 3px #4988ff12; }
@@ -8,16 +8,15 @@
 .fk-shell .fc-field textarea:focus-visible { outline: none; }
 .fc-send, .fc-bottom { justify-content: space-between; }
 .fc-send { font-size: 12px; color: var(--fk-muted); margin-top: 6px; }
-.fc-send button { border-radius: 50%; width: 42px; height: 42px; background: var(--fk-blue); color: white; display: grid; place-items: center; }
+.fc-send button { border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; background: var(--fk-blue); color: white; display: flex; align-items: center; gap: 6px; }
 .fc-send button:enabled:hover { background: #1a53c7; }
 .fc-examples { display: grid; gap: 7px; margin-top: 4px; }
 .fc-examples p { font-size: 12px; color: var(--fk-muted); }
 .fc-examples button { width: fit-content; text-align: left; border-radius: 12px; background: #f2f6fd; color: #3e587d; font-size: 13px; padding: 8px 12px; }
 .fc-examples button:hover { background: #e6efff; color: #215ecb; }
 .fc-hint, .fc-source { font-size: 12px; color: var(--fk-muted); }
-.fc-said { justify-self: end; background: #edf4ff; padding: 11px 16px; border-radius: 16px 16px 3px 16px; max-width: 90%; max-height: 25dvh; overflow: auto; white-space: pre-wrap; }
-.fc-reply { align-items: flex-start; white-space: pre-wrap; }
-.fc-reply svg { margin-top: 2px; color: var(--fk-blue); }
+.fc-said { text-wrap: pretty; background: #f5f7fa; border-left: 3px solid #ccd6e5; padding: 12px 16px; color: #43556f; max-height: 25dvh; overflow: auto; white-space: pre-wrap; }
+.fc-reply { white-space: pre-wrap; font-size: 15px; line-height: 1.8; }
 .fc-change { border: 1px solid var(--fk-line); border-radius: 13px; padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
 .fc-change:has(:checked) { border-color: #bad3ff; }
 .fc-change label { cursor: pointer; gap: 10px; font-weight: 550; }
@@ -28,4 +27,3 @@
 .fc-patch input { min-width: 0; max-width: 100%; padding: 6px; border-radius: 7px; border: 1px solid var(--fk-line); color: var(--fk-ink); background: white; }
 .fc-source { text-align: center; }
 .fc-bottom { margin-top: 4px; }
-.fc-download { display: flex; gap: 6px; align-items: center; cursor: pointer; }

@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, Check, MapPin, MessageCircleMore, Pencil, Square } from 'lucide-react';
-import { nanoAvailability } from '../roadmap/nano';
-import { interpretLocal, interpretNano } from './interpret';
+import { ArrowLeft, ArrowRight, Check, MapPin, Pencil, Square } from 'lucide-react';
+import { interpretNano } from './interpret';
 import { dayLabel, shiftDay, validDay } from './dates';
 import type { Analysis, Change, ReportContext } from './types';
-import type { Preference } from './storage';
 import './composer.css';
 
 type Props = {
   ctx: ReportContext;
-  preference: Preference;
   example: boolean;
   draft: string;
   write: (text: string) => void;
@@ -17,29 +14,21 @@ type Props = {
 };
 const names = { goal: '新しい目標', task: 'タスクを追加', complete: '完了にする', schedule: '予定日を設定', progress: '引継ぎメモ' };
 
-export function Composer({ ctx, preference, example, draft, write, save }: Props) {
-  const [availability, setAvailability] = useState<Awaited<ReturnType<typeof nanoAvailability>>>();
+export function Composer({ ctx, example, draft, write, save }: Props) {
   const [waiting, setWaiting] = useState(false);
   const [fraction, setFraction] = useState<number>();
   const [problem, setProblem] = useState('');
   const [answer, setAnswer] = useState<Analysis & { text: string }>();
   const [picked, setPicked] = useState<boolean[]>([]);
   const [editing, setEditing] = useState<number>();
-  const [source, setSource] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
-  const auto = preference === 'auto';
-  const nano = auto && !!availability && availability !== 'unavailable';
-  const download = nano && availability !== 'available';
-  const [allowDownload, setAllowDownload] = useState(false);
-  const useModel = nano && (!download || allowDownload);
   const input = draft.trim();
 
   useEffect(() => {
-    if (auto) void nanoAvailability().then(setAvailability);
     field.current?.focus();
     return () => request.current?.abort();
-  }, [auto]);
+  }, []);
 
   function cancel() {
     request.current?.abort();
@@ -49,8 +38,8 @@ export function Composer({ ctx, preference, example, draft, write, save }: Props
     field.current?.focus();
   }
 
-  async function send(useNano: boolean) {
-    if (waiting || !input || (auto && !availability)) return;
+  async function send() {
+    if (waiting || !input) return;
     setProblem('');
     setWaiting(true);
     const controller = new AbortController();
@@ -59,17 +48,15 @@ export function Composer({ ctx, preference, example, draft, write, save }: Props
       if (request.current !== controller) return;
       cancel();
       setProblem('応答に時間がかかっています。入力内容は残っています。');
-    }, useNano && download ? 600000 : 60000);
+    }, 60000);
     try {
-      const result = useNano ? await interpretNano(ctx, input, controller.signal, setFraction) : interpretLocal(ctx, input);
+      const result = await interpretNano(ctx, input, controller.signal, setFraction);
       if (controller.signal.aborted) return;
-      if (useNano) setAvailability('available');
-      setSource(useNano ? 'Gemini Nano' : '簡易解析');
       setAnswer({ ...result, text: input });
       if (result.question) write('');
       setPicked(result.changes.map(c => c.kind !== 'goal' || !ctx.goal || result.changes.length === 1));
     } catch {
-      if (!controller.signal.aborted) setProblem('内蔵AIから回答を取得できませんでした。再送するか、簡易解析で続けられます。');
+      if (!controller.signal.aborted) setProblem('記録を整理できませんでした。入力内容は残っています。もう一度お試しください。');
     } finally {
       window.clearTimeout(timer);
       if (request.current === controller) {
@@ -98,7 +85,7 @@ export function Composer({ ctx, preference, example, draft, write, save }: Props
 
   if (answer) return <div className="fc-report">
     <div className="fc-said">{answer.text}</div>
-    <div className="fc-reply" role="status"><MessageCircleMore size={20}/><div>{answer.reply}</div></div>
+    <div className="fc-reply" role="status">{answer.reply}</div>
     {!answer.question && <>
       {!!answer.changes.length && <p className="fc-hint">チェックした変更と報告文を保存します。</p>}
       {answer.changes.map((change, index) => {
@@ -129,43 +116,36 @@ export function Composer({ ctx, preference, example, draft, write, save }: Props
     </>}
     <div className="fc-bottom">
       <button className="fk-link" onClick={() => back(false)}><ArrowLeft size={16}/>書き直す</button>
-      {answer.question ? <button className="fk-action" onClick={() => back(true)}>続けて伝える</button>
+      {answer.question ? <button className="fk-action" onClick={() => back(true)}>続けて書く</button>
         : <button className="fk-action" disabled={invalid} onClick={() => save(choices.map(c => ({ ...c, title: c.title.trim() })))}>
           <Check size={17}/>{choices.length ? '反映する' : '報告だけ保存'}</button>}
     </div>
-    <small className="fc-source">{source} ・ {answer.question ? '予定に変更はありません' : 'まだ反映していません'}</small>
+    <small className="fc-source">{answer.question ? '予定に変更はありません' : 'まだ反映していません'}</small>
   </div>;
 
-  return <form className="fc-report" onSubmit={e => { e.preventDefault(); void send(useModel); }}>
+  return <form className="fc-report" onSubmit={e => { e.preventDefault(); void send(); }}>
     <p className="fc-context"><MapPin size={15}/>{ctx.current?.title ?? ctx.goal?.title ?? '新しい目標や、今日やりたいこと'}</p>
     <div className="fc-field">
-      <textarea ref={field} rows={4} maxLength={1500} readOnly={waiting} aria-label="Planaに伝える内容"
-        placeholder="どこまで進んだ？ 次にやりたいことは？" value={draft}
+      <textarea ref={field} rows={4} maxLength={1500} readOnly={waiting} aria-label="作業メモ"
+        placeholder="進んだこと、次にやること、予定の変更など" value={draft}
         onChange={e => { write(e.target.value); setProblem(''); }}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
             e.preventDefault();
-            void send(useModel);
+            void send();
           }
         }}/>
       <div className="fc-send">
-        <span>{waiting ? '一緒に整理しています…' : 'Shift + Enter で改行'}</span>
+        <span>{waiting ? '記録を整理しています…' : 'Shift + Enter で改行'}</span>
         {waiting ? <button type="button" aria-label="中止する" onClick={cancel}><Square size={15}/></button>
-          : <button type="submit" aria-label="送信" disabled={!input || (auto && !availability)}><ArrowUp size={22}/></button>}
+          : <button type="submit" aria-label="送信" disabled={!input}>送信<ArrowRight size={16}/></button>}
       </div>
     </div>
-    {problem && <div role="alert">{problem} <button className="fk-link" type="button" onClick={() => send(false)}>簡易解析で続ける</button></div>}
-    <div className="fc-hint" role="status">{waiting && fraction !== undefined && fraction < 1
-      ? 'モデルを準備中　' + Math.round(fraction * 100) + '%'
-      : auto && !availability ? '利用状況を確認中…'
-      : download && !waiting ? <label className="fc-download">
-          <input type="checkbox" checked={allowDownload} onChange={e => setAllowDownload(e.target.checked)}/>
-          Chrome で Gemini Nano をダウンロードして使う（未選択なら簡易解析）
-        </label>
-      : download ? 'モデルを準備中…'
-      : nano ? 'Gemini Nano が端末内で整理します。'
-      : '端末内で簡易解析します。反映前に内容を確認できます。'}</div>
-    {!input && <div className="fc-examples"><p>こんなふうに伝えられます</p>
+    {problem && <div role="alert">{problem}</div>}
+    {waiting && fraction !== undefined && fraction < 1 && <div className="fc-hint" role="status">
+      準備中　{Math.round(fraction * 100)}%
+    </div>}
+    {!input && <div className="fc-examples"><p>記入例</p>
       {[...samples, '昨日どこまでやったっけ？'].map(s => <button key={s} type="button"
         onClick={() => { write(s); field.current?.focus(); }}>{s}</button>)}</div>}
   </form>;

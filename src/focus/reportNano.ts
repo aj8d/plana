@@ -67,12 +67,12 @@ function parseReply(raw: string, tasks: ReportContext['tasks']): Analysis {
   return { question: value.question, reply: value.reply.trim(), changes };
 }
 
-export async function askNano(ctx: ReportContext, text: string, signal: AbortSignal, onProgress: (n: number) => void) {
+function createSession(signal: AbortSignal, onProgress: (n: number) => void) {
   signal.throwIfAborted();
   const model = (globalThis as { LanguageModel?: PromptAPI }).LanguageModel;
   if (!model) throw new Error('内蔵AIを利用できません。');
   const languages = [{ type: 'text', languages: ['ja'] }];
-  const session = await model.create({
+  return model.create({
     expectedInputs: languages, expectedOutputs: languages, signal,
     initialPrompts: [{ role: 'system', content: instructions }],
     monitor(events) {
@@ -81,6 +81,18 @@ export async function askNano(ctx: ReportContext, text: string, signal: AbortSig
       });
     },
   });
+}
+
+// Called directly by the setup button, while Chrome still has user activation.
+// The initial session never sees workspace data or submits a prompt.
+export async function prepareNano(signal: AbortSignal, onProgress: (n: number) => void) {
+  const session = await createSession(signal, onProgress);
+  session.destroy();
+  signal.throwIfAborted();
+}
+
+export async function askNano(ctx: ReportContext, text: string, signal: AbortSignal, onProgress: (n: number) => void) {
+  const session = await createSession(signal, onProgress);
   try {
     signal.throwIfAborted();
     // A fresh session sees the active goal only. IDs stay local to Plana.

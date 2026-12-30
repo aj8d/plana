@@ -5,18 +5,17 @@ import { empty, sample } from './workspace';
 
 const prefix = 'plana.focus.v1.';
 export type Space = 'sample' | 'personal';
-export type Preference = 'auto' | 'local';
 
 function get(key: string) {
   try { return localStorage.getItem(prefix + key); }
   catch { return null; }
 }
 
-export function usePreference<T extends Space | Preference>(key: string, first: T, second: T) {
-  const [value, setValue] = useState<T>(() => get(key) === second ? second : first);
-  return [value, (next: T) => {
+export function useSpace() {
+  const [value, setValue] = useState<Space>(() => get('space') === 'personal' ? 'personal' : 'sample');
+  return [value, (next: Space) => {
     setValue(next);
-    try { localStorage.setItem(prefix + key, next); } catch { /* Keep the choice for this visit. */ }
+    try { localStorage.setItem(prefix + 'space', next); } catch { /* Keep the choice for this visit. */ }
   }] as const;
 }
 
