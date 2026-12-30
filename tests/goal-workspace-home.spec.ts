@@ -8,18 +8,18 @@ async function selectText(editor: Locator, words: string) {
       const start = part.textContent?.indexOf(text) ?? -1;
       if (start < 0) continue;
       (node as HTMLElement).focus();
-      window.getSelection()?.collapse(part, start);
+      window.getSelection()?.setBaseAndExtent(part, start, part, start + text.length);
       return;
     }
     throw new Error('Missing text: ' + text);
   }, words);
-  for (const _character of words) await editor.press('Shift+ArrowRight');
+  expect(await editor.evaluate(() => window.getSelection()?.toString())).toBe(words);
 }
 
 test('a step from a note stays linked through planning, completion and a source jump', async ({ page }) => {
   const first = 'ログインに失敗する入力例を1件書く';
   const second = '期待する結果も隣に書いてみる';
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
   const plan = page.getByRole('region', { name: '今日の一歩' });
   const tasks = page.getByRole('complementary', { name: 'タスク一覧' });
@@ -76,7 +76,7 @@ test('a step from a note stays linked through planning, completion and a source 
 });
 
 test('files open directly while both task views include other goals', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
   const files = page.getByRole('complementary', { name: '目標' });
@@ -146,7 +146,7 @@ test('files open directly while both task views include other goals', async ({ p
 });
 
 test('the sidebar creates, edits and folds goals without losing their files', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const sidebar = page.getByRole('complementary', { name: '目標' });
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
   const folder = sidebar.getByRole('button', { name: '卒業制作', exact: true });
@@ -191,7 +191,7 @@ test('the sidebar creates, edits and folds goals without losing their files', as
 });
 
 test('paragraph handles move text in the note and insert multiline tasks in today', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   await page.getByRole('button', { name: '卒業制作にメモを追加' }).click();
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
   const paragraphs = editor.locator('p');
@@ -235,7 +235,7 @@ test('paragraph handles move text in the note and insert multiline tasks in toda
 });
 
 test('the sidebar views keep the open note tabs and their edits', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const tabs = page.getByRole('tablist', { name: 'ワークスペースのタブ' });
   const fileTab = tabs.getByRole('tab', { name: 'WBSの見直し', exact: true });
   const sidebar = page.getByRole('complementary', { name: '目標' });
@@ -295,7 +295,7 @@ test('the sidebar views keep the open note tabs and their edits', async ({ page 
 });
 
 test('dragging a paragraph opens a card-sized slot and marks the source after dropping', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
   const plan = page.getByRole('region', { name: '今日の一歩' });
   const handles = editor.getByRole('button', { name: /^段落を今日に追加/ });
@@ -338,7 +338,7 @@ test('dragging a paragraph opens a card-sized slot and marks the source after dr
 });
 
 test('top search finds goals, notes and tasks and opens the matching source', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const search = page.getByRole('combobox', { name: '目標・メモ・タスクを検索' });
   const options = page.getByRole('listbox', { name: '検索結果' });
   const title = page.getByRole('textbox', { name: 'メモのタイトル' });
@@ -384,7 +384,7 @@ test('top search finds goals, notes and tasks and opens the matching source', as
 });
 
 test('today shows one compact next action and folds two completed tasks', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const editor = page.getByRole('textbox', { name: 'メモ本文' });
   const handles = editor.getByRole('button', { name: /^段落を今日に追加/ });
   const plan = page.getByRole('region', { name: '今日の一歩' });
@@ -435,7 +435,7 @@ test('the seven-day footer stays below long notes and opens the saved daily memo
       notes: { [savedDay]: '旧版で保存した日別メモ' }, goals: [], closed: [], flow: {},
     }));
   });
-  await page.goto('/');
+  await page.goto('/prototype/goal-workspace');
   const footer = page.getByRole('navigation', { name: '直近7日の日別メモ' });
   const links = footer.getByRole('link');
   await expect(links).toHaveCount(7);

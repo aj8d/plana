@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 367" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f9fcff" stop-opacity="0"/><stop offset=".5" stop-color="#e2f1ff"/><stop offset="1" stop-color="#cae4ff"/></linearGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffda85"/><stop offset="1" stop-color="#ffe6b0"/></linearGradient>
+    <linearGradient id="lit" x2=".3" y2="1"><stop stop-color="#b6defe"/><stop offset="1" stop-color="#7baef4"/></linearGradient>
+    <linearGradient id="shade" x2=".7" y2="1"><stop stop-color="#619af2"/><stop offset=".8" stop-color="#accdff"/></linearGradient>
+    <linearGradient id="hills" x2=".3" y2="1"><stop stop-color="#71a7ed"/><stop offset="1" stop-color="#4c85e4"/></linearGradient>
+    <linearGradient id="flag" x2="1" y2=".2"><stop stop-color="#2464ec"/><stop offset=".58" stop-color="#528bff"/><stop offset="1" stop-color="#2164ef"/></linearGradient>
+    <path id="pine" d="M-1 0v-7l-9 1 6-11-4 1 6-11-3 1L0-40l5 14-3-1 6 11-4-1 6 11-9-1v7Z"/>
+    <g id="grove"><use href="#pine" transform="scale(.79)"/><use href="#pine" transform="translate(12 2)"/><use href="#pine" transform="translate(23 4) scale(.6)"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h540v367H0z"/>
+  <circle cx="371" cy="131" r="48" fill="url(#sun)"/>
+  <g fill="#fff">
+    <path d="M0 89q24-23 48 0c5-39 75-49 84 0q15-11 29 7 20-2 26 10H0"/>
+    <path d="M342 152q13-12 33-10c5-16 25-18 37-11 3-36 61-54 78-13q27-14 50-4v38Z"/>
+    <path opacity=".83" d="M0 134h96q-14-11-23-8-12-18-30-11Q15 95 0 107Z"/>
+  </g>
+  <g stroke="#719cda" stroke-width="2" stroke-linecap="round"><path d="M144 51q8 0 12 5 2-7 11-9M179 77q6 0 9 4 3-6 9-7M421 64q6-2 10 4 4-6 10-5"/></g>
+  <path fill="#cfe4fb" d="m0 157 46-19 27 13 33-22 58 37 20-5 119 44 81-29 30 5 47-30 23 6 56-22v179H0"/>
+  <path fill="#bed9fa" d="m0 206 92-41 56 13 38-17 44 41 107 7 104-34 35-15 35 14 29-17v168H0"/>
+  <path d="M269 109V49" stroke="#295db9" stroke-width="4.3" stroke-linecap="round"/>
+  <path d="M271 51c19-15 34 12 58-1l-7 16 8 15c-24 12-40-14-59 0Z" fill="url(#flag)"/>
+  <path fill="url(#lit)" d="m23 307 86-79 19-6 30-38 18-4 44-47 12-4 31-30q6-6 13 0l55 55 28 16 38 42 63 44 34 52Z"/>
+  <path fill="url(#shade)" d="m271 98 59 55 28 16 39 43 63 44 34 52-222-8-36-30 51-68-25-11 15-30-16-21Z"/>
+  <path fill="#98bff7" d="m159 184 19-3 42-48-43 69-40 20Z"/>
+  <path d="m194 162 26-29 12-4 31-30q6-6 13 0l55 55 28 16 13 15-47-24 5 13-36-29-3 11-15-22-8 20-6-9-32 35 7-24-44 32 20-32Z" fill="white"/>
+  <path fill="#d8ebff" d="m271 97 60 57 28 16 13 15-47-24 5 13-36-29-3 11-15-22Z"/>
+  <path fill="#9fc5f1" d="M0 201c79 4 119 54 214 65l172 9 154-74v166H0"/>
+  <path fill="#89b5f3" d="M540 198q-57 0-142 43t-235 39L0 267v100h540"/>
+  <path fill="#75a5ef" d="M0 220q66 0 176 49t364 29v69H0Z"/>
+  <g fill="#75a5ef"><use href="#grove" transform="translate(90 250) scale(.76)"/><use href="#grove" transform="translate(69 245) scale(.6)"/></g>
+  <g fill="#6096e8"><use href="#grove" transform="translate(427 255) scale(-.84 .84)"/><use href="#grove" transform="translate(458 249) scale(-1.05 1.05)"/></g>
+  <path fill="url(#hills)" d="M540 219c-123 14-141 63-285 72-83 5-211 15-255 55v21h540Z"/>
+  <path d="M238 376c-72-43-20-58 48-70 61-11 92-42 7-57-83-13-105-26-65-53q26-19 37-38" stroke="#fbfdff" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 10"/>
+  <g fill="#447edd">
+    <use href="#grove" transform="translate(504 275) scale(-1.4 1.4)"/>
+    <use href="#grove" transform="translate(419 305) scale(-.95 .95)"/>
+    <path d="M540 255q-81 7-150 46t-93 66h243Z"/>
+  </g>
+  <g fill="#386fce">
+    <use href="#grove" transform="translate(4 290) scale(1.6)"/><use href="#grove" transform="translate(54 309) scale(1.13)"/>
+    <use href="#grove" transform="translate(99 338) scale(.8)"/>
+    <path d="M0 271c75 10 118 72 197 96H0"/>
+    <use href="#grove" transform="translate(539 323) scale(-2.2 2.2)"/><use href="#grove" transform="translate(465 342) scale(-1.4 1.4)"/>
+    <path d="M540 290c-69 10-93 40-192 77h192"/>
+  </g>
+</svg>

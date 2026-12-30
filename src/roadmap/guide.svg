@@ -1,0 +1,57 @@
+<svg viewBox="0 0 280 228" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="ceramic" cx=".42" cy=".18" r=".86">
+      <stop stop-color="#fff"/><stop offset=".44" stop-color="#f7fcff"/>
+      <stop offset=".71" stop-color="#e1edfc"/><stop offset=".91" stop-color="#bccfee"/>
+      <stop offset="1" stop-color="#e1ebff"/>
+    </radialGradient>
+    <radialGradient id="blue" cx=".34" cy=".17" r=".83">
+      <stop stop-color="#93e1ff"/><stop offset=".4" stop-color="#50a5ff"/>
+      <stop offset=".83" stop-color="#2461eb"/><stop offset="1" stop-color="#244fcd"/>
+    </radialGradient>
+    <linearGradient id="screen" x2=".24" y2="1">
+      <stop stop-color="#43638f"/><stop offset=".41" stop-color="#1c355c"/><stop offset="1" stop-color="#0a203f"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#bccfea"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="glint" x2=".22" y2="1">
+      <stop stop-color="white" stop-opacity=".45"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#4d77b9" stop-opacity=".23"/><stop offset="1" stop-color="#859fdb" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>
+    <path id="spark" d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11"/>
+    <path id="eye" d="M-4 0V-8a4.25 4.25 0 1 1 8.5 0V0a4.25 4.25 0 1 1-8.5 0"/>
+  </defs>
+  <ellipse cx="140" cy="213" rx="64" ry="9" fill="url(#shadow)"/>
+  <g fill="#66a6ff">
+    <use href="#spark" transform="translate(231 61) scale(1.07)"/>
+    <use href="#spark" transform="translate(43 137) scale(.75)"/>
+    <circle cx="218" cy="156" r="3.5" fill="#b6d7ff"/>
+    <circle cx="68" cy="44" r="3" fill="#bad7ff"/>
+    <use href="#spark" fill="#ffc650" transform="translate(46 67) scale(1.08)"/>
+    <use href="#spark" fill="#ffcf64" transform="translate(245 82) scale(.53)"/>
+  </g>
+  <g transform="rotate(-6 140 96)">
+    <path fill="url(#blue)" d="M134 48l3-22h5l3 22z"/>
+    <circle cx="140" cy="23" r="10" fill="url(#blue)"/>
+    <ellipse cx="137" cy="19" rx="3.8" ry="2.1" fill="white" opacity=".6" transform="rotate(-15 137 19)"/>
+    <g transform="rotate(10 140 154)">
+      <path d="M104 136C91 140 79 172 92 175C104 178 116 158 116 143Z" fill="url(#ceramic)"/>
+      <path d="M172 141C184 142 196 134 203 132C216 128 211 151 187 158C178 160 169 155 172 141Z" fill="url(#ceramic)"/>
+      <path d="M101 144Q102 124 140 123T179 144C177 171 162 191 140 191S102 170 101 144" fill="url(#ceramic)" stroke="#cfdff9"/>
+      <path d="M111 144Q140 159 169 144" stroke="#89a3cf" stroke-width="5" opacity=".5" fill="none" filter="url(#glow)"/>
+      <rect x="129" y="160" width="22" height="8" rx="4" fill="url(#blue)"/>
+      <rect x="134" y="162" width="12" height="2.3" rx="1" fill="#a1eaff"/>
+    </g>
+    <rect x="60" y="77" width="31" height="48" rx="15" fill="url(#blue)"/>
+    <rect x="189" y="77" width="31" height="48" rx="15" fill="url(#blue)"/>
+    <path d="M69 98C69 54 96 39 140 39S211 54 211 98C211 132 184 145 140 145S69 132 69 98Z" fill="url(#ceramic)" stroke="#d3e1fb"/>
+    <path d="M83 94C83 66 102 58 140 58S197 66 197 94C197 120 177 128 140 128S83 120 83 94Z" fill="url(#screen)" stroke="url(#rim)" stroke-width="4"/>
+    <path d="M90 92Q86 63 137 64Q111 71 90 92" fill="url(#glint)"/>
+    <g fill="#56dfff" filter="url(#glow)"><use href="#eye" x="116" y="96"/><use href="#eye" x="164" y="96"/></g>
+    <g fill="#91f4ff"><use href="#eye" x="116" y="96"/><use href="#eye" x="164" y="96"/></g>
+    <path d="M134 98q6 7 12 0" stroke="#a0eeff" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <g fill="#ffadc6" opacity=".92"><ellipse cx="106" cy="104" rx="6" ry="2.8"/><ellipse cx="174" cy="104" rx="6" ry="2.8"/></g>
+  </g>
+</svg>

@@ -1,0 +1,54 @@
+.nano-check {
+  min-height: 100vh; padding: clamp(16px, 5vw, 64px) 16px;
+  color: #1c2b48; background: #f2f5fa;
+  font: 15px/1.75 "Inter", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+  overflow-wrap: anywhere;
+}
+.nano-check article {
+  max-width: 760px; margin: auto; padding: clamp(20px, 5vw, 48px);
+  background: white; border: 1px solid #e2e9f3; border-radius: 24px; box-shadow: 0 8px 32px #324d7610;
+}
+.nano-check header, .nc-tools, .nano-check button, .nano-check summary {
+  display: flex; align-items: center; gap: 10px;
+}
+.nano-check header { color: #215fdb; font-weight: 700; font-size: 18px; }
+.nano-check header span { color: #516583; font-size: 13px; font-weight: 500; }
+.nano-check h1 { font-size: clamp(21px, 5vw, 30px); letter-spacing: -.02em; margin: 20px 0 8px; color: inherit; }
+.nano-check h2 { font-size: 16px; margin: 28px 0 10px; }
+.nano-check p { margin: 0; color: #495e7d; }
+.nc-tools { margin: 22px 0 10px; flex-wrap: wrap; }
+.nano-check button {
+  padding: 10px 18px; border: 0; border-radius: 10px; cursor: pointer;
+  color: #fff; background: #2864e6; font-size: 14px; font-weight: 600;
+}
+.nano-check button:disabled { opacity: .55; cursor: default; }
+.nano-check button:enabled:hover { background: #164cbe; }
+.nano-check button.nc-save { color: #2257be; background: #edf3ff; }
+.nano-check button.nc-save:hover { background: #dde8ff; }
+.nano-check :focus-visible { outline: 2px solid #3478fa; outline-offset: 3px; }
+.nano-check [role=status], .nano-check footer { font-size: 13px; color: #566886; }
+.nc-scores {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 16px 8px;
+  margin-top: 24px; background: #eff5ff; color: #425d88; border-radius: 14px; text-align: center; font-size: 12px;
+}
+.nc-scores strong { display: block; font-size: 20px; color: #2257be; font-variant-numeric: tabular-nums; }
+.nano-check details { border-top: 1px solid #dce4ef; }
+.nano-check summary { list-style: none; font-weight: 600; cursor: pointer; padding: 14px 0; }
+.nano-check summary::-webkit-details-marker { display: none; }
+.nc-num { font-size: 13px; font-variant-numeric: tabular-nums; color: #3864b7; }
+.nano-check summary svg { margin-left: auto; color: #5a7092; }
+.nano-check summary small { color: #415e8d; font-size: 12px; flex-shrink: 0; font-weight: 500; }
+.nano-check details[open] summary svg { transform: rotate(180deg); }
+.nano-check details > div { padding: 0 0 18px; font-size: 14px; }
+.nano-check dl { margin: 12px 0 0; padding: 14px 16px; border-radius: 12px; background: #f5f8fd; }
+.nano-check dl div { display: grid; grid-template-columns: 8em 1fr; gap: 10px; }
+.nano-check dl div + div { margin-top: 8px; }
+.nano-check dt { font-size: 13px; color: #516583; }
+.nano-check dd { margin: 0; }
+.nano-check footer { margin-top: 16px; }
+@media (max-width: 530px) {
+  .nano-check dl div { display: block; }
+  .nano-check dt { font-weight: 700; }
+  .nano-check summary { gap: 7px; font-size: 14px; }
+  .nano-check .nc-scores { font-size: 11px; }
+}
