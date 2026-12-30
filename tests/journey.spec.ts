@@ -114,6 +114,37 @@ test('卒制の計画を細分化して開始し、報告から年明けに同�
   });
 });
 
+test('目標を一番上に置き、並べ替え後も現在地と下の工程を作業順に登録する', async ({ page }) => {
+  await open(page);
+  const map = page.getByRole('region', { name: 'ロードマップ' });
+  const rows = map.getByRole('listitem');
+  await expect(rows.first()).toContainText('Planaを作る');
+  await expect(rows.nth(1).getByRole('textbox')).toHaveValue('発表準備');
+  await expect(rows.nth(2).getByRole('button', { name: 'テストを追加' })).toBeVisible();
+  await expect(rows.nth(3).getByRole('radio', { name: 'コーディングを現在地にする' })).toBeChecked();
+  await expect(rows.last().getByRole('textbox')).toHaveValue('設計書');
+  await expect(button(page, '発表準備を上へ')).toBeDisabled();
+  await expect(button(page, '設計書を下へ')).toBeDisabled();
+
+  await button(page, 'テストを追加').click();
+  await button(page, '発表準備を下へ').click();
+  await expect(rows.nth(1).getByRole('textbox')).toHaveValue('テスト');
+  await button(page, 'コーディングを上へ').click();
+  await expect(rows.nth(2).getByRole('radio', { name: 'コーディングを現在地にする' })).toBeChecked();
+  await button(page, '工程を追加').click();
+  await field(page, '工程5').fill('発表');
+  await expect(rows.nth(1).getByRole('textbox')).toHaveValue('発表');
+  await page.getByRole('checkbox', { name: '現在地より下の2件を今日付で完了にする' }).check();
+  await button(page, '今日の作業を決める').click();
+  await expect(field(page, '今日の作業')).toHaveValue('コーディング');
+  await button(page, 'この予定で始める').click();
+  await expect(page.getByRole('heading', { name: 'コーディング' })).toBeVisible();
+  const data = await saved(page);
+  expect(data.tasks.map(t => t.title)).toEqual(['設計書', '発表準備', 'コーディング', 'テスト', '発表']);
+  expect(data.tasks.map(t => t.doneOn)).toEqual(['2026-12-31', '2026-12-31', null, null, null]);
+  expect(data.currentId).toBe(data.tasks[2].id);
+});
+
 test('読取に失敗しても入力を再送でき、採用しなかった提案や重複タスクを作らない', async ({ page }) => {
   await open(page, true);
   await expect(page.getByRole('alert')).toContainText('処理が中断');

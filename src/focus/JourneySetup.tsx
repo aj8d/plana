@@ -42,35 +42,39 @@ function Roadmap({ draft, current, change }: {
     update(labels, current === i ? i + by : current === i + by ? i : current);
   }
   return <section aria-label="ロードマップ" className="js-map">
-    <h2><Route size={18}/> ロードマップ</h2>
+    <div className="js-map-heading">
+      <h2><Route size={18}/> ロードマップ</h2>
+      <button type="button" onClick={() => update([...steps, ''], current === -1 ? steps.length : current)}>
+        <Plus size={15}/>工程を追加</button>
+    </div>
     <p>{steps.length ? '今日取り組む工程を選んでください。名前や順番も変更できます。'
       : '目標の前に何ができている必要がありますか？　今日の作業から始めても大丈夫です。'}</p>
     <ol>
-      {steps.map((step, i) => {
-        const proposal = proposals.find(p => p.gap === steps.length - i - 1);
+      <li className="js-goal"><Flag size={17}/>{draft.goal || '目標'}</li>
+      {[...steps].reverse().map((step, gap) => {
+        // The display and proposals count from the goal. Edits use chronological indices.
+        const i = steps.length - 1 - gap;
+        const proposal = proposals.find(p => p.gap === gap);
         return <Fragment key={i}>
-          <li className="js-step" data-current={current === i}>
-            <input type="radio" name="current" checked={current === i} aria-label={step + 'を現在地にする'}
-              onChange={() => change({ ...draft, proposals: [] }, i)}/>
-            <input type="text" aria-label={'工程' + (i + 1)} value={step} autoFocus={!step} placeholder="工程を入力"
-              onChange={e => update(steps.map((s, j) => j === i ? e.target.value : s), current)}/>
-            {current === i && <small>現在地</small>}
-            <button type="button" aria-label={step + 'を上へ'} disabled={!i} onClick={() => move(i, -1)}><ArrowUp size={15}/></button>
-            <button type="button" aria-label={step + 'を下へ'} disabled={i === steps.length - 1} onClick={() => move(i, 1)}><ArrowDown size={15}/></button>
-            <button type="button" aria-label={step + 'を外す'} onClick={() => update(steps.filter((_, j) => i !== j),
-              current === i ? -1 : current > i ? current - 1 : current)}><X size={15}/></button>
-          </li>
           {proposal && <li className="js-suggestion">
             <strong>{proposal.title}</strong><p>{proposal.reason}</p>
             <button type="button" aria-label={proposal.title + 'を追加'}
               onClick={() => change(acceptProposal(draft, proposal.gap), current)}><Plus size={14}/>追加する</button>
             <button type="button" onClick={() => change({ ...draft, proposals: proposals.filter(p => p !== proposal) }, current)}>見送る</button>
           </li>}
+          <li className="js-step" data-current={current === i}>
+            <input type="radio" name="current" checked={current === i} aria-label={step + 'を現在地にする'}
+              onChange={() => change({ ...draft, proposals: [] }, i)}/>
+            <input type="text" aria-label={'工程' + (i + 1)} value={step} autoFocus={!step} placeholder="工程を入力"
+              onChange={e => update(steps.map((s, j) => j === i ? e.target.value : s), current)}/>
+            {current === i && <small>現在地</small>}
+            <button type="button" aria-label={step + 'を上へ'} disabled={i === steps.length - 1} onClick={() => move(i, 1)}><ArrowUp size={15}/></button>
+            <button type="button" aria-label={step + 'を下へ'} disabled={i === 0} onClick={() => move(i, -1)}><ArrowDown size={15}/></button>
+            <button type="button" aria-label={step + 'を外す'} onClick={() => update(steps.filter((_, j) => i !== j),
+              current === i ? -1 : current > i ? current - 1 : current)}><X size={15}/></button>
+          </li>
         </Fragment>;
       })}
-      <li className="js-plus"><button type="button" onClick={() => update([...steps, ''], current === -1 ? steps.length : current)}>
-        <Plus size={15}/>工程を追加</button></li>
-      <li className="js-goal"><Flag size={17}/>{draft.goal || '目標'}</li>
     </ol>
     {draft.reviewFailed && <p role="status">追加の提案は取得できませんでした。読み取った工程で続けられます。</p>}
   </section>;
@@ -220,7 +224,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
               }
             }}/>
         </> : stage === 1 ? <>
-          <p>目標と今の位置を確認しましょう。工程は上から順に進みます。</p>
+          <p>ロードマップは下から上へ、目標に向かって進みます。</p>
           <label className="js-field">目標名
             <input value={draft.goal} maxLength={160} onChange={e => setDraft({ ...draft, goal: e.target.value })}/>
           </label>
@@ -230,7 +234,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
           </label>
           {input && <details className="js-original"><summary>最初に書いたこと</summary><p>{input}</p></details>}
           {current > 0 && <label className="js-done"><input type="checkbox" checked={closeEarlier}
-            onChange={e => setCloseEarlier(e.target.checked)}/>現在地より前の{current}件を今日付で完了にする</label>}
+            onChange={e => setCloseEarlier(e.target.checked)}/>現在地より下の{current}件を今日付で完了にする</label>}
           {duplicate && <p role="alert">同じ名前の目標があります。名前を変えるか、戻って登録済みの目標を選んでください。</p>}
           {repeated && <p role="alert">同じ名前の工程があります。名前を変えるか、一つにまとめてください。</p>}
           {!!draft.steps.length && current === -1 && <p role="status">工程の左側の丸を選ぶと、現在地を決められます。</p>}
