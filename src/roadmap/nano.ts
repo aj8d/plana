@@ -63,14 +63,18 @@ goal は初回なら最終目標。既存の目標は変更しません。
 入力の steps は既存の工程を実際に行う順に並べたものです。出力の steps は今回追加する工程だけを、完了済み → 現在 → 今後の順に並べます。過去の工程も残し、目標や既存工程は除きます。追加がなければ空配列です。
 current は今取り組んでいるか今すぐ始められると明記された工程名です。既存の工程ならその名前を使います。完了済みや将来の予定は選ばず、不明なら空文字を返してください。`;
 
+export class NanoReplyError extends Error {}
+
 function title(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) throw new Error('工程名を読み取れませんでした。');
+  if (typeof value !== 'string' || !value.trim()) throw new NanoReplyError('工程名を読み取れませんでした。');
   return value.trim();
 }
 
 function titles(value: unknown): string[] {
-  if (!Array.isArray(value)) throw new Error('工程の一覧を読み取れませんでした。');
-  return value.map(title);
+  if (!Array.isArray(value) || !value.every(item => typeof item === 'string')) {
+    throw new NanoReplyError('工程の一覧を読み取れませんでした。');
+  }
+  return value.map(item => item.trim()).filter(Boolean);
 }
 
 export async function createNano(signal: AbortSignal, onProgress: (fraction: number) => void): Promise<Nano> {
@@ -101,7 +105,7 @@ export async function createNano(signal: AbortSignal, onProgress: (fraction: num
       const raw = await session.prompt(text, { signal, responseConstraint });
       signal.throwIfAborted();
       const reply = JSON.parse(raw);
-      if (!reply || typeof reply !== 'object' || Array.isArray(reply)) throw new Error('応答を読み取れませんでした。');
+      if (!reply || typeof reply !== 'object' || Array.isArray(reply)) throw new NanoReplyError('応答を読み取れませんでした。');
       return reply as Record<string, unknown>;
     } finally {
       session.destroy();
@@ -116,7 +120,8 @@ export async function createNano(signal: AbortSignal, onProgress: (fraction: num
       return {
         goal: goal || title(reply.goal),
         steps: titles(reply.steps).reverse(),
-        current: reply.current === null || reply.current === '' ? null : title(reply.current),
+        current: reply.current === null || (typeof reply.current === 'string' && !reply.current.trim())
+          ? null : title(reply.current),
       };
     },
     async suggest({ goal, steps }, signal) {

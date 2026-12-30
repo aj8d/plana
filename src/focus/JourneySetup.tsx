@@ -8,7 +8,9 @@ import { Brand } from './Brand';
 import { dayLabel } from './dates';
 import { periodAt, periodLabel, periods, type Period } from './daily';
 import { acceptProposal, sameTitle, type FirstDay } from './journey';
-import { planRoadmap, suggestStep, type RoadmapDraft } from './setupNano';
+import { NanoReplyError, nanoAvailability } from '../roadmap/nano';
+import { NanoSetup } from './NanoSetup';
+import { NanoStartError, planRoadmap, suggestStep, type RoadmapDraft } from './setupNano';
 import type { Goal } from './types';
 import './journey.css';
 
@@ -90,6 +92,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
   const [target, setTarget] = useState('');
   const [idea, setIdea] = useState<{action: string; target: string}>();
   const [problem, setProblem] = useState('');
+  const [recovery, setRecovery] = useState<'offer' | 'checking'>();
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -103,10 +106,12 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
   const matchesOther = draft.steps.some((s, i) => current !== i && sameTitle(s, action));
 
   useEffect(() => () => request.current?.abort(), []);
-  useEffect(() => { if (stage) heading.current?.focus(); else text.current?.focus(); }, [stage]);
+  const checkingNano = recovery === 'checking';
+  useEffect(() => { if (stage) heading.current?.focus(); else text.current?.focus(); }, [stage, checkingNano]);
 
   function go(next: number) {
     setProblem('');
+    setRecovery(undefined);
     setIdea(undefined);
     setStage(next);
   }
@@ -120,6 +125,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
     const controller = new AbortController();
     request.current = controller;
     setProblem('');
+    setRecovery(undefined);
     setBusy(true);
     const timer = window.setTimeout(() => {
       if (request.current === controller) {
@@ -143,8 +149,24 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
         }, controller.signal);
         if (!controller.signal.aborted) setIdea(suggestion);
       }
-    } catch {
-      if (!controller.signal.aborted) setProblem('整理できませんでした。入力は残っています。もう一度お試しください。');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      // Chrome may evict the model while the form is open. Probe without
+      // downloading and keep the draft in this component during recovery.
+      const availability = await nanoAvailability();
+      if (controller.signal.aborted) return;
+      if (availability !== 'available') {
+        setProblem(availability === 'unavailable'
+          ? 'Chrome で Gemini Nano を利用できません。入力は残っています。'
+          : 'Gemini Nano の準備が必要です。入力は残っています。');
+        setRecovery('offer');
+      } else {
+        const reason = error instanceof NanoStartError ? error.message
+          : error instanceof SyntaxError || error instanceof NanoReplyError
+            ? 'Gemini Nano の回答を読み取れませんでした。'
+            : 'Gemini Nano の処理が中断されました。';
+        setProblem(reason + '入力は残っています。もう一度お試しください。');
+      }
     } finally {
       window.clearTimeout(timer);
       if (request.current === controller) {
@@ -166,6 +188,11 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
     }
   }
 
+  if (checkingNano) return <NanoSetup onReturn={ready => {
+    setRecovery(ready ? undefined : 'offer');
+    if (ready) setProblem('');
+  }}/>;
+
   return <main className="fk-shell js-setup" data-stage={stage}>
     <header className="fk-header">
       <Brand/>
@@ -186,7 +213,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
           <p>やりたいことを、自分の言葉で。<br/>進んでいるところもあれば、一緒に教えてください。</p>
           <textarea ref={text} aria-label="目標と今の状況" className="js-story" value={input} maxLength={1200} readOnly={busy}
             placeholder="卒業制作で、タスク管理アプリを作りたい。今は…" rows={4}
-            onChange={e => { setInput(e.target.value); setProblem(''); }}
+            onChange={e => { setInput(e.target.value); setProblem(''); setRecovery(undefined); }}
             onKeyDown={e => {
               if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault(); submit();
@@ -238,6 +265,9 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
           </fieldset>
         </>}
         {problem && <p role="alert">{problem}</p>}
+        {recovery === 'offer' && <button type="button" onClick={() => setRecovery('checking')}>
+          Gemini Nano の利用状況を確認する
+        </button>}
         <div className="js-actions">
           {busy ? <>
             <span role="status"><LoaderCircle size={17}/>{stage ? '小さな作業を考えています…' : '工程と提案を整理しています…'}</span>

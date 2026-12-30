@@ -1,4 +1,4 @@
-import { createNano } from '../roadmap/nano';
+import { createNano, NanoReplyError } from '../roadmap/nano';
 import { checkProposals } from '../roadmap/review';
 import type { Proposal } from '../roadmap/types';
 import { createSession } from './reportNano';
@@ -13,8 +13,13 @@ export type RoadmapDraft = {
 
 const key = (text: string) => text.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
 
+export class NanoStartError extends Error {}
+
 export async function planRoadmap(input: string, signal: AbortSignal): Promise<RoadmapDraft> {
-  const model = await createNano(signal, () => {});
+  const model = await createNano(signal, () => {}).catch(cause => {
+    signal.throwIfAborted();
+    throw new NanoStartError('Gemini Nano を起動できませんでした。', { cause });
+  });
   try {
     const turn = await model.turn({ goal: '', steps: [] }, input, signal);
     // The roadmap API returns goal-first steps. Keep the model's wording even
@@ -72,7 +77,7 @@ export async function suggestStep({ goal, purpose, current, input }: StepContext
     const action = typeof value?.action === 'string' ? value.action.trim() : '';
     const target = typeof value?.target === 'string' ? value.target.trim() : '';
     if (!action || !target || action.length > 120 || target.length > 240 || /[\r\n]/.test(action)) {
-      throw new Error('今日の作業と到達点を読み取れませんでした。');
+      throw new NanoReplyError('今日の作業と到達点を読み取れませんでした。');
     }
     return { action, target };
   } finally {

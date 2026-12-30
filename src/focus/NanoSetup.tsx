@@ -5,7 +5,7 @@ import { prepareNano } from './reportNano';
 
 type State = Awaited<ReturnType<typeof nanoAvailability>> | 'checking' | 'preparing' | 'failed';
 
-export function NanoSetup({ children }: { children: ReactNode }) {
+export function NanoSetup({ children, onReturn }: { children?: ReactNode; onReturn?: (ready: boolean) => void }) {
   const [state, setState] = useState<State>('checking');
   const [fraction, setFraction] = useState<number>();
   const running = useRef<AbortController | null>(null);
@@ -27,6 +27,9 @@ export function NanoSetup({ children }: { children: ReactNode }) {
   }, [state]);
 
   useEffect(() => () => running.current?.abort(), []);
+  useEffect(() => {
+    if (state === 'available') onReturn?.(true);
+  }, [state, onReturn]);
 
   async function prepare() {
     if (running.current) return;
@@ -61,12 +64,14 @@ export function NanoSetup({ children }: { children: ReactNode }) {
       <h1 id="fk-setup-title">{state === 'checking' ? '準備状況を確認中…'
         : unsupported ? 'この環境では開始できません'
         : state === 'failed' ? '準備が完了しませんでした'
-        : waiting || state === 'downloading' ? '作業環境を準備しています' : '初回の準備'}</h1>
+        : waiting || state === 'downloading' ? '作業環境を準備しています' : onReturn ? 'Gemini Nano の再準備' : '初回の準備'}</h1>
       {state !== 'checking' && <>
+        {onReturn && <p>入力は残っています。準備ができると入力画面に戻ります。</p>}
         <p>作業メモをこの端末で整理するため、Chrome の Gemini Nano が必要です。</p>
         {unsupported ? <>
-          <p role="alert">日本語の処理を利用できません。パソコン版 Chrome を最新版に更新し、端末の対応状況と空き容量を確認してください。</p>
-          <a href="https://developer.chrome.com/docs/ai/get-started?hl=ja" target="_blank" rel="noreferrer">Chrome の利用条件を見る</a>
+          <p role="alert">日本語の処理を利用できません。Chrome のプロフィールがあるドライブの空き容量と、端末の対応状況を確認してください。</p>
+          <p>導入には22GB以上の空きが必要です。10GBを下回ると、Chrome がモデルを削除することがあります。</p>
+          <a href="https://developer.chrome.com/docs/ai/prompt-api?hl=ja" target="_blank" rel="noreferrer">Chrome の利用条件を見る</a>
           <button className="fk-action" onClick={() => setState('checking')}><RefreshCw size={17}/>もう一度確認する</button>
         </> : waiting ? <>
           <progress max={1} value={fraction} aria-label="ダウンロードの進み具合"/>
@@ -75,12 +80,13 @@ export function NanoSetup({ children }: { children: ReactNode }) {
           <button className="fk-link" onClick={cancel}>中止する</button>
         </> : <>
           {state === 'failed' ? <p role="alert">接続と空き容量を確認して、もう一度お試しください。</p>
-            : state === 'downloading' ? <p role="status">Chrome でダウンロード中です。完了するとホームが開きます。</p>
-            : <p>初回は数GBのダウンロードに時間がかかることがあります。準備が終わると、自動でホームが開きます。</p>}
+            : state === 'downloading' ? <p role="status">Chrome でダウンロード中です。</p>
+            : <p>数GBのダウンロードに時間がかかることがあります。</p>}
           <button className="fk-action" onClick={prepare}><Download size={17}/>
             {state === 'failed' ? 'もう一度試す' : state === 'downloading' ? '進み具合を確認する' : 'ダウンロードして始める'}
           </button>
         </>}
+        {onReturn && !waiting && <button className="fk-link" onClick={() => onReturn(false)}>入力に戻る</button>}
       </>}
     </section>
   </main>;

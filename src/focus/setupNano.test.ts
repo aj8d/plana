@@ -34,7 +34,7 @@ const signal = new AbortController().signal;
 test('原文にない言い換えも確認用に残す。工程は時系列順、追加候補はゴールからの区間番号で返す', async () => {
   const valid = { gap: 1, title: 'テスト', reason: '実演の前に動作を確認する。' };
   const { calls, open } = respond(
-    { ...reading, steps: [...reading.steps, ' コーディング ', '発表の準備', reading.goal] },
+    { ...reading, steps: [...reading.steps, '', '　', ' コーディング ', '発表の準備', reading.goal] },
     { proposals: [{ ...valid, title: '要件定義' }, valid, { ...valid, gap: 0, title: '発表の準備' }] },
   );
   expect(await planRoadmap(input + '最後は発表の準備をする。', signal)).toEqual({
@@ -51,7 +51,7 @@ test('原文にない言い換えも確認用に残す。工程は時系列順�
 });
 
 test('現在地が分からない場合は推定も提案もせず、本人に選択を任せる', async () => {
-  for (const current of ['', reading.goal]) {
+  for (const current of ['', '　', reading.goal]) {
     const { calls, open } = respond({ goal: reading.goal, current, steps: [] });
     expect(await planRoadmap(reading.goal, signal)).toEqual({
       goal: reading.goal, current: null, steps: [], proposals: [], reviewFailed: false,

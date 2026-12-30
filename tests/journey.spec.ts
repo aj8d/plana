@@ -116,7 +116,7 @@ test('卒制の計画を細分化して開始し、報告から年明けに同�
 
 test('読取に失敗しても入力を再送でき、採用しなかった提案や重複タスクを作らない', async ({ page }) => {
   await open(page, true);
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('処理が中断');
   await expect(field(page, '目標と今の状況')).toHaveValue(input);
   await button(page, 'ロードマップを作る').click();
   await expect(button(page, 'テストを追加')).toBeVisible();
@@ -127,6 +127,86 @@ test('読取に失敗しても入力を再送でき、採用しなかった提�
   expect(data.tasks.map(t => t.title)).toEqual(['設計書', 'コーディング', '発表準備']);
   expect(data.plans?.['2026-12-31'].items).toMatchObject([{ taskId: data.tasks[1].id, period: 'morning' }]);
   expect(await page.evaluate(() => localStorage.getItem('plana.focus.v1.sample'))).toBeNull();
+});
+
+test('入力後にモデルが使えなくなっても、卒制の例文を失わず再準備して再送できる', async ({ page }) => {
+  await page.addInitScript(() => {
+    let status = 'available';
+    let prepared = false;
+    const session = {
+      destroy() {},
+      async clone() { return session; },
+      async prompt() {
+        return JSON.stringify({ goal: 'Planaを作る', steps: ['設計書', ' ', 'コーディング'], current: ' ' });
+      },
+    };
+    Object.defineProperty(window, 'LanguageModel', { value: {
+      availability: async () => status,
+      async create() {
+        if (status === 'downloadable') {
+          status = 'available';
+          prepared = true;
+        } else if (!prepared) {
+          status = 'unavailable';
+          throw new DOMException('Unavailable', 'NotSupportedError');
+        }
+        return session;
+      },
+    } });
+    window.addEventListener('storage-ready', () => { status = 'downloadable'; });
+  });
+  await page.goto('/');
+  await button(page, '卒制の例を使う').click();
+  const text = field(page, '目標と今の状況');
+  const example = await text.inputValue();
+  expect(example).toContain('次は入力欄と送信ボタンをつなぎたい。');
+  await button(page, 'ロードマップを作る').click();
+  await expect(page.getByRole('alert')).toContainText('Gemini Nano を利用できません');
+  await expect(text).toHaveValue(example);
+  await button(page, 'Gemini Nano の利用状況を確認する').click();
+  await expect(page.getByText(/22GB以上/)).toBeVisible();
+  await button(page, '入力に戻る').click();
+  await expect(text).toHaveValue(example);
+  await button(page, 'Gemini Nano の利用状況を確認する').click();
+  await expect(button(page, 'もう一度確認する')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('storage-ready')));
+  await button(page, 'もう一度確認する').click();
+  await button(page, 'ダウンロードして始める').click();
+  await expect(text).toHaveValue(example);
+  await button(page, 'ロードマップを作る').click();
+  await expect(field(page, '目標名')).toHaveValue('Planaを作る');
+  await expect(field(page, '工程2')).toHaveValue('コーディング');
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  expect((await saved(page))?.goals ?? []).toHaveLength(0);
+});
+
+test('起動時の失敗と読み取れない回答を区別し、入力や生の例外をエラーに含めない', async ({ page }) => {
+  await page.addInitScript(() => {
+    let first = true;
+    const session = {
+      destroy() {},
+      async clone() { return session; },
+      async prompt() { return 'broken response'; },
+    };
+    Object.defineProperty(window, 'LanguageModel', { value: {
+      availability: async () => 'available',
+      async create() {
+        if (first) { first = false; throw new Error('private detail'); }
+        return session;
+      },
+    } });
+  });
+  await page.goto('/');
+  await field(page, '目標と今の状況').fill(input);
+  const alert = page.getByRole('alert');
+  await button(page, 'ロードマップを作る').click();
+  await expect(alert).toContainText('起動できませんでした');
+  await expect(alert).not.toContainText('private detail');
+  await button(page, 'ロードマップを作る').click();
+  await expect(alert).toContainText('回答を読み取れませんでした');
+  await expect(alert).not.toContainText('broken response');
+  await expect(field(page, '目標と今の状況')).toHaveValue(input);
+  expect((await saved(page))?.goals ?? []).toHaveLength(0);
 });
 
 test('以前のブックマークからも同じ入口を開き、検索条件とハッシュを保つ', async ({ page }) => {
