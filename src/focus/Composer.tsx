@@ -151,7 +151,7 @@ export function Composer({ ctx, example, draft, write, save }: Props) {
     {ctx.current && ctx.targets?.[ctx.current.id] && <p className="fc-hint">今日の到達点　{ctx.targets[ctx.current.id]}</p>}
     <div className="fc-field">
       <textarea ref={field} rows={4} maxLength={1500} readOnly={waiting} aria-label="作業メモ"
-        placeholder="進んだこと、次にやること、予定の変更など" value={draft}
+        placeholder={ctx.current ? 'できたこと、止まったところ、次に試したいことを、ひとことで。' : '進んだこと、次にやること、予定の変更など'} value={draft}
         onChange={e => { write(e.target.value); setProblem(''); }}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {

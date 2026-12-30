@@ -23,7 +23,11 @@ export function latestReview(data: Workspace, task: Task | null) {
   for (const entry of data.reports) {
     const review = entry.reviews?.find(item => item.taskId === task.id);
     // A manual edit to the note always takes precedence over a prior summary.
-    if (review) return noteText(review) === task.note ? { review, day: entry.day } : undefined;
+    if (review) {
+      // Reports without structured fields store their result as a plain note.
+      const plain = !review.paused && !review.next && review.result === task.note;
+      return plain || noteText(review) === task.note ? { review, day: entry.day } : undefined;
+    }
   }
 }
 

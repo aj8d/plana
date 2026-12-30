@@ -36,6 +36,8 @@ function EditForm({ target, data, today, saveGoal, saveTask, setCurrent, addChil
   const originalDay = source?.day ?? '';
   const [goalId, setGoalId] = useState(source?.goalId ?? '');
   const [title, setTitle] = useState(existing?.title ?? '');
+  const originalPurpose = !isTask && existing && 'purpose' in existing ? existing.purpose : undefined;
+  const [purpose, setPurpose] = useState(originalPurpose ?? '');
   const [note, setNote] = useState(task?.note ?? '');
   const [day, setDay] = useState(originalDay);
   const [done, setDone] = useState(!!existing?.doneOn);
@@ -49,7 +51,7 @@ function EditForm({ target, data, today, saveGoal, saveTask, setCurrent, addChil
 
   if (target.id && !existing) return <p role="alert">この項目は削除されました。</p>;
 
-  const dirty = title !== (existing?.title ?? '') || done !== !!existing?.doneOn ||
+  const dirty = purpose !== (originalPurpose ?? '') || title !== (existing?.title ?? '') || done !== !!existing?.doneOn ||
     day !== originalDay || note !== (task?.note ?? '') || goalId !== (source?.goalId ?? '');
   const goal = data.goals.find(g => g.id === goalId);
   const siblings = data.tasks.filter(t => t.goalId === goalId && t.parentId === parentId);
@@ -65,7 +67,7 @@ function EditForm({ target, data, today, saveGoal, saveTask, setCurrent, addChil
       doneOn: done ? existing?.doneOn ?? today : null,
     };
     if (isTask) saveTask({ ...item, goalId, parentId, note, day: day || null });
-    else saveGoal(item);
+    else saveGoal({ ...item, purpose: purpose.trim() });
   }
 
   return <form className="fe-editor" data-dirty={dirty} onSubmit={event => { event.preventDefault(); save(); }}>
@@ -84,6 +86,10 @@ function EditForm({ target, data, today, saveGoal, saveTask, setCurrent, addChil
       <input ref={field} required value={title} onChange={e => setTitle(e.target.value)}
         placeholder={isTask ? '次に取り組むこと' : '達成したいこと'} />
     </label>
+    {!isTask && <label className="fe-field">実現したいこと
+      <textarea rows={2} value={purpose} maxLength={300} onChange={e => setPurpose(e.target.value)}
+        placeholder="どうなったら、達成できたと思えそうですか？"/>
+    </label>}
     {isTask && <>
       <label className="fe-field">引継ぎメモ
         <textarea rows={3} value={note} onChange={e => setNote(e.target.value)}

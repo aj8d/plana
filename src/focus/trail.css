@@ -92,6 +92,48 @@
 .ft-actions span { flex: none; }
 .ft-actions strong { font-weight: 500; color: var(--ft-ink); }
 .ft-actions button > svg:last-child { margin-left: -4px; }
+.ft-now .ft-purpose {
+  font-size: 13px; margin: 0 0 0 23px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ft-resume {
+  position: relative; margin-top: 16px; font-size: 14px;
+  line-height: 1.6; color: var(--ft-ink);
+}
+.ft-resume summary, .ft-original, .ft-resume form > div, .ft-resume label span, .ft-start {
+  display: flex; gap: 8px; align-items: center;
+}
+.ft-resume summary {
+  list-style: none; width: fit-content; margin-right: 104px; cursor: pointer;
+  font-weight: 650; color: var(--ft-blue); flex-wrap: wrap; gap: 1px 9px; min-height: 28px;
+}
+.ft-resume summary time, .ft-original, .ft-resume dt, .ft-resume label span {
+  font-size: 13px; font-weight: 500; color: var(--ft-sub);
+}
+.ft-resume details[open] summary svg { transform: rotate(180deg); }
+.ft-original { position: absolute; top: 0; right: 0; min-height: 28px; }
+.ft-resume dl { margin: 5px 0 10px; }
+.ft-resume dl div {
+  display: grid; grid-template-columns: 7.6em minmax(0, 1fr); align-items: baseline;
+  margin-block: 3px;
+}
+.ft-resume dd {
+  margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.ft-resume input {
+  width: 100%; margin-top: 4px; color: inherit; padding: 6px 8px; border: 0; border-radius: 5px;
+  background: #ffffff9e; box-shadow: 0 1px #7596a7;
+}
+.ft-resume form > div { margin-top: 13px; gap: 12px; }
+.ft-resume select {
+  font: inherit; color: var(--ft-ink); background: transparent;
+  border: 1px solid #52789580; border-radius: 7px; padding: 5px 7px; cursor: pointer;
+}
+.ft-resume .ft-start { color: white; background: var(--ft-blue); border-radius: 8px; padding: 7px 14px; font-weight: 600; }
+.ft-resume .ft-start:hover { color: white; background: #004e8d; }
+.ft-stage:has(.ft-resume) { padding-block: 10px 20px; }
+.ft-trail:has(.ft-resume) .ft-clock { margin-bottom: clamp(14px, 2.3vh, 28px); }
+.ft-trail:has(.ft-resume) .ft-upcoming li { --line: clamp(36px, 5vh, 56px); }
 .ft-upcoming { list-style: none; padding: 0; margin: 0; }
 .ft-upcoming li { --line: clamp(51px, 6.8vh, 74px); }
 .ft-upcoming li:first-child { padding-top: 17px; }

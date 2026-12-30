@@ -1,23 +1,63 @@
-import type { KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import {
-  BookOpen, Check, ChevronDown, ChevronRight, Flag, PenLine, Plus, Target,
+  ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, Flag, PenLine, Plus, Target,
 } from 'lucide-react';
-import { getPlan, periodLabel } from './daily';
+import { getPlan, periodAt, periodLabel, periods, type Period } from './daily';
 import { dayLabel } from './dates';
+import { fields, handoffLabels } from './handoff';
 import { dateTag, upcoming } from './timeline';
-import type { ReportContext, ViewProps } from './types';
+import type { ReportContext, Review, ViewProps } from './types';
 import './trail.css';
 
 type Props = ViewProps & {
   ctx: ReportContext;
   time: string;
-  next?: string;
+  previous?: { day: string; review: Review };
   draft: boolean;
   report: () => void;
   note: () => void;
   planDay: () => void;
   editTarget: (id: string) => void;
+  resume?: (taskId: string, target: string, period: Period) => void;
 };
+
+function Continuation({ day, review, target, time, resume, note }: {
+  day: string; review: Review; target: string; time: string;
+  resume: NonNullable<Props['resume']>; note: Props['note'];
+}) {
+  const [text, setText] = useState(target || review.next);
+  const [period, setPeriod] = useState<Period>();
+  const when = period ?? periodAt(time);
+  // Show the proposed next step once, in the editable target. Today's own target wins.
+  const fromNext = !!review.next && (!target || target === review.next);
+  return <section className="ft-resume" aria-label="前回の続き">
+    <details open>
+      <summary>前回の続き <time dateTime={day}>{dayLabel(day)}</time><ChevronDown size={15}/></summary>
+      <dl>
+        {fields.map(k => review[k] && !(k === 'next' && fromNext) && <div key={k}>
+          <dt>{handoffLabels[k]}</dt><dd title={review[k]}>{review[k]}</dd>
+        </div>)}
+      </dl>
+      <form onSubmit={e => { e.preventDefault(); resume(review.taskId, text.trim(), when); }}>
+        <label>
+          <span>
+            {fromNext && <>次の一手<ArrowRight size={14}/></>}
+            今日の到達点 <small>任意</small>
+          </span>
+          <input aria-label="今日の到達点" maxLength={240} value={text} onChange={e => setText(e.target.value)}
+            title={text} placeholder="今日はどこまで進めますか？"/>
+        </label>
+        <div>
+          <select aria-label="再開する時間帯" value={when} onChange={e => setPeriod(e.target.value as Period)}>
+            {periods.map(p => <option key={p} value={p}>{periodLabel[p]}</option>)}
+          </select>
+          <button className="ft-start">続きから始める<ArrowRight size={16}/></button>
+        </div>
+      </form>
+    </details>
+    <button className="ft-original" onClick={note}><BookOpen size={15}/>引継ぎメモ</button>
+  </section>;
+}
 
 // Move focus, not the current task. Enter opens the existing editor.
 function navigate(e: KeyboardEvent<HTMLElement>) {
@@ -29,8 +69,8 @@ function navigate(e: KeyboardEvent<HTMLElement>) {
   list[e.key === 'Escape' ? 0 : index]?.focus();
 }
 
-export function Trail({ data, today, ctx, time, next, draft, openTask, addTask, addGoal, selectGoal, editGoal,
-  report, note, planDay, editTarget }: Props) {
+export function Trail({ data, today, ctx, time, previous, draft, openTask, addTask, addGoal, selectGoal, editGoal,
+  report, note, planDay, editTarget, resume }: Props) {
   const { goal, current } = ctx;
   const plan = getPlan(data, today);
   const slot = plan.items.find(i => i.kind === 'task' && i.taskId === current?.id);
@@ -38,6 +78,7 @@ export function Trail({ data, today, ctx, time, next, draft, openTask, addTask, 
   const when = slot ? slot.time || periodLabel[slot.period]
     : current?.day && current.day !== today ? dateTag(current.day, today) : '';
   const rows = upcoming(data, today, time);
+  const next = previous?.review.next;
 
   return <div className="ft-stage">
     <section className="ft-trail" aria-label="目標と現在地" onKeyDown={navigate}>
@@ -63,11 +104,14 @@ export function Trail({ data, today, ctx, time, next, draft, openTask, addTask, 
               {data.goals.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
             </select>
           </label>}
-        </div> : <p>「作業を記録する」から、やりたいことを教えてください。</p>}
-        {current && <div className="ft-actions">
+        </div> : <p>{resume ? '目標と今の状況から、今日取り組むことを決めましょう。'
+          : '「作業を記録する」から、やりたいことを教えてください。'}</p>}
+        {resume && current && goal?.purpose && <p className="ft-purpose" title={goal.purpose}>{goal.purpose}</p>}
+        {resume && !slot && current?.note && !current.doneOn && previous && previous.day < today ? <Continuation key={today} {...previous} target={target || ''}
+          time={time} note={note} resume={resume}/> : current && <div className="ft-actions">
           {current.note && <button className="ft-note" onClick={note} title={next}>
             <BookOpen size={16}/><span>引継ぎメモ</span>
-            {next && <strong>{next}</strong>}<ChevronRight size={14}/>
+            {next && (!resume || next !== target) && <strong>{next}</strong>}<ChevronRight size={14}/>
           </button>}
           <button className="fk-target" onClick={() => editTarget(current.id)} title={target || undefined}>
             <Target size={16}/><span>{target ? '今日の到達点' : '今日の到達点を決める'}</span>
@@ -85,7 +129,7 @@ export function Trail({ data, today, ctx, time, next, draft, openTask, addTask, 
         </li>)}
       </ol>}
       <button className="ft-add" onClick={() => goal ? addTask(goal.id) : addGoal()}>
-        <Plus size={16}/>{goal ? 'タスクを追加' : '手入力で目標を作る'}
+        <Plus size={16}/>{goal ? 'タスクを追加' : resume ? '目標をセットアップ' : '手入力で目標を作る'}
       </button>
     </section>
     <div className="ft-compose">

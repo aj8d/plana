@@ -56,7 +56,8 @@ function validWorkspace(w: Workspace) {
   }
   return validPlans(w.plans, tasks) && goals.size === w.goals.length && (w.activeGoalId === null || goals.has(w.activeGoalId))
     && (w.currentId === null || tasks.get(w.currentId) === w.activeGoalId)
-    && w.goals.every(g => typeof g.id === 'string' && typeof g.title === 'string' && dated(g.doneOn))
+    && w.goals.every(g => typeof g.id === 'string' && typeof g.title === 'string' && dated(g.doneOn)
+      && (g.purpose === undefined || typeof g.purpose === 'string'))
     && w.reports.every(r => validDay(r.day) && typeof r.text === 'string' && Array.isArray(r.summary)
       && (r.reviews === undefined || (Array.isArray(r.reviews) && r.reviews.every(validReview)))
       && r.summary.every((s: unknown) => typeof s === 'string'));

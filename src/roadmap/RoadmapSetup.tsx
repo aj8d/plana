@@ -34,7 +34,7 @@ function prompt(plan: Plan, suggestions: boolean, result?: Review): ReactNode {
   return <>「{short(latest)}」の前に、<br/>何ができているといいですか？</>;
 }
 
-export default function RoadmapSetup() {
+export default function RoadmapSetup({ onContinue }: { onContinue?: (plan: Plan) => void }) {
   const [input, setInput] = useState('');
   const hasDraft = !!input.trim();
   const [choices, setChoices] = useState<string[]>([]);
@@ -132,7 +132,8 @@ export default function RoadmapSetup() {
         <button onClick={skip}>見直しを省く</button>
       </div> : plan.current ? <div className="rm-review">
         {plan.finished ? <>
-          <button className="rm-primary" onClick={() => downloadPlan(plan)}><Download size={18}/>テキストで保存</button>
+          {onContinue && <button className="rm-primary" onClick={() => onContinue(plan)}>今日の作業を決める<ArrowRight size={18}/></button>}
+          <button onClick={() => downloadPlan(plan)}><Download size={18}/>テキストで保存</button>
           <button onClick={() => update(history.slice(0, -1))}>確認に戻る</button>
         </> : <>
           <button ref={finish} className={pending ? 'rm-optional' : 'rm-primary'}

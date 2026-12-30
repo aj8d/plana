@@ -3,11 +3,15 @@ import {
   ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, History, House,
   CalendarRange, Settings2, Undo2, Waypoints, X,
 } from 'lucide-react';
+import type { Plan } from '../roadmap/plan';
+import { JourneySetup } from './JourneySetup';
+import { registerGoal, startToday } from './journey';
 import { dayLabel } from './dates';
 import { getPlan, savePlan, setTarget } from './daily';
 import { DayBoard } from './DayBoard';
 import { TargetForm } from './TargetForm';
 import { fields, handoffLabels, latestReview } from './handoff';
+import { Brand } from './Brand';
 import { Composer } from './Composer';
 import { Editor, type EditorTarget } from './Editor';
 import { CalendarView, GoalMap } from './PlanningViews';
@@ -47,14 +51,24 @@ function Modal({ name, close, children }: { name: string; close: () => void; chi
   </dialog>;
 }
 
-export default function FocusHome() {
-  const [space, switchSpace] = useSpace();
-  return <NanoSetup><Desk key={space} space={space} switchSpace={switchSpace}/></NanoSetup>;
+type Mode = { journey?: boolean; initialPlan?: Plan };
+
+export default function FocusHome({ journey, initialPlan }: Mode) {
+  return <NanoSetup>{journey
+    ? <Desk journey space="personal" initialPlan={initialPlan}/>
+    : <Spaces/>}</NanoSetup>;
 }
 
-function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space) => void }) {
+function Spaces() {
+  const [space, switchSpace] = useSpace();
+  return <Desk key={space} space={space} switchSpace={switchSpace}/>;
+}
+
+function Desk({ space, switchSpace, journey, initialPlan }: Mode & { space: Space; switchSpace?: (next: Space) => void }) {
   const { today, time } = useLocalClock();
   const { data, commit, undo, error, blocked } = useWorkspace(space, today);
+  const [settingUp, setSettingUp] = useState(() => !!journey && (!!initialPlan || !data.goals.length));
+  const [seed, setSeed] = useState(initialPlan);
   const [view, setView] = useState(0);
   const [panel, setPanel] = useState<Panel>(null);
   const [removing, setRemoving] = useState(false);
@@ -69,7 +83,9 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
     ? data.tasks.find(t => t.id === panel.id) : undefined;
   const close = () => { setPanel(null); setRemoving(false); };
 
-  useEffect(() => { document.title = 'Plana — ' + views[view].name; }, [view]);
+  useEffect(() => {
+    document.title = 'Plana — ' + (settingUp ? '目標と今日の作業' : views[view].name);
+  }, [settingUp, view]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 6500);
@@ -96,22 +112,40 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
     const task = data.tasks.find(t => t.id === id);
     if (task) setPanel({ kind: 'task', goalId: task.goalId, id });
   };
+  const addGoal = () => {
+    if (!journey) return setPanel({ kind: 'goal' });
+    close();
+    setNotice('');
+    setSettingUp(true);
+  };
   const actions: ViewProps = {
-    data, today, openTask, addGoal: () => setPanel({ kind: 'goal' }), editGoal: id => setPanel({ kind: 'goal', id }),
+    data, today, openTask, addGoal, editGoal: id => setPanel({ kind: 'goal', id }),
     addTask: (goalId, parentId, day) => setPanel({ kind: 'task', goalId, parentId, day }),
     selectGoal: goalId => { commit(focus(data, goalId), false); setNotice(''); },
   };
   const undoChange = () => { undo?.(); setNotice(''); close(); };
   const title = isEditor ? (panel.kind === 'task' ? 'タスク' : '目標') + (panel.id ? 'を編集' : 'を追加') : '';
 
+  if (settingUp && !blocked) return <JourneySetup
+    goals={data.goals} today={today} time={time} initialPlan={seed} warning={error}
+    cancel={data.goals.length || data.reports.length ? () => {
+      setSettingUp(false);
+      setSeed(undefined);
+    } : undefined}
+    start={plan => {
+      const next = registerGoal(data, today, plan);
+      if (next === data) return;
+      apply(next, '今日の予定に加えました');
+      setSettingUp(false);
+      setSeed(undefined);
+      setView(0);
+    }}/>;
+
   return <main className="fk-shell" data-view={view}>
     <header className="fk-header">
       <div className="fk-left">
-        <div className="fk-brand"><svg viewBox="0 0 32 32" width="33" height="33" aria-hidden="true">
-          <path d="M4 27V14A11 11 0 1 1 15 25h-4v-6h4a5 5 0 1 0-5-5v13a3 3 0 0 1-6 0" fill="#3478fa"/>
-          <circle cx="15" cy="14" r="2.7" fill="#3478fa"/>
-        </svg>Plana</div>
-        <button className="fk-space" onClick={() => setPanel('space')}>{example ? 'サンプル' : '自分用'}<ChevronDown size={13}/></button>
+        <Brand/>
+        <button className="fk-space" onClick={() => setPanel(journey ? 'settings' : 'space')}>{example ? 'サンプル' : '自分用'}<ChevronDown size={13}/></button>
       </div>
       <nav aria-label="メイン">
         {views.map(({ name, Icon }, i) => <button key={name} aria-current={i === view ? 'page' : undefined}
@@ -126,7 +160,9 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
     {error && <p className="fk-error" role="alert">{error} {blocked && <button onClick={() => location.reload()}>再読み込み</button>}</p>}
     <div className="fk-body" inert={blocked}>
       {view === 0 ? <>
-        <Trail {...actions} ctx={ctx} time={time} next={previous?.review.next} draft={!!draft.trim()}
+        <Trail {...actions} ctx={ctx} time={time} previous={previous} draft={!!draft.trim()}
+          resume={journey ? (taskId, target, period) =>
+            apply(startToday(data, today, taskId, target, period), '今日の予定に加えました') : undefined}
           report={() => setPanel('report')} note={() => setPanel('note')}
           planDay={() => setView(1)} editTarget={editTarget}/>
         {example && <footer className="fk-foot">
@@ -166,7 +202,8 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
         remove={() => setRemoving(true)}
         move={(id, by) => { commit(moveTask(data, id, by)); setNotice('順番を変更しました'); }}/>
     </Modal>)}
-    {panel === 'space' && <Modal name="作業スペース" close={close}>
+    {panel === 'space' && switchSpace && <Modal name="作業スペース" close={close}>
+      <a className="fk-link" href="/prototype/journey">セットアップとホームを開く<ArrowRight size={16}/></a>
       <p>サンプルと自分用のデータは、このブラウザに分けて保存します。いつでも左上から戻れます。</p>
       {!!draft && <p>切り替えると未送信の下書きは消えます。</p>}
       <div className="fk-row"><button className="fk-link" onClick={close}>キャンセル</button>
@@ -179,7 +216,8 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
         <strong>この端末での処理と保存</strong>
         <p>作業メモは Chrome の Gemini Nano が端末内で整理します。候補は反映前に確認できます。</p>
         <p>データはこのブラウザに保存されます。端末間の同期や外部AIへの送信はありません。</p>
-        <button className="fk-link" onClick={() => setPanel('space')}>作業スペースを切り替える<ChevronRight size={16}/></button>
+        {journey ? <button className="fk-link" onClick={addGoal}>目標をセットアップ<ChevronRight size={16}/></button>
+          : <button className="fk-link" onClick={() => setPanel('space')}>作業スペースを切り替える<ChevronRight size={16}/></button>}
         {undo && <button className="fk-link" onClick={undoChange}><Undo2 size={15}/>直前の変更を元に戻す</button>}
       </div>
     </Modal>}

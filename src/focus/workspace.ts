@@ -49,7 +49,14 @@ export function focus(data: Workspace, goalId = data.activeGoalId, currentId = d
   const open = data.tasks.filter(t => t.goalId === activeGoalId && !t.doneOn);
   const switching = activeGoalId !== data.activeGoalId;
   const resume = switching && data.goals.find(g => g.id === activeGoalId)?.resumeId;
-  const current = open.find(t => t.id === currentId) ?? open.find(t => t.id === resume) ?? open[0];
+  // A completed first step should not send the user back to an unrelated
+  // earlier milestone. An explicitly chosen task and today's plan take priority.
+  const justFinished = !switching && data.tasks.find(t => t.id === data.currentId && t.doneOn);
+  const parent = justFinished && open.find(t => t.id === justFinished.parentId);
+  const following = justFinished && data.tasks.slice(data.tasks.indexOf(justFinished) + 1)
+    .find(t => t.goalId === activeGoalId && !t.doneOn);
+  const current = open.find(t => t.id === currentId) ?? open.find(t => t.id === resume)
+    ?? (parent || following || open[0]);
   const goals = !switching ? data.goals : data.goals.map(g => {
     if (g.id === data.activeGoalId && data.currentId) return { ...g, resumeId: data.currentId };
     if (g.id !== activeGoalId || !g.resumeId) return g;

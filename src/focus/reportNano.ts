@@ -107,7 +107,7 @@ export async function askNano(ctx: ReportContext, text: string, signal: AbortSig
     // A fresh session sees the active goal only. IDs stay local to Plana.
     const tasks = ctx.tasks.slice(0, 40);
     const request = {
-      today: ctx.today, tomorrow: shiftDay(ctx.today, 1), goal: ctx.goal?.title ?? '',
+      today: ctx.today, tomorrow: shiftDay(ctx.today, 1), goal: ctx.goal?.title ?? '', purpose: ctx.goal?.purpose || undefined,
       current: ctx.current ? 1 : 0, currentNote: ctx.current?.note.slice(-300) ?? '',
       tasks: tasks.map((t, i) => ({ taskNumber: i + 1, title: t.title, day: t.day, target: ctx.targets?.[t.id] })),
       recent: ctx.recent.slice(0, 4).map(r => ({ day: r.day, text: r.text.slice(0, 400), summary: r.summary })),

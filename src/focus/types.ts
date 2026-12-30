@@ -1,6 +1,6 @@
 import type { DayPlan } from './daily';
 
-export type Goal = { id: string; title: string; doneOn: string | null; resumeId?: string };
+export type Goal = { id: string; title: string; doneOn: string | null; resumeId?: string; purpose?: string };
 export type Task = {
   id: string; goalId: string; parentId: string | null;
   title: string; day: string | null; doneOn: string | null; note: string;
