@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
-import { addPlacements, candidates, getPlan, moveItem, periodAt, removeItem, savePlan, setTarget, validPlans, type DayPlan } from './daily';
+import {
+  addPlacements, candidates, getPlan, moveItem, periodAt, periodRows, removeItem, savePlan,
+  setItemTime, setTarget, validPlans, type DayPlan,
+} from './daily';
 import { latestReview } from './handoff';
 import { putTask, record, removeItem as removeFromWorkspace, sample } from './workspace';
 
@@ -17,6 +20,35 @@ const planned = addPlacements(plan, [
   { taskId: task.id, period: 'evening' },
 ]);
 const workspace = savePlan(data, today, planned);
+
+test('開始時刻でタスクと休憩を時間帯に振り分け、固定予定を挟んで時刻順に並べる', () => {
+  const first = setItemTime(planned, task.id, '15:45');
+  const second = setItemTime(first, later.id, '12:00');
+  const third = setItemTime(second, 'rest', '13:30');
+  expect(periodRows(third, 'afternoon').map(i => i.id)).toEqual([later.id, 'rest', fixed.id, task.id]);
+  expect(periodRows(third, 'morning')).toEqual([]);
+  expect(periodRows(third, 'evening')).toEqual([]);
+  const early = setItemTime(third, task.id, '12:05');
+  expect(early.items.map(i => i.id)).toEqual([later.id, task.id, 'rest']);
+  expect(moveItem(early, early.items[0]).items).toEqual(early.items);
+  const cleared = setItemTime(early, task.id);
+  expect(cleared.items[1]).toMatchObject({ id: task.id, period: 'afternoon' });
+  expect(cleared.items[1].time).toBeUndefined();
+  expect(cleared.fixed).toEqual([fixed]);
+  expect(planned.items[0].time).toBeUndefined();
+});
+
+test('時刻のない既存データを読み込み、時刻の書式や時間帯が不正なら弾く', () => {
+  const ids = new Map(data.tasks.map(t => [t.id, t.goalId]));
+  expect(validPlans(workspace.plans, ids)).toBe(true);
+  const midnight = setItemTime(plan, 'rest', '00:00');
+  expect(validPlans({ [today]: midnight }, ids)).toBe(true);
+  for (const time of ['09:30', '24:00', '19:60', '19:3', '19:00:00', '']) {
+    const items = [{ ...plan.items[0], time }];
+    expect(validPlans({ [today]: { ...plan, items } }, ids)).toBe(false);
+    if (time !== '09:30') expect(setItemTime(plan, 'rest', time)).toBe(plan);
+  }
+});
 
 test('直接操作と提案は同じ日程を使い、重複や固定枠・休憩の消失を防ぐ', () => {
   expect(planned.items.map(i => i.id)).toEqual([task.id, later.id, 'rest']);

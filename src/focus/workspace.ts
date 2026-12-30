@@ -1,11 +1,11 @@
-import { getPlan, newId as id, prunePlans } from './daily';
+import { getPlan, newId as id, periodAt, prunePlans, type DayPlan } from './daily';
 import { noteText, snapshot } from './handoff';
 import { dayLabel, shiftDay, validDay } from './dates';
 import type { Change, Entry, Goal, ReportContext, Review, Task, Workspace } from './types';
 
 export const empty: Workspace = { goals: [], tasks: [], currentId: null, activeGoalId: null, reports: [] };
 
-export function sample(today: string): Workspace {
+export function sample(today: string, now?: Date): Workspace {
   const goal = { id: 'demo', title: '卒業制作で Plana を実演する', doneOn: null };
   const steps = [
     'アプリの要件をまとめる', 'ログインの流れを決める', '画面レイアウトを決める',
@@ -17,7 +17,20 @@ export function sample(today: string): Workspace {
     return { id: 'demo-' + i, goalId: goal.id, title, parentId: null, day,
       doneOn: i < 3 ? day : null, note: i === 3 ? '入力欄の配置まで決めた。次は送信ボタンの位置と余白を調整する。' : '' };
   });
-  return { goals: [goal], tasks, currentId: tasks[3].id, activeGoalId: goal.id, reports: [
+  // Seed just the first visit to the sample. Never shift saved plans on reload.
+  const plan: DayPlan = { fixed: [], items: [], targets: {} };
+  if (now) {
+    const start = Math.ceil((now.getHours() * 60 + now.getMinutes() + 30) / 15) * 15;
+    const hhmm = (mins: number) => String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+    if (start < 1440) {
+      const time = hhmm(start);
+      plan.items.push({ id: 'demo-rest', kind: 'break', title: '休憩', time, period: periodAt(time) });
+    }
+    if (start + 15 < 1440) {
+      plan.fixed.push({ id: 'demo-meeting', time: hhmm(start + 15), title: 'チームで進捗を共有する' });
+    }
+  }
+  return { goals: [goal], tasks, plans: now ? { [today]: plan } : undefined, currentId: tasks[3].id, activeGoalId: goal.id, reports: [
     { id: 'first', day: shiftDay(today, -1), goalId: goal.id, text: tasks[3].note, summary: ['完了　' + tasks[2].title] },
   ] };
 }

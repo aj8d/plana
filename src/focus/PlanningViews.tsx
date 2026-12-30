@@ -3,7 +3,7 @@ import {
   Coffee, Clock3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle,
   Flag, LocateFixed, MapPin, Pencil, Plus,
 } from 'lucide-react';
-import { getPlan, periodAt, periodLabel, periods } from './daily';
+import { getPlan, periodRows, periodLabel, periods } from './daily';
 import { dayLabel, localDay, shiftDay } from './dates';
 import type { Task, ViewProps } from './types';
 import './views.css';
@@ -148,10 +148,10 @@ export function CalendarView({ data, today, openTask, addTask, addGoal }: ViewPr
   const items = data.tasks.filter(t => !placed.has(t.id) && (t.day === selected || t.doneOn === selected));
   const hasPlan = plan.items.length + plan.fixed.length > 0;
 
-  function taskButton(task: Task) {
+  function taskButton(task: Task, time?: string) {
     return <button className="fv-entry" key={task.id} onClick={() => openTask(task.id)}>
       <Status task={task} current={task.id === data.currentId} />
-      <span>{task.title}<small>{data.goals.find(g => g.id === task.goalId)?.title}
+      <span>{time && <time>{time}　</time>}{task.title}<small>{data.goals.find(g => g.id === task.goalId)?.title}
         {task.doneOn === selected ? ' · 完了' : task.doneOn ? ' · ' + dayLabel(task.doneOn) + 'に完了' : ' · 予定'}
       </small>
       {plan.targets[task.id] && <small>到達点　{plan.targets[task.id]}</small>}</span>
@@ -205,18 +205,18 @@ export function CalendarView({ data, today, openTask, addTask, addGoal }: ViewPr
         {!active && <button className="fv-add" onClick={addGoal}><Plus size={16} />目標を追加</button>}
       </div>}
       {periods.map(period => {
-        const events = plan.fixed.filter(e => periodAt(e.time) === period).sort((a,b) => a.time.localeCompare(b.time));
-        const rows = plan.items.filter(i => i.period === period);
-        if (!events.length && !rows.length) return null;
+        const rows = periodRows(plan, period);
+        if (!rows.length) return null;
         return <section key={period} className="fv-period">
           <h3>{periodLabel[period]}</h3>
-          {events.map(e => <div className="fv-fixed" key={e.id}><Clock3 size={15}/>{e.time}　{e.title}</div>)}
-          {rows.map(i => i.kind === 'task' ? taskButton(byId.get(i.taskId)!)
-            : <div className="fv-break" key={i.id}><Coffee size={15}/>{i.title}</div>)}
+          {rows.map(i => !('kind' in i)
+            ? <div className="fv-fixed" key={i.id}><Clock3 size={15}/>{i.time}　{i.title}</div>
+            : i.kind === 'task' ? taskButton(byId.get(i.taskId)!, i.time)
+            : <div className="fv-break" key={i.id}><Coffee size={15}/>{i.time && i.time + '　'}{i.title}</div>)}
         </section>;
       })}
       {hasPlan && !!items.length && <h3>その他の予定・完了記録</h3>}
-      {items.map(taskButton)}
+      {items.map(task => taskButton(task))}
     </section>
   </section>;
 }

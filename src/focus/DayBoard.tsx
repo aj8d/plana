@@ -4,7 +4,7 @@ import {
   Moon, Play, Plus, Sun, Sunrise, Target, X,
 } from 'lucide-react';
 import {
-  addPlacements, candidates, getPlan, moveItem, newId, periodAt, periodLabel, periods, removeItem,
+  addPlacements, candidates, getPlan, moveItem, newId, periodLabel, periodRows, periods, removeItem, setItemTime,
   type DayPlan, type FixedEvent, type Period, type Placement, type PlanItem,
 } from './daily';
 import { dayLabel } from './dates';
@@ -18,6 +18,32 @@ type Props = ViewProps & {
   editTarget: (taskId: string) => void;
 };
 const icons = { morning: Sunrise, afternoon: Sun, evening: Moon };
+
+function StartTime({ name, time, save, close }: {
+  name: string; time?: string; save: (time?: string) => void; close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog className="fk-dialog fd-time" ref={ref} aria-labelledby="fd-clock-title" onCancel={close}>
+    <form onSubmit={e => {
+      e.preventDefault();
+      save(String(new FormData(e.currentTarget).get('time')));
+    }}>
+      <h2 id="fd-clock-title">{name}</h2>
+      <label>開始時刻<input type="time" name="time" required defaultValue={time} autoFocus/></label>
+      <p>時刻に合わせて時間帯と並び順が変わります。</p>
+      <div className="fk-row">
+        {time && <button type="button" className="fd-text fd-unset" onClick={() => save()}>時刻を外す</button>}
+        <button type="button" className="fd-text" onClick={close}>キャンセル</button>
+        <button className="fd-primary">保存する</button>
+      </div>
+    </form>
+  </dialog>;
+}
 
 function FixedForm({ add }: { add: (event: FixedEvent) => void }) {
   const [open, setOpen] = useState(false);
@@ -91,6 +117,7 @@ export function DayBoard({ data, today, start, editTarget, addGoal, addTask, onC
   const picks = suggestions.picks.filter(p => options.some(t => t.id === p.taskId));
   const [drag, setDrag] = useState<PlanItem>();
   const [drop, setDrop] = useState<{ zone: Period | 'candidates'; before?: string }>();
+  const [clock, setClock] = useState<{ item: PlanItem; name: string }>();
 
   function change(next: DayPlan) {
     suggestions.cancel();
@@ -105,11 +132,10 @@ export function DayBoard({ data, today, start, editTarget, addGoal, addTask, onC
   }
   function clear() { setDrag(undefined); setDrop(undefined); }
   function position(e: DragEvent<HTMLElement>) {
-    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
-    if (!row) return;
-    const rect = row.getBoundingClientRect();
-    return e.clientY < rect.top + rect.height / 2 ? row.dataset.item
-      : row.nextElementSibling?.getAttribute('data-item') ?? undefined;
+    for (const row of e.currentTarget.querySelectorAll<HTMLElement>('[data-item]')) {
+      const rect = row.getBoundingClientRect();
+      if (e.clientY < rect.top + rect.height / 2) return row.dataset.item;
+    }
   }
 
   function candidate(task: Task) {
@@ -138,9 +164,10 @@ export function DayBoard({ data, today, start, editTarget, addGoal, addTask, onC
     if (item.kind === 'task' && !task) return null;
     const label = item.kind === 'break' ? item.title : task!.title;
     const done = !!task?.doneOn;
-    return <li key={item.id} data-item={item.id} className="fd-item" data-kind={item.kind}
-      data-before={drop?.before === item.id} draggable={!done} onDragStart={e => begin(e, item)}>
-      {done ? <Check size={16}/> : <GripVertical className="fd-grip" size={16}/>}
+    return <li key={item.id} data-item={item.id} className="fd-item" data-kind={item.kind} data-done={done}
+      data-before={drop?.before === item.id} draggable={!done && !item.time} onDragStart={e => begin(e, item)}>
+      {done ? <Check size={16}/> : !item.time && <GripVertical className="fd-grip" size={16}/>}
+      {done && item.time && <time>{item.time}</time>}
       <div className="fd-copy">
         <strong>{item.kind === 'break' && <Coffee size={15}/>}{label}{done && '　完了'}</strong>
         {task && !done && <button className="fd-target" aria-label={label + 'の今日の到達点'}
@@ -148,16 +175,23 @@ export function DayBoard({ data, today, start, editTarget, addGoal, addTask, onC
           {plan.targets[task.id] || '今日の到達点を決める'}</button>}
       </div>
       {!done && <>
+        <button className="fd-clock" aria-label={label + 'の開始時刻'} aria-haspopup="dialog"
+          aria-description={item.time} title={item.time ? '開始時刻を変更' : '開始時刻を設定'}
+          onClick={() => setClock({ item, name: label })}>
+          <Clock3 size={15}/>{item.time && <time>{item.time}</time>}
+        </button>
         {task && <button className="fd-start" aria-label={label + 'を始める'} onClick={() => start(task.id)}>
           <Play size={12}/>始める</button>}
-        <select aria-label={label + 'の時間帯'} value={item.period}
-          onChange={e => change(moveItem(plan, { ...item, period: e.target.value as Period }))}>
-          {periods.map(p => <option value={p} key={p}>{periodLabel[p]}</option>)}
-        </select>
-        <button className="fd-icon" aria-label={label + 'を上へ'} disabled={!index}
-          onClick={() => change(moveItem(plan, item, rows[index - 1].id))}><ArrowUp size={15}/></button>
-        <button className="fd-icon" aria-label={label + 'を下へ'} disabled={index === rows.length - 1}
-          onClick={() => change(moveItem(plan, item, rows[index + 2]?.id))}><ArrowDown size={15}/></button>
+        {!item.time && <>
+          <select aria-label={label + 'の時間帯'} value={item.period}
+            onChange={e => change(moveItem(plan, { ...item, period: e.target.value as Period }))}>
+            {periods.map(p => <option value={p} key={p}>{periodLabel[p]}</option>)}
+          </select>
+          <button className="fd-icon" aria-label={label + 'を上へ'} disabled={!index}
+            onClick={() => change(moveItem(plan, item, rows[index - 1].id))}><ArrowUp size={15}/></button>
+          <button className="fd-icon" aria-label={label + 'を下へ'} disabled={index === rows.length - 1}
+            onClick={() => change(moveItem(plan, item, rows[index + 2]?.id))}><ArrowDown size={15}/></button>
+        </>}
         <button className="fd-icon" aria-label={label + (task ? 'を候補に戻す' : 'を外す')}
           title={task ? '候補に戻す' : '予定から外す'} onClick={() => change(removeItem(plan, item.id))}><X size={16}/></button>
       </>}
@@ -167,9 +201,8 @@ export function DayBoard({ data, today, start, editTarget, addGoal, addTask, onC
   function slot(period: Period) {
     const name = periodLabel[period];
     const Icon = icons[period];
-    const rows = plan.items.filter(i => i.period === period);
-    const fixed = plan.fixed.filter(f => periodAt(f.time) === period)
-      .sort((a, b) => a.time.localeCompare(b.time));
+    const entries = periodRows(plan, period);
+    const rows = entries.filter(i => 'kind' in i);
     return <section className="fd-slot" key={period} aria-label={name} data-slot={period}
       data-over={drop?.zone === period} onDragOver={e => {
         if (!drag) return;
@@ -189,13 +222,14 @@ export function DayBoard({ data, today, start, editTarget, addGoal, addTask, onC
           onClick={() => change(moveItem(plan, { id: newId(), kind: 'break', period, title }))}>
           <Plus size={13}/>{title}</button>)}
       </header>
-      {fixed.map(f => <div className="fd-fixed" key={f.id}>
-        <LockKeyhole size={14} aria-label="固定"/><time>{f.time}</time><strong>{f.title}</strong>
-        <button className="fd-icon" aria-label={f.title + 'の固定を解除'} title="固定予定を外す"
-          onClick={() => change({ ...plan, fixed: plan.fixed.filter(event => event.id !== f.id) })}><X size={15}/></button>
-      </div>)}
-      {rows.length ? <ul data-end={drop?.zone === period && !drop.before}>{rows.map(placed)}</ul>
-        : <div className="fd-empty">ここにタスクをドロップ</div>}
+      <ul data-end={drop?.zone === period && !drop.before}>
+        {entries.map(f => 'kind' in f ? placed(f, rows.indexOf(f), rows) : <li className="fd-fixed" key={f.id}>
+          <LockKeyhole size={14} aria-label="固定"/><time>{f.time}</time><strong>{f.title}</strong>
+          <button className="fd-icon" aria-label={f.title + 'の固定を解除'} title="固定予定を外す"
+            onClick={() => change({ ...plan, fixed: plan.fixed.filter(event => event.id !== f.id) })}><X size={15}/></button>
+        </li>)}
+      </ul>
+      {!rows.length && <div className="fd-empty">ここにタスクをドロップ</div>}
     </section>;
   }
 
@@ -243,5 +277,11 @@ export function DayBoard({ data, today, start, editTarget, addGoal, addTask, onC
       </section>
       <div className="fd-schedule">{periods.map(slot)}</div>
     </div>
+    {clock && <StartTime name={clock.name} time={clock.item.time} close={() => setClock(undefined)}
+      save={time => {
+        const next = setItemTime(plan, clock.item.id, time);
+        if (next !== plan) change(next);
+        setClock(undefined);
+      }}/>}
   </section>;
 }

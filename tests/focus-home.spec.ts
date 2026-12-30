@@ -81,39 +81,49 @@ test('内蔵AIの候補は既存タスク名で表示し、本人が確認した
   await expect(page.getByRole('button', { name: 'リハーサルをする' })).toHaveCount(0);
 });
 
-test('現在地の上が前の作業、下が次の作業。スクロールでは移動せずキーボードで切り替えられる', async ({ page }) => {
+test('ホームは現在地を一度だけ表示し、このあとの予定だけをキーボードでたどれる', async ({ page }) => {
   await openFocus(page);
-  const rail = page.getByRole('region', { name: /タスクの流れ/ });
-  const step = rail.locator('[aria-current="step"]');
-  const far = rail.getByRole('button', { name: /動作を確認/ });
-  const near = rail.getByRole('button', { name: new RegExp(next) });
-  const previous = rail.getByRole('button', { name: /画面レイアウトを決める/ });
-  const three = previous.or(step).or(near);
-  await expect(three).toContainText(['画面レイアウトを決める', current, next]);
-  const [above, here, below] = await three.evaluateAll(rows => rows.map(el => el.getBoundingClientRect().top));
-  expect(above).toBeLessThan(here);
-  expect(here).toBeLessThan(below);
-  await expect.poll(() => far.evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(0.5);
-  await expect(previous).toHaveCSS('opacity', '1');
-  await expect(near).toHaveCSS('opacity', '1');
-  const top = await rail.evaluate(el => el.scrollTop);
-  await rail.hover();
-  await expect(far).toHaveCSS('opacity', '1');
-  await page.mouse.wheel(0, 200);
-  await expect(button(page, '現在地に戻る')).toBeVisible();
-  await expect(step).toContainText(current);
-  await page.mouse.move(15, 15);
-  await expect.poll(() => rail.evaluate(el => el.scrollTop)).toBe(top);
-  await rail.press('ArrowDown');
-  await expect(near).toBeFocused();
+  const active = button(page, current);
+  const list = page.getByRole('list', { name: 'このあとの予定' });
+  const rows = list.getByRole('button');
+  await expect(page.getByText(current, { exact: true })).toHaveCount(1);
+  await expect(page.getByText('画面レイアウトを決める')).toHaveCount(0);
+  await expect(rows).toHaveCount(3);
+  await expect(rows).toContainText(['休憩', 'チームで進捗を共有する', next]);
+  await expect(page.getByText('入力欄の配置まで決めた。', { exact: false })).toHaveCount(0);
+  await button(page, '引継ぎメモ').click();
+  await expect(page.getByRole('dialog')).toContainText('入力欄の配置まで決めた。');
   await page.keyboard.press('Escape');
-  await expect(step).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  const before = await saved(page);
+  await active.press('ArrowDown');
+  await expect(rows.first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(active).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await expect(rows.last()).toBeFocused();
+  expect(await saved(page)).toBe(before);
   await page.keyboard.press('Enter');
   await button(page, '現在地にする').click();
-  await expect(step).toContainText(next);
+  await expect(page.locator('[aria-current="step"]')).toContainText(next);
+  await expect(list).not.toContainText(current);
   await page.reload();
-  await expect(step).toContainText(next);
+  await expect(page.locator('[aria-current="step"]')).toContainText(next);
+});
+
+test('時刻を過ぎた予定が消えても作業と保存内容は変わらない', async ({ page }) => {
+  await openFocus(page);
+  const list = page.getByRole('list', { name: 'このあとの予定' });
+  await expect(list).toContainText('19:30');
+  const before = await saved(page);
+  await page.clock.setFixedTime(new Date('2024-02-29T19:31:00+09:00'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('19:31', { exact: true })).toBeVisible();
+  await expect(list).not.toContainText('休憩');
+  await expect(list).toContainText('19:45');
+  await expect(page.locator('[aria-current="step"]')).toContainText(current);
+  expect(await saved(page)).toBe(before);
+  await list.getByRole('button', { name: /チームで進捗/ }).click();
+  await expect(page.getByRole('region', { name: '夜', exact: true })).toContainText('19:30');
 });
 
 test('内蔵AIの処理が失敗しても入力と予定は残り、同じ内容を再送できる', async ({ page }) => {

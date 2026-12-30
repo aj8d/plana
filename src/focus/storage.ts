@@ -21,20 +21,26 @@ export function useSpace() {
   }] as const;
 }
 
-export function useToday() {
-  const [today, setToday] = useState(localDay);
+export function useLocalClock() {
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const refresh = () => setToday(localDay());
-    const timer = window.setInterval(refresh, 30000);
+    let timer: number;
+    const refresh = () => {
+      const current = new Date();
+      setNow(current);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, 60000 - current.getTime() % 60000);
+    };
+    refresh();
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
-  return today;
+  return { today: localDay(now), time: now.toTimeString().slice(0, 5) };
 }
 
 function validWorkspace(w: Workspace) {
@@ -59,7 +65,7 @@ function validWorkspace(w: Workspace) {
 // Load each space independently. A broken or newer save must never be overwritten with defaults.
 function load(space: Space, today: string) {
   const raw = get(space);
-  if (raw === null) return { data: space === 'sample' ? sample(today) : empty, damaged: false };
+  if (raw === null) return { data: space === 'sample' ? sample(today, new Date()) : empty, damaged: false };
   try {
     const data: Workspace = JSON.parse(raw);
     if (validWorkspace(data)) return { data, damaged: false };

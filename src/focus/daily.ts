@@ -4,7 +4,7 @@ import type { Task, Workspace } from './types';
 export const periodLabel = { morning: '午前', afternoon: '午後', evening: '夜' };
 export type Period = keyof typeof periodLabel;
 export const periods = Object.keys(periodLabel) as Period[];
-export type PlanItem = { id: string; period: Period } & (
+export type PlanItem = { id: string; period: Period; time?: string } & (
   { kind: 'task'; taskId: string } | { kind: 'break'; title: string }
 );
 export type FixedEvent = { id: string; time: string; title: string };
@@ -13,6 +13,21 @@ export type Placement = { taskId: string; period: Period };
 
 export function periodAt(time: string): Period {
   return time < '12:00' ? 'morning' : time < '18:00' ? 'afternoon' : 'evening';
+}
+
+const validTime = (time: string) => typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+// Keep untimed work in its chosen order. Pinned events precede it until an
+// earlier start time places a task or break ahead of the event.
+export function periodRows(plan: DayPlan, period: Period): (PlanItem | FixedEvent)[] {
+  const events = plan.fixed.filter(f => periodAt(f.time) === period).sort((a, b) => a.time.localeCompare(b.time));
+  const rows: (PlanItem | FixedEvent)[] = plan.items.filter(i => i.period === period);
+  for (const event of events.reverse()) {
+    let at = rows.length;
+    while (at && (rows[at - 1].time ?? event.time) >= event.time) at--;
+    rows.splice(at, 0, event);
+  }
+  return rows;
 }
 
 export function newId() {
@@ -48,9 +63,26 @@ export function moveItem(plan: DayPlan, item: PlanItem, beforeId?: string): DayP
   if (item.id === beforeId) return plan;
   const items = plan.items.filter(i => i.id !== item.id);
   const index = items.findIndex(i => i.period === item.period && i.id === beforeId);
-  items.splice(index < 0 ? items.length : index, 0, item);
+  let at = index < 0 ? items.length : index;
+  if (item.time !== undefined) {
+    if (!validTime(item.time) || periodAt(item.time) !== item.period) return plan;
+    // Move only this item, and only as far as needed to respect start times.
+    for (const [i, row] of items.entries()) {
+      if (row.period !== item.period || !row.time) continue;
+      if (row.time < item.time) at = Math.max(i + 1, at);
+      if (row.time > item.time) at = Math.min(i, at);
+    }
+  }
+  items.splice(at, 0, item);
   items.sort((a, b) => periods.indexOf(a.period) - periods.indexOf(b.period));
   return { ...plan, items };
+}
+
+export function setItemTime(plan: DayPlan, id: string, time?: string): DayPlan {
+  const index = plan.items.findIndex(i => i.id === id);
+  if (index < 0 || plan.items[index].time === time) return plan;
+  const item = plan.items[index];
+  return moveItem(plan, { ...item, time, period: time ? periodAt(time) : item.period }, plan.items[index + 1]?.id);
 }
 
 export function removeItem(plan: DayPlan, id: string): DayPlan {
@@ -85,9 +117,11 @@ export function validPlans(plans: Workspace['plans'], ids: ReadonlyMap<string, s
       || !plan.targets || typeof plan.targets !== 'object' || Array.isArray(plan.targets)) return false;
     const all = [...plan.items, ...plan.fixed];
     return all.every(i => typeof i.id === 'string') && new Set(all.map(i => i.id)).size === all.length
-      && plan.items.every(i => periods.includes(i.period) && (i.kind === 'task'
+      && plan.items.every(i => periods.includes(i.period)
+        && (i.time === undefined || (validTime(i.time) && periodAt(i.time) === i.period))
+        && (i.kind === 'task'
         ? i.id === i.taskId && ids.has(i.taskId) : i.kind === 'break' && typeof i.title === 'string'))
-      && plan.fixed.every(i => typeof i.title === 'string' && typeof i.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(i.time))
+      && plan.fixed.every(i => typeof i.title === 'string' && validTime(i.time))
       && Object.entries(plan.targets).every(([id, text]) => ids.has(id) && typeof text === 'string');
   });
 }

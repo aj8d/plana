@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, History, House, MapPin,
-  CalendarRange, NotebookPen, SquarePen, Settings2, Target, Undo2, Waypoints, X,
+  ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, History, House,
+  CalendarRange, Settings2, Undo2, Waypoints, X,
 } from 'lucide-react';
 import { dayLabel } from './dates';
-import { getPlan, periodLabel, savePlan, setTarget } from './daily';
+import { getPlan, savePlan, setTarget } from './daily';
 import { DayBoard } from './DayBoard';
 import { TargetForm } from './TargetForm';
 import { fields, handoffLabels, latestReview } from './handoff';
@@ -14,7 +14,7 @@ import { CalendarView, GoalMap } from './PlanningViews';
 import { NanoSetup } from './NanoSetup';
 import { Trail } from './Trail';
 import { context, focus, followPlan, moveTask, putGoal, putTask, record, removeItem } from './workspace';
-import { useSpace, useToday, useWorkspace, type Space } from './storage';
+import { useSpace, useLocalClock, useWorkspace, type Space } from './storage';
 import type { ViewProps, Workspace } from './types';
 import './focus.css';
 
@@ -53,7 +53,7 @@ export default function FocusHome() {
 }
 
 function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space) => void }) {
-  const today = useToday();
+  const { today, time } = useLocalClock();
   const { data, commit, undo, error, blocked } = useWorkspace(space, today);
   const [view, setView] = useState(0);
   const [panel, setPanel] = useState<Panel>(null);
@@ -62,11 +62,7 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
   const [notice, setNotice] = useState('');
   const ctx = context(data, today);
   const example = space === 'sample';
-  const plan = getPlan(data, today);
-  const slot = plan.items.find(i => i.kind === 'task' && i.taskId === ctx.current?.id);
-  const target = ctx.current && plan.targets[ctx.current.id];
   const previous = latestReview(data, ctx.current);
-  const reminder = ctx.current ? ctx.current.note : ctx.recent[0]?.text;
   const editTarget = (id: string) => setPanel({ kind: 'target', id, day: today });
   const isEditor = panel && typeof panel === 'object' && panel.kind !== 'target';
   const targetTask = panel && typeof panel === 'object' && panel.kind === 'target'
@@ -107,7 +103,6 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
   };
   const undoChange = () => { undo?.(); setNotice(''); close(); };
   const title = isEditor ? (panel.kind === 'task' ? 'タスク' : '目標') + (panel.id ? 'を編集' : 'を追加') : '';
-  const showNote = () => setPanel(ctx.current?.note ? 'note' : 'reports');
 
   return <main className="fk-shell" data-view={view}>
     <header className="fk-header">
@@ -123,7 +118,7 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
           onClick={() => setView(i)}><Icon size={17}/>{name}</button>)}
       </nav>
       <div className="fk-right">
-        <time dateTime={today}>{dayLabel(today)}</time>
+        {view !== 0 && <time dateTime={today}>{dayLabel(today)}</time>}
         <button className="fk-icon" aria-label="報告履歴" title="報告履歴" onClick={() => setPanel('reports')}><History size={20}/></button>
         <button className="fk-icon" aria-label="設定" title="設定" onClick={() => setPanel('settings')}><Settings2 size={20}/></button>
       </div>
@@ -131,40 +126,12 @@ function Desk({ space, switchSpace }: { space: Space; switchSpace: (next: Space)
     {error && <p className="fk-error" role="alert">{error} {blocked && <button onClick={() => location.reload()}>再読み込み</button>}</p>}
     <div className="fk-body" inert={blocked}>
       {view === 0 ? <>
-        <div className="fk-stage">
-          <section className="fk-sheet fk-resume" aria-labelledby="fk-current">
-            <div className="fk-kicker">
-              <MapPin size={16}/>{ctx.current ? 'ここから再開' : ctx.goal ? '次の一歩' : 'はじめに'}
-              {slot ? <time dateTime={today}>今日の{periodLabel[slot.period]}</time>
-                : ctx.current?.day && <time dateTime={ctx.current.day}>
-                {ctx.current.day === today ? '今日の予定' : dayLabel(ctx.current.day) + 'の予定'}
-              </time>}
-            </div>
-            <h1 id="fk-current">{ctx.current?.title ?? ctx.goal?.title ?? 'やりたいことを書いてみよう'}</h1>
-            {ctx.current && <button className="fk-target" onClick={() => editTarget(ctx.current!.id)}>
-              <Target size={16}/><span>{target ? '今日の到達点' : '今日の到達点を決める'}</span>
-              {target && <strong>{target}</strong>}<ChevronRight size={15}/>
-            </button>}
-            {reminder ? <button className="fk-reminder" onClick={showNote}>
-              <span><NotebookPen size={16}/>{ctx.current?.note ? '引継ぎメモ' : '前回の報告'}<ChevronRight size={16}/></span>
-              {previous ? <span className="fk-prev">
-                {fields.map(k => previous.review[k] && <span key={k} data-field={k}>
-                  <b>{handoffLabels[k]}</b>{previous.review[k]}
-                </span>)}
-              </span> : <span>{reminder}</span>}
-            </button> : <p>{ctx.current ? '途中まで進んだことや、次にやることを記録できます。'
-              : ctx.goal ? '次に取り組むことを記録すると、タスクに追加できます。'
-              : '例えば「簿記3級に合格したい。明日は過去問を解く。」と書くと、目標と予定を一緒に作れます。'}</p>}
-            <div className="fk-record">
-              <button className="fk-action" onClick={() => setPanel('report')}><SquarePen size={17}/>作業を記録する</button>
-              {draft.trim() && <span>下書きがあります</span>}
-            </div>
-          </section>
-          <Trail {...actions}/>
-        </div>
-        <footer className="fk-foot">
-          {example && <button className="fk-link" onClick={() => setPanel('space')}>自分のデータで始める<ArrowRight size={15}/></button>}
-        </footer>
+        <Trail {...actions} ctx={ctx} time={time} next={previous?.review.next} draft={!!draft.trim()}
+          report={() => setPanel('report')} note={() => setPanel('note')}
+          planDay={() => setView(1)} editTarget={editTarget}/>
+        {example && <footer className="fk-foot">
+          <button className="fk-link" onClick={() => setPanel('space')}>自分のデータで始める<ArrowRight size={15}/></button>
+        </footer>}
       </> : view === 1 ? <DayBoard {...actions} key={today} start={startTask} editTarget={editTarget}
           onChange={next => { commit(savePlan(data, today, next)); setNotice(''); }}/>
         : view === 2 ? <GoalMap {...actions}/> : <CalendarView {...actions}/>}
