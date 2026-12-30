@@ -1,11 +1,9 @@
+import { getPlan, newId as id, prunePlans } from './daily';
+import { noteText, snapshot } from './handoff';
 import { dayLabel, shiftDay, validDay } from './dates';
-import type { Change, Entry, Goal, ReportContext, Task, Workspace } from './types';
+import type { Change, Entry, Goal, ReportContext, Review, Task, Workspace } from './types';
 
 export const empty: Workspace = { goals: [], tasks: [], currentId: null, activeGoalId: null, reports: [] };
-
-function id() {
-  return globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
-}
 
 export function sample(today: string): Workspace {
   const goal = { id: 'demo', title: '卒業制作で Plana を実演する', doneOn: null };
@@ -26,7 +24,7 @@ export function sample(today: string): Workspace {
 
 export function context(data: Workspace, today: string): ReportContext {
   const goal = data.goals.find(g => g.id === data.activeGoalId) ?? null;
-  return { today, goal, current: data.tasks.find(t => t.id === data.currentId) ?? null,
+  return { today, goal, targets: getPlan(data, today).targets, current: data.tasks.find(t => t.id === data.currentId) ?? null,
     tasks: data.tasks.filter(t => t.goalId === goal?.id),
     recent: data.reports.filter(r => r.goalId === goal?.id || r.relatedGoalId === goal?.id || !r.goalId).slice(0, 5) };
 }
@@ -89,11 +87,11 @@ export function moveTask(data: Workspace, taskId: string, offset: 1 | -1): Works
 }
 
 export function removeItem(data: Workspace, kind: 'goal' | 'task', target: string) {
-  if (kind === 'goal') return focus({ ...data,
-    goals: data.goals.filter(g => g.id !== target), tasks: data.tasks.filter(t => t.goalId !== target) });
+  if (kind === 'goal') return prunePlans(focus({ ...data,
+    goals: data.goals.filter(g => g.id !== target), tasks: data.tasks.filter(t => t.goalId !== target) }));
   const parent = data.tasks.find(t => t.id === target)?.parentId ?? null;
   const tasks = data.tasks.filter(t => t.id !== target).map(t => t.parentId === target ? { ...t, parentId: parent } : t);
-  return focus({ ...data, tasks });
+  return prunePlans(focus({ ...data, tasks }));
 }
 
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s。]+/g, '');
@@ -118,6 +116,8 @@ export function record(data: Workspace, text: string, changes: Change[], today: 
   let suggested: string | null = null;
   const tasks = [...next.tasks];
   const summary: string[] = [];
+  const reviews: Review[] = [];
+  const targets = getPlan(data, today).targets;
   if (goal) summary.push(describe(goal));
   for (const c of changes) {
     if (c.kind === 'goal' || !c.title.trim()) continue;
@@ -136,10 +136,22 @@ export function record(data: Workspace, text: string, changes: Change[], today: 
       }
     }
     const match = tasks[i];
-    if (c.kind === 'progress') {
-      if (match) tasks[i] = { ...match, note: c.title };
-    } else if (!match || match.doneOn) continue;
-    else if (c.kind === 'complete') tasks[i] = { ...match, doneOn: today };
+    if (match && match.doneOn) continue;
+    if (c.kind === 'progress' || c.kind === 'complete') {
+      if (!match && c.kind === 'progress') {
+        summary.push('報告　' + (c.handoff ? noteText(c.handoff) : c.title));
+        continue;
+      }
+      if (match) {
+        const review = snapshot(match, c, targets[match.id] ?? '');
+        reviews.push(review);
+        tasks[i] = {
+          ...match,
+          doneOn: c.kind === 'complete' ? today : null,
+          note: c.handoff ? noteText(review) || match.note : c.kind === 'progress' ? c.title : match.note,
+        };
+      }
+    } else if (!match) continue;
     else if (day) {
       tasks[i] = { ...match, day };
       suggested ??= match.id;
@@ -149,11 +161,27 @@ export function record(data: Workspace, text: string, changes: Change[], today: 
   // A single report may also introduce a new goal. Keep it discoverable in both
   // places and stay on the ongoing work unless the new goal has a new task.
   const entry: Entry = { id: id(), day: today, text, goalId: next.activeGoalId, summary };
+  if (reviews.length) entry.reviews = reviews;
   if (original && original !== next.activeGoalId && changes.some(c => c.taskId)) {
     entry.relatedGoalId = original;
     if (!changes.some(c => c.kind === 'task')) next = focus(next, original, data.currentId);
   }
   const current = tasks.find(t => t.id === next.currentId);
-  return focus({ ...next, tasks, reports: [entry, ...next.reports] }, next.activeGoalId,
+  const saved = focus({ ...next, tasks, reports: [entry, ...next.reports] }, next.activeGoalId,
     current?.doneOn || !current ? suggested : current.id);
+  return followPlan(data, saved, today);
+}
+
+// Follow the user's day order only when the active planned task was finished.
+// Merely editing a plan or another task must not change the current work.
+export function followPlan(before: Workspace, after: Workspace, day: string) {
+  if (before.activeGoalId !== after.activeGoalId || !before.currentId ||
+      !after.tasks.find(t => t.id === before.currentId)?.doneOn) return after;
+  const order = getPlan(after, day).items.filter(i => i.kind === 'task').map(i => i.taskId);
+  const index = order.indexOf(before.currentId);
+  if (index < 0) return after;
+  const open = new Map(after.tasks.filter(t => !t.doneOn).map(t => [t.id, t]));
+  const nextId = [...order.slice(index + 1), ...order.slice(0, index)].find(id => open.has(id));
+  const task = nextId && open.get(nextId);
+  return task ? focus(after, task.goalId, task.id) : after;
 }

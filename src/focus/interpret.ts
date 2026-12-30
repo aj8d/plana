@@ -37,7 +37,8 @@ export async function interpretNano(context: ReportContext, text: string, signal
   // A direct statement of partial progress must never become a completed task.
   if (result.changes.some(c => c.kind === 'complete') && partial.test(text)
     && !text.split(/[。、,！!\n]/).some(line => !partial.test(line) && finished.test(line.trim()))) {
-    return { question: false, changes: [{ kind: 'progress', taskId: ctx.current?.id, title: text.trim() }],
+    const handoff = result.changes.find(c => c.kind === 'complete' && c.taskId === ctx.current?.id)?.handoff;
+    return { question: false, changes: [{ kind: 'progress', taskId: ctx.current?.id, title: text.trim(), ...(handoff && { handoff }) }],
       reply: '途中経過として残せます。' };
   }
   return { ...result, changes: unique(ctx, result.changes) };

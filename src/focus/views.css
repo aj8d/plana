@@ -118,3 +118,7 @@
   .fv-icon { width: 44px; }
   .fv-icon, .fv-add, .fv-action { min-height: 44px; }
 }
+.fv-agenda h3 { margin: 16px 0 6px; color: #425777; font-size: 13px; }
+.fv-fixed, .fv-break { display: flex; align-items: center; gap: 9px; font-size: 13px; line-height: 1.6; padding: 10px; overflow-wrap: anywhere; }
+.fv-fixed { background: #f1f5fc; color: #364e70; border-radius: 6px; }
+.fv-break { color: #117463; }

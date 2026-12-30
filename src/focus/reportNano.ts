@@ -1,4 +1,5 @@
 import { shiftDay, validDay } from './dates';
+import { fields } from './handoff';
 import type { Analysis, Change, ReportContext } from './types';
 
 type Session = {
@@ -20,10 +21,11 @@ const responseConstraint = {
     changes: {
       type: 'array', maxItems: 8,
       items: {
-        type: 'object', required: ['kind', 'taskNumber', 'title', 'day'],
+        type: 'object', required: ['kind', 'taskNumber', 'title', 'day', ...fields],
         properties: {
           kind: { type: 'string', enum: ['task', 'schedule', 'goal', 'complete', 'progress'] },
           taskNumber: { type: 'integer' }, title: string, day: string,
+          result: string, paused: string, next: string,
         },
       },
     },
@@ -37,6 +39,8 @@ question は質問なら true。質問には記録に基づいて答え、change
 reply は本人への短い日本語の返答。保存や確定が済んだとは言わないでください。
 変更ごとに kind を選び、title に短い日本語の作業名やメモを書きます。taskNumber は該当する既存タスクの番号、該当なしなら0。日付 day は発言に日付指定があるときだけ YYYY-MM-DD、なければ空文字。
 complete は明確に終えた既存の作業だけ。部分的な完了、途中、気持ちや中断は progress とし、title に経過や再開の手掛かりを書く。作業名の省略時は current を使う。
+作業の報告では同じ作業の経過を1件にまとめます。progress と complete の場合は result にできたこと、paused に止まったところ、next に次に最初にすることを、本人の発言から短く抜き出します。言及がない欄や他の種類の変更ではそれぞれ空文字。推測で補いません。
+target は今日の到達点です。到達点まで進んでもタスク全体の完了とはみなしません。到達したかは本人が決めます。
 task は新しい予定、schedule は既存タスクの日付指定。goal は本人が望む目標。今後必要そうな作業は補わない。`;
 
 function parseReply(raw: string, tasks: ReportContext['tasks']): Analysis {
@@ -51,13 +55,18 @@ function parseReply(raw: string, tasks: ReportContext['tasks']): Analysis {
     const { taskNumber, kind, day } = item;
     const title = item.title.trim();
     const existing = tasks[taskNumber - 1];
+    // Completion and target attainment are separate. The latter can only be
+    // set by the user in the review, never by the model.
+    if (fields.some(k => item[k] !== undefined && typeof item[k] !== 'string')) throw invalid;
+    const handoff = { result: item.result?.trim() ?? '', paused: item.paused?.trim() ?? '', next: item.next?.trim() ?? '' };
+    const details = fields.some(k => handoff[k]) ? { handoff } : {};
     if (kind === 'complete' || kind === 'schedule') {
       if (!existing || (kind === 'schedule' && !day)) throw invalid;
-      changes.push({ kind, title: existing.title, taskId: existing.id, day: kind === 'schedule' ? day : undefined });
+      changes.push({ kind, title: existing.title, taskId: existing.id, ...(kind === 'schedule' ? { day } : details) });
     } else if (title && kind === 'goal') {
       changes.push({ kind, title });
-    } else if (title && kind === 'progress') {
-      changes.push({ kind, taskId: existing?.id, title });
+    } else if (kind === 'progress' && (title || details.handoff)) {
+      changes.push({ kind, taskId: existing?.id, title: title || handoff.result || handoff.paused || handoff.next, ...details });
     } else if (title && kind === 'task') {
       const match = existing ?? tasks.find(t => t.title === title);
       if (!match) changes.push({ kind, title, day: day || undefined });
@@ -67,14 +76,14 @@ function parseReply(raw: string, tasks: ReportContext['tasks']): Analysis {
   return { question: value.question, reply: value.reply.trim(), changes };
 }
 
-function createSession(signal: AbortSignal, onProgress: (n: number) => void) {
+export function createSession(signal: AbortSignal, onProgress: (n: number) => void, system = instructions) {
   signal.throwIfAborted();
   const model = (globalThis as { LanguageModel?: PromptAPI }).LanguageModel;
   if (!model) throw new Error('内蔵AIを利用できません。');
   const languages = [{ type: 'text', languages: ['ja'] }];
   return model.create({
     expectedInputs: languages, expectedOutputs: languages, signal,
-    initialPrompts: [{ role: 'system', content: instructions }],
+    initialPrompts: [{ role: 'system', content: system }],
     monitor(events) {
       events.addEventListener('downloadprogress', event => {
         if (!signal.aborted) onProgress((event as ProgressEvent).loaded);
@@ -100,7 +109,7 @@ export async function askNano(ctx: ReportContext, text: string, signal: AbortSig
     const request = {
       today: ctx.today, tomorrow: shiftDay(ctx.today, 1), goal: ctx.goal?.title ?? '',
       current: ctx.current ? 1 : 0, currentNote: ctx.current?.note.slice(-300) ?? '',
-      tasks: tasks.map((t, i) => ({ taskNumber: i + 1, title: t.title, day: t.day })),
+      tasks: tasks.map((t, i) => ({ taskNumber: i + 1, title: t.title, day: t.day, target: ctx.targets?.[t.id] })),
       recent: ctx.recent.slice(0, 4).map(r => ({ day: r.day, text: r.text.slice(0, 400), summary: r.summary })),
       input: text,
     };

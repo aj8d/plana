@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { validPlans } from './daily';
+import { validReview } from './handoff';
 import { localDay, validDay } from './dates';
 import type { Workspace } from './types';
 import { empty, sample } from './workspace';
@@ -46,10 +48,11 @@ function validWorkspace(w: Workspace) {
       || (t.parentId !== null && tasks.get(t.parentId) !== t.goalId)) return false;
     tasks.set(t.id, t.goalId);
   }
-  return goals.size === w.goals.length && (w.activeGoalId === null || goals.has(w.activeGoalId))
+  return validPlans(w.plans, tasks) && goals.size === w.goals.length && (w.activeGoalId === null || goals.has(w.activeGoalId))
     && (w.currentId === null || tasks.get(w.currentId) === w.activeGoalId)
     && w.goals.every(g => typeof g.id === 'string' && typeof g.title === 'string' && dated(g.doneOn))
     && w.reports.every(r => validDay(r.day) && typeof r.text === 'string' && Array.isArray(r.summary)
+      && (r.reviews === undefined || (Array.isArray(r.reviews) && r.reviews.every(validReview)))
       && r.summary.every((s: unknown) => typeof s === 'string'));
 }
 

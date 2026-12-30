@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, MapPin, Pencil, Square } from 'lucide-react';
+import { ReviewFields } from './ReviewFields';
+import { fields } from './handoff';
 import { interpretNano } from './interpret';
 import { dayLabel, shiftDay, validDay } from './dates';
 import type { Analysis, Change, ReportContext } from './types';
@@ -10,7 +12,7 @@ type Props = {
   example: boolean;
   draft: string;
   write: (text: string) => void;
-  save: (changes: Change[]) => void;
+  save: (changes: Change[], reportDay: string) => void;
 };
 const names = { goal: '新しい目標', task: 'タスクを追加', complete: '完了にする', schedule: '予定日を設定', progress: '引継ぎメモ' };
 
@@ -18,7 +20,7 @@ export function Composer({ ctx, example, draft, write, save }: Props) {
   const [waiting, setWaiting] = useState(false);
   const [fraction, setFraction] = useState<number>();
   const [problem, setProblem] = useState('');
-  const [answer, setAnswer] = useState<Analysis & { text: string }>();
+  const [answer, setAnswer] = useState<Analysis & { text: string; context: ReportContext }>();
   const [picked, setPicked] = useState<boolean[]>([]);
   const [editing, setEditing] = useState<number>();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -52,7 +54,9 @@ export function Composer({ ctx, example, draft, write, save }: Props) {
     try {
       const result = await interpretNano(ctx, input, controller.signal, setFraction);
       if (controller.signal.aborted) return;
-      setAnswer({ ...result, text: input });
+      // The day and target used for today's review must match the prompt,
+      // including when the user leaves this dialog open over midnight.
+      setAnswer({ ...result, text: input, context: ctx });
       if (result.question) write('');
       setPicked(result.changes.map(c => c.kind !== 'goal' || !ctx.goal || result.changes.length === 1));
     } catch {
@@ -76,31 +80,43 @@ export function Composer({ ctx, example, draft, write, save }: Props) {
   function revise(index: number, patch: Partial<Change>) {
     if (answer) setAnswer({ ...answer, changes: answer.changes.map((c, i) => i === index ? { ...c, ...patch } : c) });
   }
-  const choices = answer?.changes.filter((_, i) => picked[i]) ?? [];
+  const choices = answer?.changes.filter((_, i) => picked[i]).map(c => {
+    if (!c.handoff) return c;
+    const title = fields.map(k => c.handoff![k].trim()).find(Boolean);
+    if (!title && c.kind === 'complete') return { ...c, handoff: undefined };
+    return c.kind === 'progress' ? { ...c, title: title || '' } : c;
+  }) ?? [];
+  const reviewed = choices.filter(c => c.taskId && (c.kind === 'progress' || c.kind === 'complete'));
+  const duplicate = new Set(reviewed.map(c => c.taskId)).size < reviewed.length;
   const invalid = choices.some(c => !c.title.trim() || (c.day && !validDay(c.day)) || (c.kind === 'schedule' && !c.day));
   const moveExample = ctx.current?.day === shiftDay(ctx.today, 1) ? '今の作業を今日に移動して。' : '今の作業を明日に移動して。';
   const samples = example && ctx.current?.id === 'demo-3'
-    ? ['ログイン画面の見た目はできた。明日は入力欄と送信ボタンをつなぐ。', 'まだ途中。入力欄の余白を調整した。']
+    ? ['ログイン画面の見た目はできた。明日は入力欄と送信ボタンをつなぐ。', 'まだ途中。入力欄の余白を調整した。', '余白は調整できた。ボタンの位置はまだ途中。次は送信ボタンを入力欄の右端に揃える。']
     : ctx.current ? ['今のタスクが終わった。', moveExample] : ['今月中に簿記3級に合格したい。明日は過去問を解く。'];
 
   if (answer) return <div className="fc-report">
     <div className="fc-said">{answer.text}</div>
     <div className="fc-reply" role="status">{answer.reply}</div>
     {!answer.question && <>
+      {answer.context.today !== ctx.today && <p className="fc-hint">送信した{dayLabel(answer.context.today)}の報告として記録します。</p>}
       {!!answer.changes.length && <p className="fc-hint">チェックした変更と報告文を保存します。</p>}
       {answer.changes.map((change, index) => {
         const existing = ctx.tasks.find(t => t.id === change.taskId);
         const label = change.kind === 'progress' && !existing ? '経過を記録' : names[change.kind];
         const when = change.day ? dayLabel(change.day) : '';
-        const editable = change.kind !== 'complete';
+        const editable = change.kind === 'task' || change.kind === 'goal' || change.kind === 'schedule';
+        const showReview = change.kind === 'progress' || (change.kind === 'complete' &&
+          (change.handoff || (change.taskId && answer.context.targets?.[change.taskId])));
         return <div key={index} className="fc-change">
           <label>
             <input type="checkbox" checked={picked[index]} onChange={() => setPicked(picked.map((p, j) => index === j ? !p : p))}/>
             <span><small>{label}{when && '　' + when}</small>
-              {change.title || '名称を入力してください'}
-              {change.kind === 'progress' && existing && <small>対象　{existing.title}</small>}
+              {change.kind === 'progress' && change.handoff
+                ? change.handoff.result || change.handoff.paused || change.handoff.next || '内容を入力してください'
+                : change.title || '名称を入力してください'}
             </span>
           </label>
+          {picked[index] && showReview && <ReviewFields change={change} ctx={answer.context} revise={patch => revise(index, patch)}/>}
           {editable && <button aria-label={label + 'を編集'} aria-expanded={editing === index} className="fk-icon"
             onClick={() => setEditing(index === editing ? undefined : index)}><Pencil size={16}/></button>}
           {editing === index && <div className="fc-patch">
@@ -111,13 +127,20 @@ export function Composer({ ctx, example, draft, write, save }: Props) {
           </div>}
         </div>;
       })}
+      {ctx.current && !answer.changes.some(c => c.kind === 'progress') && !reviewed.some(c => c.taskId === ctx.current?.id) &&
+        <button className="fk-link" onClick={() => {
+          setAnswer({ ...answer, changes: [...answer.changes, { kind: 'progress', taskId: ctx.current!.id, title: answer.text }] });
+          setPicked([...picked, true]);
+        }}>＋ 引継ぎメモを残す</button>}
+      {duplicate && <p role="alert">同じ作業に対しては、完了か途中経過のどちらか一つを選んでください。</p>}
       {choices.some(c => c.kind === 'task') &&
         <p className="fc-hint">新しいタスクの追加先　{choices.find(c => c.kind === 'goal')?.title || ctx.goal?.title || '日々のタスク'}</p>}
     </>}
     <div className="fc-bottom">
       <button className="fk-link" onClick={() => back(false)}><ArrowLeft size={16}/>書き直す</button>
       {answer.question ? <button className="fk-action" onClick={() => back(true)}>続けて書く</button>
-        : <button className="fk-action" disabled={invalid} onClick={() => save(choices.map(c => ({ ...c, title: c.title.trim() })))}>
+        : <button className="fk-action" disabled={invalid || duplicate}
+          onClick={() => save(choices.map(c => ({ ...c, title: c.title.trim() })), answer.context.today)}>
           <Check size={17}/>{choices.length ? '反映する' : '報告だけ保存'}</button>}
     </div>
     <small className="fc-source">{answer.question ? '予定に変更はありません' : 'まだ反映していません'}</small>
@@ -125,6 +148,7 @@ export function Composer({ ctx, example, draft, write, save }: Props) {
 
   return <form className="fc-report" onSubmit={e => { e.preventDefault(); void send(); }}>
     <p className="fc-context"><MapPin size={15}/>{ctx.current?.title ?? ctx.goal?.title ?? '新しい目標や、今日やりたいこと'}</p>
+    {ctx.current && ctx.targets?.[ctx.current.id] && <p className="fc-hint">今日の到達点　{ctx.targets[ctx.current.id]}</p>}
     <div className="fc-field">
       <textarea ref={field} rows={4} maxLength={1500} readOnly={waiting} aria-label="作業メモ"
         placeholder="進んだこと、次にやること、予定の変更など" value={draft}

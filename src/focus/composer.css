@@ -27,3 +27,12 @@
 .fc-patch input { min-width: 0; max-width: 100%; padding: 6px; border-radius: 7px; border: 1px solid var(--fk-line); color: var(--fk-ink); background: white; }
 .fc-source { text-align: center; }
 .fc-bottom { margin-top: 4px; }
+.fc-review { grid-column: 1 / -1; display: grid; gap: 8px; font-size: 13px; min-width: 0; }
+.fc-change .fc-review label { display: grid; grid-template-columns: 94px minmax(0, 1fr); margin-top: 2px; color: var(--fk-muted); font-weight: 500; }
+.fc-review :is(input, select) { width: 100%; min-width: 0; padding: 7px; background: white; border: 1px solid var(--fk-line); color: var(--fk-ink); font: inherit; border-radius: 7px; }
+.fc-verdict { margin-top: 4px; border-top: 1px solid var(--fk-line); padding: 10px 2px 0; }
+.fc-verdict > span { color: #187365; font-weight: 600; margin-right: 12px; }
+.fc-verdict button { padding: 6px 12px; margin: 8px 6px 0 0; border-radius: 8px; color: #416093; background: #eff4fb; }
+.fc-verdict button:hover { background: #e5efff; }
+.fc-verdict button[aria-pressed=true] { color: white; background: #196f65; }
+.fc-verdict small { display: block; font-size: 12px; margin-top: 6px; color: var(--fk-muted); }

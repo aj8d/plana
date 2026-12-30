@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle,
+  Coffee, Clock3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle,
   Flag, LocateFixed, MapPin, Pencil, Plus,
 } from 'lucide-react';
+import { getPlan, periodAt, periodLabel, periods } from './daily';
 import { dayLabel, localDay, shiftDay } from './dates';
 import type { Task, ViewProps } from './types';
 import './views.css';
@@ -134,7 +135,29 @@ export function CalendarView({ data, today, openTask, addTask, addGoal }: ViewPr
     if (task.day && task.day !== task.doneOn) count(task.day, 'planned');
     if (task.doneOn) count(task.doneOn, 'done');
   }
-  const items = data.tasks.filter(t => t.day === selected || t.doneOn === selected);
+  const byId = new Map(data.tasks.map(t => [t.id, t]));
+  for (const [day, plan] of Object.entries(data.plans ?? {})) {
+    for (const item of plan.items) {
+      const task = item.kind === 'task' && byId.get(item.taskId);
+      if (!task || (day !== task.day && day !== task.doneOn)) count(day, 'planned');
+    }
+    for (const event of plan.fixed) count(day, 'planned');
+  }
+  const plan = getPlan(data, selected);
+  const placed = new Set(plan.items.filter(i => i.kind === 'task').map(i => i.taskId));
+  const items = data.tasks.filter(t => !placed.has(t.id) && (t.day === selected || t.doneOn === selected));
+  const hasPlan = plan.items.length + plan.fixed.length > 0;
+
+  function taskButton(task: Task) {
+    return <button className="fv-entry" key={task.id} onClick={() => openTask(task.id)}>
+      <Status task={task} current={task.id === data.currentId} />
+      <span>{task.title}<small>{data.goals.find(g => g.id === task.goalId)?.title}
+        {task.doneOn === selected ? ' · 完了' : task.doneOn ? ' · ' + dayLabel(task.doneOn) + 'に完了' : ' · 予定'}
+      </small>
+      {plan.targets[task.id] && <small>到達点　{plan.targets[task.id]}</small>}</span>
+      <ChevronRight size={16} />
+    </button>;
+  }
 
   return <section className="fv-page fv-calendar" aria-label="カレンダー">
     <div className="fv-sheet fv-month">
@@ -177,17 +200,23 @@ export function CalendarView({ data, today, openTask, addTask, addGoal }: ViewPr
           <Plus size={15} />予定を追加
         </button>}
       </div>
-      {!items.length && <div className="fv-empty"><CalendarDays size={26} />
+      {!items.length && !hasPlan && <div className="fv-empty"><CalendarDays size={26} />
         <p>この日の予定や完了記録はありません。</p>
         {!active && <button className="fv-add" onClick={addGoal}><Plus size={16} />目標を追加</button>}
       </div>}
-      {items.map(task => <button className="fv-entry" key={task.id} onClick={() => openTask(task.id)}>
-        <Status task={task} current={task.id === data.currentId} />
-        <span>{task.title}<small>{data.goals.find(g => g.id === task.goalId)?.title}
-          {task.doneOn === selected ? ' · 完了' : task.doneOn ? ' · ' + dayLabel(task.doneOn) + 'に完了' : ' · 予定'}
-        </small></span>
-        <ChevronRight size={16} />
-      </button>)}
+      {periods.map(period => {
+        const events = plan.fixed.filter(e => periodAt(e.time) === period).sort((a,b) => a.time.localeCompare(b.time));
+        const rows = plan.items.filter(i => i.period === period);
+        if (!events.length && !rows.length) return null;
+        return <section key={period} className="fv-period">
+          <h3>{periodLabel[period]}</h3>
+          {events.map(e => <div className="fv-fixed" key={e.id}><Clock3 size={15}/>{e.time}　{e.title}</div>)}
+          {rows.map(i => i.kind === 'task' ? taskButton(byId.get(i.taskId)!)
+            : <div className="fv-break" key={i.id}><Coffee size={15}/>{i.title}</div>)}
+        </section>;
+      })}
+      {hasPlan && !!items.length && <h3>その他の予定・完了記録</h3>}
+      {items.map(taskButton)}
     </section>
   </section>;
 }

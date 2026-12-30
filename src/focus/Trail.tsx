@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, Flag, LocateFixed, MapPin, Plus } from 'lucide-react';
+import { getPlan, periodLabel } from './daily';
 import { dayLabel, shiftDay } from './dates';
 import type { ViewProps } from './types';
 import './trail.css';
@@ -7,6 +8,7 @@ import './trail.css';
 export function Trail({ data, today, openTask, addTask, addGoal, selectGoal, editGoal }: ViewProps) {
   const goal = data.goals.find(g => g.id === data.activeGoalId);
   const steps = data.tasks.filter(t => t.goalId === goal?.id);
+  const slots = new Map(getPlan(data, today).items.filter(i => i.kind === 'task').map(i => [i.taskId, periodLabel[i.period]]));
   const rail = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -95,7 +97,8 @@ export function Trail({ data, today, openTask, addTask, addGoal, selectGoal, edi
             <span className="ft-info">
               {current && <span className="ft-now">現在地</span>}
               <span className="ft-label">{task.title}</span>
-              {task.day && !task.doneOn && <small>{label(task.day)}</small>}
+              {!task.doneOn && (slots.has(task.id) ? <small>今日の{slots.get(task.id)}</small>
+                : task.day && <small>{label(task.day)}</small>)}
             </span>
             <ChevronRight className="ft-open" size={16}/>
           </button>;
