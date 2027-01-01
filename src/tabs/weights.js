@@ -1,6 +1,13 @@
 import { defaultLevels, palette } from './personal.ts';
 import { data, html } from './tasks.js';
 
+// Sort the view only. Stored positions identify the built-in presets and
+// the default for new tasks, and break ties for equal percentages.
+function byPercentage(levels) {
+  return levels.map((level, index) => ({ level, index }))
+    .sort((a, b) => a.level.value - b.level.value);
+}
+
 // Each task keeps the exact weight it was given, even if a preset is later
 // renamed or removed. Follow matching presets when an earlier row disappears.
 function selectedLevel(task) {
@@ -11,9 +18,9 @@ function selectedLevel(task) {
 
 export function showWeights(group, task, changed) {
   const selected = selectedLevel(task);
-  group.innerHTML = data.levels
+  group.innerHTML = byPercentage(data.levels)
     .map(
-      (level, index) =>
+      ({ level, index }) =>
         '<button type="button" data-index="' +
         index +
         '" style="--level:' +
@@ -32,7 +39,7 @@ export function showWeights(group, task, changed) {
   group.parentElement.querySelector('.weight-readout').textContent =
     selected < 0 ? '設定中　' + task.weightLabel + ' ' + task.weight + '%' : '';
   // Only scroll this list. Opening the editor must not move focus off the name.
-  const active = group.children[selected];
+  const active = group.querySelector('[aria-pressed="true"]');
   if (active) {
     const reveal = () => {
       group.scrollTop = Math.max(0, active.offsetTop + active.offsetHeight - group.clientHeight);
@@ -50,7 +57,7 @@ export function showWeights(group, task, changed) {
     Object.assign(task, { level: index, weight: level.value, weightLabel: level.label, color: level.color });
     changed();
     group.scrollTop = top;
-    group.children[index].focus({ preventScroll: true });
+    group.querySelector('[data-index="' + index + '"]').focus({ preventScroll: true });
   };
 }
 
@@ -68,10 +75,11 @@ export function editWeights(panel, apply) {
       row.querySelector('.remove-level')?.setAttribute('aria-label', prefix + '重みを削除');
     });
   }
-  function append(level) {
+  function append(level, index = data.levels.length) {
     const row = document.createElement('div');
     row.className = 'custom-level';
-    const removable = list.children.length >= defaultLevels.length;
+    row.dataset.index = index;
+    const removable = index >= defaultLevels.length;
     row.innerHTML =
       '<button class="level-color" type="button" title="色を変更"><i></i></button>' +
       '<input type="text" required maxlength="20" placeholder="名称" autocomplete="off">' +
@@ -99,7 +107,7 @@ export function editWeights(panel, apply) {
   }
   function fill(levels) {
     list.replaceChildren();
-    levels.forEach(append);
+    for (const { level, index } of byPercentage(levels)) append(level, index);
     numberRows();
   }
   fill(data.levels);
@@ -111,7 +119,7 @@ export function editWeights(panel, apply) {
   panel.querySelector('.weights-reset').onclick = () => fill(defaultLevels);
   panel.querySelector('.apply-weights').onclick = () => {
     const next = [];
-    for (const row of rows()) {
+    for (const row of rows().sort((a, b) => a.dataset.index - b.dataset.index)) {
       const label = row.querySelector('[type=text]');
       const number = row.querySelector('[type=number]');
       label.value = label.value.trim();

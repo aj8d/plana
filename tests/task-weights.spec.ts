@@ -33,7 +33,7 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   await button(page, '4番目の色を変更').click();
   await button(page, '設定を保存').click();
   const options = levels(page).getByRole('button');
-  await expect(options).toHaveCount(4);
+  await expect(options.locator('span')).toHaveText(['簡単', '普通', '集中', '難しい']);
   const rows = await options.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
   for (let i = 1; i < rows.length; ++i) {
     expect(rows[i].left).toBe(rows[0].left);
@@ -41,6 +41,7 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   }
   await custom(page).click();
   await expect(custom(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(custom(page)).toBeFocused();
   await expect(page.locator('.parent-meter')).toContainText('40.0%');
   await page.reload();
   await button(page, 'ノード').click();
@@ -56,7 +57,8 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   await page.getByRole('button', { name: /^端末で確認、/ }).click();
   await expect(custom(page)).toHaveAttribute('aria-pressed', 'true');
   await button(page, '重みの設定').click();
-  await button(page, '4番目の重みを削除').click();
+  await expect(page.getByLabel('3番目の名称')).toHaveValue('集中');
+  await button(page, '3番目の重みを削除').click();
   await button(page, '設定を保存').click();
   await expect(options).toHaveCount(3);
   await page.reload();
@@ -64,6 +66,44 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   await implementation(page).click();
   await expect(page.locator('.weight-readout')).toContainText('集中 75%');
   await expect(page.locator('.parent-meter')).toContainText('40.0%');
+});
+
+test('保存時に割合の昇順に並べ、同率の順番・標準の重み・削除可否を保つ', async ({ page }) => {
+  const labels = levels(page).getByRole('button').locator('span');
+  const normal = levels(page).getByRole('button', { name: /普通.*50%/ });
+  const name = (n: number) => page.getByLabel(n + '番目の名称');
+  const weight = (n: number) => page.getByLabel(n + '番目の重み', { exact: true });
+  await button(page, '重みの設定').click();
+  await button(page, '重みを追加').click();
+  await name(4).fill('短時間');
+  await weight(4).fill('10');
+  await expect(weight(4)).toBeFocused();
+  await expect(name(4)).toHaveValue('短時間');
+  await button(page, '重みを追加').click();
+  await name(5).fill('確認');
+  await weight(5).fill('50');
+  await button(page, '設定を保存').click();
+  await expect(labels).toHaveText(['短時間', '簡単', '普通', '確認', '難しい']);
+  await expect(normal).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await button(page, 'ノード').click();
+  await button(page, '実装に子タスクを追加').click();
+  await expect(normal).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await implementation(page).click();
+  await expect(normal).toHaveAttribute('aria-pressed', 'true');
+  await button(page, '重みの設定').click();
+  await expect(name(1)).toHaveValue('短時間');
+  await expect(name(3)).toHaveValue('普通');
+  await expect(name(4)).toHaveValue('確認');
+  await expect(name(5)).toHaveValue('難しい');
+  await expect(button(page, '5番目の重みを削除')).toHaveCount(0);
+  await weight(5).fill('40');
+  await button(page, '1番目の重みを削除').click();
+  await button(page, '設定を保存').click();
+  await expect(labels).toHaveText(['簡単', '難しい', '普通', '確認']);
+  await expect(normal).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('名前のない重みや負の重みは保存せず、閉じた場合も元の設定が残る', async ({ page }) => {
