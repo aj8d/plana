@@ -1,0 +1,36 @@
+#time-editor{
+ position:fixed;margin:0;width:min(364px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;
+ color:#303844;border:var(--frame-edge);border-radius:var(--frame-radius);
+ background:#fff;box-shadow:0 9px 30px #243b5b1a,0 1px 3px #1a293609;
+ padding:0 7px;font-size:12px;font-variant-numeric:tabular-nums
+}
+#time-editor::backdrop{background:#1327470b}
+#time-editor :is(.time-heading,.time-footer,.timing-row,.fixed-line,.timing-row label){display:flex;align-items:center}
+#time-editor .time-heading{height:46px;padding:0 5px;gap:9px}
+#time-heading{font-size:13px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#time-editor button{color:#697a93;min-width:23px;height:25px;justify-content:center;gap:4px}
+#time-editor .time-close{margin-left:auto}
+#time-editor .time-footer{justify-content:space-between;padding:8px 4px;gap:8px;color:var(--main)}
+#time-editor .time-save{color:#fff;background:var(--main);padding:0 12px;height:28px;flex:none}
+#time-editor .time-save:hover{background:#426294}
+#time-editor .time-controls{padding:5px}
+#time-editor input{
+ color:#293a52;background:none;border:none;border-radius:5px;
+ font:inherit;font-variant-numeric:tabular-nums;text-align:center;min-width:0;height:29px;padding:0 4px
+}
+#time-editor input:hover{background:#fff}
+#time-editor input:focus{outline:1px solid #9eb4d2;background:#fff}
+#time-editor input::placeholder{color:#808b9a}
+#time-editor .timing-row{padding:2px 7px;color:#677080}
+#time-editor .timing-row label{gap:5px}
+#time-editor .timing-row label:last-child{margin-left:auto}
+#time-start{width:53px}
+#time-minutes{width:54px}
+#time-editor .fixed-list{max-height:45vh;overflow-y:auto;scrollbar-width:thin}
+#time-editor .fixed-line{gap:5px;padding:2px;color:#7b8593}
+#time-editor .fixed-line+.fixed-line{border-top:1px solid var(--hairline)}
+#time-editor .fixed-title{text-align:left;flex:1}
+#time-editor .fixed-start,#time-editor .fixed-end{width:49px}
+#time-editor .fixed-line button:hover{color:#b5493b}
+#time-editor .time-error{margin:6px;color:#a7362b;font-size:11px;overflow-wrap:anywhere}
+#time-editor .time-error:empty{display:none}

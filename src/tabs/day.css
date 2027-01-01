@@ -188,3 +188,18 @@
  .assigned:not(:hover):not(:focus-within) .reorder{display:none}
  .assigned-list{margin-inline:0}
 }
+
+#day-fixed{height:29px;gap:6px;padding-inline:6px;color:#637694;white-space:nowrap}
+#day-fixed span{font-size:11px;max-width:clamp(60px,calc(50cqw - 365px),220px);overflow:hidden;text-overflow:ellipsis}
+#day-fixed span:empty{display:none}
+#day-fixed[data-extra]:after{content:attr(data-extra);font-size:11px}
+.assigned .assigned-time{
+ flex:none;height:23px;padding-inline:4px;color:#5e7191;font-size:11px;
+ white-space:pre;font-variant-numeric:tabular-nums;border-radius:5px
+}
+.assigned .assigned-time:hover{background:#e1ebf7;color:var(--main)}
+@container(max-width:850px){
+ #day-fixed span{display:none}
+ #day-fixed:has(span:not(:empty)){color:var(--main)}
+ .assigned{gap:4px}
+}

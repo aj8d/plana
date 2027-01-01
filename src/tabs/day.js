@@ -4,6 +4,10 @@ import { dateValue, localToday } from './dates.js';
 import { changeDay, data, entry, stash, todoAddPersonal, todoDayRows } from './tasks.js';
 import { openEditor } from './editor.js';
 import { liftAssignment } from './dayOrder.js';
+import { clock, schedule } from './timePlan.ts';
+import { editFixed, editTime } from './timeEditor.js';
+
+export { editFixed, editTime };
 
 function todoOpenDay(key, button) {
   const t = entry(key);
@@ -31,8 +35,60 @@ function todoOpenDay(key, button) {
   let memos = [];
   const skies = ['rise', 'blue', 'moon', 'dusk', 'leaf'];
   const { groups, journal } = data;
-  function saveSlots() {
-    if (!stash()) notify('この画面を開いている間だけ変更を保持します。');
+  const fixed = document.createElement('button');
+  fixed.id = 'day-fixed';
+  fixed.setAttribute('aria-label', '固定予定');
+  fixed.setAttribute('aria-haspopup', 'dialog');
+  fixed.innerHTML = '@CalendarClock[16]@<span></span>';
+  fixed.onclick = () => editFixed(fixed);
+  memo.after(fixed);
+  function refreshTimes() {
+    const events = [...(data.fixed || [])].sort((a, b) => a.start - b.start);
+    const lines = events.map(e => clock(e.start) + '–' + clock(e.end) + ' ' + e.title);
+    fixed.title = lines.join('\n') || '固定予定を追加';
+    fixed.querySelector('span').textContent = lines[0] || '';
+    fixed.setAttribute('aria-description', fixed.title);
+    if (lines.length > 1) fixed.dataset.extra = '+' + (lines.length - 1);
+    else delete fixed.dataset.extra;
+
+    const plan = new Map(schedule(data).map(row => [row.task.key, row]));
+    for (const button of track.querySelectorAll('.assigned-time')) {
+      const row = plan.get(button.closest('.assigned').dataset.task);
+      button.hidden = !row || row.slot.id !== button.closest('.period').dataset.slot;
+      if (button.hidden) continue;
+      const { start, minutes, task } = row;
+      const label = start == null ? '未定' : clock(start);
+      button.textContent = label + ' ' + minutes + '分';
+      button.title = start == null ? '時刻を調整' : label + ' – ' + clock(start + minutes);
+      button.setAttribute('aria-label', task.title + 'の時間を編集');
+      button.setAttribute('aria-description', button.textContent);
+    }
+  }
+  // Only the first placement owns a start constraint. A later copy can move
+  // freely without changing the time the user set for the earlier one.
+  function changeSlots(update, movedKey, origin) {
+    const previous = groups.map(g => [g, { ...g, ids: [...g.ids] }]);
+    const timing = data.timing;
+    const entries = journal.entries[journal.day];
+    update();
+    for (const [key, item] of Object.entries(timing || {})) {
+      if (item.start == null) continue;
+      const first = previous.find(([, slot]) => slot.ids.includes(key))?.[0];
+      if (first !== assigned(key)[0] || (movedKey === key && first === origin)) {
+        if (data.timing === timing) data.timing = { ...timing };
+        data.timing[key] = { ...item };
+        delete data.timing[key].start;
+      }
+    }
+    if (stash()) return true;
+    groups.splice(0, groups.length, ...previous.map(([g, saved]) => Object.assign(g, saved)));
+    data.timing = timing;
+    journal.entries[journal.day] = entries;
+    const warning = $('#save-status');
+    warning.textContent = '保存できなかったため、変更を戻しました。';
+    warning.hidden = false;
+    setTimeout(() => warning.hidden = true, 3500);
+    return false;
   }
   let serial = 3,
     page = 0,
@@ -61,7 +117,7 @@ function todoOpenDay(key, button) {
     drop(null, true);
     picked = null;
     for (const g of groups) paint(g);
-    saveSlots();
+    stash();
     displayDay();
     syncTasks();
     window.dispatchEvent(new Event('day-changed'));
@@ -254,6 +310,7 @@ function todoOpenDay(key, button) {
     if (!e.composedPath().some((el) => el.matches?.('button,.period,dialog,.memo-shell'))) aim(null);
   });
   function refresh() {
+    refreshTimes();
     for (const el of sources.querySelectorAll('.source')) {
       const id = el.dataset.task,
         gs = assigned(id);
@@ -359,7 +416,7 @@ function todoOpenDay(key, button) {
   track.onpointerdown = (e) => {
     if (e.isPrimary && e.button === 0) suppressSlotClick = false;
     const row = e.target.closest('.assigned');
-    if (!row || e.target.closest('.slot-controls')) return;
+    if (!row || e.target.closest('button')) return;
     startDrag(e, row, slot(row.closest('.period').dataset.slot));
   };
   function makeSlot(g) {
@@ -375,7 +432,7 @@ function todoOpenDay(key, button) {
     el.querySelector('.adjust').onclick = () => editSlot(g);
     el.onclick = (e) => {
       // After Escape the click may land on the list instead of the dragged row.
-      if ((suppressSlotClick && e.detail) || e.target.closest('.adjust,.slot-controls')) return;
+      if ((suppressSlotClick && e.detail) || e.target.closest('.adjust,.slot-controls,.assigned-time')) return;
       if (picked?.task) connect(picked.task, g);
       else aim(picked?.slot === g.id ? null : { slot: g.id });
     };
@@ -419,7 +476,7 @@ function todoOpenDay(key, button) {
             icon +
             '<span class="entry-name">' +
             safe +
-            '</span><div class="slot-controls">' +
+            '</span><button class="assigned-time" aria-haspopup="dialog" hidden></button><div class="slot-controls">' +
             order +
             '<button class="unlink" title="' +
             esc(g.name) +
@@ -433,17 +490,22 @@ function todoOpenDay(key, button) {
         .join('') || '<div class="slot-empty">' + '@Plus[13]@' + '</div>';
     for (const b of list.querySelectorAll('button')) {
       const id = b.closest('.assigned').dataset.task;
+      if (b.matches('.assigned-time')) {
+        b.onclick = () => editTime(id, b);
+        continue;
+      }
       b.onclick = () => {
         const index = g.ids.indexOf(id),
           shift = Number(b.dataset.shift);
-        if (shift) {
-          const target = g.ids.indexOf(ids[ids.indexOf(id) + shift]);
-          [g.ids[index], g.ids[target]] = [g.ids[target], g.ids[index]];
-        } else g.ids.splice(index, 1);
+        if (!changeSlots(() => {
+          if (shift) {
+            const target = g.ids.indexOf(ids[ids.indexOf(id) + shift]);
+            [g.ids[index], g.ids[target]] = [g.ids[target], g.ids[index]];
+          } else g.ids.splice(index, 1);
+        }, id, g)) return;
         paint(g);
-        draw();
         refresh();
-        saveSlots();
+        draw();
         if (!shift) {
           notify('「' + g.name + '」から外しました');
           focus(name);
@@ -466,8 +528,7 @@ function todoOpenDay(key, button) {
       bounce(el.querySelector('.assigned[data-task="' + id + '"]'));
       return;
     }
-    g.ids.push(id);
-    saveSlots();
+    if (!changeSlots(() => g.ids.push(id))) return;
     paint(g);
     refresh();
     draw(id, g.id);
@@ -507,22 +568,27 @@ function todoOpenDay(key, button) {
     const ordered = visibleIds(source);
     const from = ordered.indexOf(d.id);
     if (target && from !== -1 && (source !== target || from !== to)) {
-      if (source === target) {
-        ordered.splice(from, 1);
-        ordered.splice(to, 0, d.id);
-        // Leave hidden completed or trashed tasks in their original positions.
-        let i = 0;
-        source.ids = source.ids.map((id) => work[id] ? ordered[i++] : id);
-      } else {
-        source.ids.splice(source.ids.indexOf(d.id), 1);
-        const before = visibleIds(target)[to];
-        target.ids.splice(before ? target.ids.indexOf(before) : target.ids.length, 0, d.id);
-        paint(source);
+      if (!changeSlots(() => {
+        if (source === target) {
+          ordered.splice(from, 1);
+          ordered.splice(to, 0, d.id);
+          // Leave hidden completed or trashed tasks in their original positions.
+          let i = 0;
+          source.ids = source.ids.map((id) => work[id] ? ordered[i++] : id);
+        } else {
+          source.ids.splice(source.ids.indexOf(d.id), 1);
+          const before = visibleIds(target)[to];
+          target.ids.splice(before ? target.ids.indexOf(before) : target.ids.length, 0, d.id);
+        }
+      }, d.id, source)) {
+        peek = null;
+        accent();
+        return;
       }
+      if (source !== target) paint(source);
       paint(target);
       refresh();
       draw();
-      saveSlots();
       notify(work[d.id][0] + 'を' + target.name + 'の' + (to + 1) + '番目に移動しました。');
     }
     peek = null;
@@ -712,14 +778,14 @@ function todoOpenDay(key, button) {
         const values = { name, start: start.value, end: end.value };
         dialog.close();
         if (g) {
-          Object.assign(g, values);
+          if (!changeSlots(() => Object.assign(g, values))) return;
           paint(g);
           focus(dst(g.id).querySelector('.adjust'));
         } else {
-          track.querySelector('.blank-add')?.remove();
           while (slot('new' + ++serial)) {}
           const next = { id: 'new' + serial, sky: skies[groups.length % skies.length], ids: [], ...values };
-          groups.push(next);
+          if (!changeSlots(() => groups.push(next))) return;
+          track.querySelector('.blank-add')?.remove();
           const el = makeSlot(next);
           focus(el.querySelector('.slot-target'));
           anim(
@@ -734,17 +800,15 @@ function todoOpenDay(key, button) {
         }
         refresh();
         draw();
-        saveSlots();
       },
       g
         ? () => {
+            if (!changeSlots(() => groups.splice(groups.indexOf(g), 1))) return;
             if (picked?.slot === g.id) picked = null;
-            groups.splice(groups.indexOf(g), 1);
             dst(g.id).remove();
             emptySlot();
             refresh();
             draw();
-            saveSlots();
             notify('「' + g.name + '」を削除しました。予定は左に残ります。');
             focus($('#slot-add'));
           }
