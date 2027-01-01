@@ -1,5 +1,6 @@
 import { localToday } from './dates.js';
 import { changeDay, draftTask, taskRecord } from './personal.ts';
+import { homePlan } from './homePlan.ts';
 import { planner } from './session.ts';
 
 const data = planner.data;
@@ -33,15 +34,19 @@ function taskReports(t) {
 const savedDone = new WeakMap(data.tasks.map((t) => [t, !!t.done]));
 function stash() {
   const today = localToday();
+  const previous = new Map();
   for (const task of data.tasks) {
     const done = !!task.done;
-    if (done !== (savedDone.get(task) ?? false)) task.doneOn = done ? today : '';
-    savedDone.set(task, done);
+    if (done === (savedDone.get(task) ?? false)) continue;
+    previous.set(task, task.doneOn);
+    task.doneOn = done ? today : '';
   }
   try {
     planner.save(data);
+    for (const task of previous.keys()) savedDone.set(task, !!task.done);
     return true;
   } catch (error) {
+    for (const [task, date] of previous) task.doneOn = date;
     if (!(error instanceof DOMException)) {
       const warning = document.getElementById('sync-warning');
       warning.textContent = error.message;
@@ -99,11 +104,17 @@ function tallies(t) {
     value = sum(done);
   return { kids, done, total, value, pct: (total ? (100 * value) / total : 0).toFixed(1) + '%' };
 }
+// Reflect the work chosen for today without rewriting other goals' positions.
+const homeFocus = () => homePlan(data).current?.task;
+function activeFor(task, focus) {
+  return focus?.pi === task.pi && task.pi >= 0 ? task === focus : !!task.active;
+}
 function materialize(pi) {
+  const focus = homeFocus();
   const list = [],
     idx = new Map();
   function visit(rec, parent, depth, lane) {
-    const n = { ...rec, rec, parent, children: [], depth, lane, events: [] };
+    const n = { ...rec, active: activeFor(rec, focus), rec, parent, children: [], depth, lane, events: [] };
     list.push(n);
     idx.set(n.key, n);
     n.children = childrenOf(rec).map((c, i) => visit(c, n, depth + 1, depth ? lane : i + 1));
@@ -130,6 +141,8 @@ function reaches(from, key, seen = new Set()) {
 }
 
 export {
+  activeFor,
+  homeFocus,
   changeDay,
   projects,
   states,

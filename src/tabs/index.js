@@ -10,3 +10,4 @@ import './layout.js';
 import './settings.js';
 import './graph.js';
 import './day.js';
+import './home.js';

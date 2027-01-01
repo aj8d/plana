@@ -306,7 +306,7 @@ function todoOpenDay(key, button) {
     });
     for (const g of groups) {
       if (!dst(g.id)) makeSlot(g);
-      else if (g.ids.some((id) => changes.has(id))) paint(g);
+      else if (day.hidden || g.ids.some((id) => changes.has(id))) paint(g);
     }
     refresh();
     draw();
@@ -867,7 +867,7 @@ function todoOpenDay(key, button) {
   items.forEach((b, i) =>
     b.addEventListener('click', () => {
       day.hidden = i !== 1;
-      if (!day.hidden) checkDay();
+      if (i === 0 || i === 1) checkDay();
       if (day.hidden) {
         setMemo(false);
         drop(null, true);

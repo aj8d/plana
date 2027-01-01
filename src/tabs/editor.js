@@ -1,7 +1,9 @@
 import { $, detail, overview } from './layout.js';
 import { deadlineLabel } from './dates.js';
 import {
+  activeFor,
   childrenOf,
+  homeFocus,
   data,
   down,
   entry,
@@ -114,9 +116,9 @@ function quickToggle(t) {
   notifyDay();
   card(selected)?.focus({ preventScroll: true });
 }
-function statusOf(t) {
+function statusOf(t, focus = homeFocus()) {
   if (t.done) return 'done';
-  return t.active || childrenOf(t).some((x) => statusOf(x) !== 'idle') ? 'active' : 'idle';
+  return activeFor(t, focus) || childrenOf(t).some((x) => statusOf(x, focus) !== 'idle') ? 'active' : 'idle';
 }
 function openEditor(t, button) {
   stopShift();

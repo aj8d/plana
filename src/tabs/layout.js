@@ -2,13 +2,17 @@ document.title = '今日の予定';
 document.getElementById('root').innerHTML = `
 <div class="layout">
   <nav aria-label="メイン">
-    <button type="button" class="item" aria-label="ホーム" aria-disabled="true">@House[17]@</button>
+    <button type="button" class="item" aria-label="ホーム" aria-controls="home">@House[17]@</button>
     <button type="button" class="item" aria-label="今日の予定" aria-current="page">@ListTodo[17]@</button>
     <button type="button" class="item" aria-label="ノード">@Waypoints[17]@</button>
     <button type="button" class="item" aria-label="カレンダー">@CalendarDays[17]@</button>
     <button type="button" class="item" aria-label="設定" aria-haspopup="dialog" aria-controls="settings">@Settings2[17]@</button>
   </nav>
   <main>
+<section id="home" aria-label="ホーム" hidden>
+  <div id="home-content"></div>
+  <p id="home-error" role="alert" hidden></p>
+</section>
 <section class="day" aria-label="今日の予定">
  <header class="day-head">
    <div class="date-tools">
@@ -178,13 +182,6 @@ const nav = document.querySelector('nav');
 const controls = [...nav.querySelectorAll('.item')];
 // A dialog participates in keyboard navigation but never switches the page behind it.
 const items = controls.filter(button => !button.hasAttribute('aria-haspopup'));
-nav.addEventListener(
-  'click',
-  (event) => {
-    if (event.target.closest('[aria-disabled="true"]')) event.stopPropagation();
-  },
-  true,
-);
 function select(button) {
   for (const item of items) item.removeAttribute('aria-current');
   button.setAttribute('aria-current', 'page');

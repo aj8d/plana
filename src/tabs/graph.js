@@ -184,7 +184,7 @@ function nodeHTML(n) {
         : n.children.length
           ? '残りの作業なし'
           : 'タスクを追加';
-    if (n.next && n.next === focus) short = '進行中　' + html(n.next.title);
+    if (n.depth && n.next && n.next === focus) short = '進行中　' + html(n.next.title);
     const label = project.ordered && n.depth ? String(n.lane).padStart(2, '0') + '　' + title : title;
     text =
       '<span class="node-head">' +
@@ -1026,8 +1026,9 @@ items.forEach((b, i) =>
   b.addEventListener('click', () => {
     stopShift();
     closeChoice();
+    const entering = overview.hidden;
     overview.hidden = i !== 2 && i !== 3;
-    if (!overview.hidden) setMode(i === 3 ? 1 : 0);
+    if (!overview.hidden) setMode(i === 3 ? 1 : 0, entering);
   }),
 );
 

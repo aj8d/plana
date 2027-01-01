@@ -11,7 +11,21 @@ const panel = $('#report-panel'),
   error = $('#report-error');
 
 // A draft belongs to its task until it is sent or the page is reloaded.
-const drafts = new WeakMap();
+export const drafts = new WeakMap();
+
+// Home and task details share history, draft text and the same save/rollback path.
+export function saveReport(task, text, save) {
+  const now = new Date();
+  const time = [now.getHours(), now.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+  const reports = (task.reports ??= []);
+  reports.push({ day: localToday(), time, text, title: task.title, savedAt: now.getTime() });
+  if (!save()) {
+    reports.pop();
+    return false;
+  }
+  drafts.delete(task);
+  return true;
+}
 
 // Keep the panel on screen as the first report appears or the input grows.
 new ResizeObserver(() => {
@@ -102,17 +116,11 @@ export function bindReports(task, trigger, save, beforeOpen) {
       event.preventDefault();
       const text = field.value.trim();
       if (!panel.open || !text) return;
-      const now = new Date();
-      const time = [now.getHours(), now.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
-      const reports = (task.reports ??= []);
-      reports.push({ day: localToday(), time, text, title: task.title });
-      if (!save()) {
-        reports.pop();
+      if (!saveReport(task, text, save)) {
         error.hidden = false;
         field.focus();
         return;
       }
-      drafts.delete(task);
       field.value = '';
       error.hidden = true;
       fitMessage();

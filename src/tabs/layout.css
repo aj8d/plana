@@ -62,8 +62,6 @@ nav{
   color:var(--main);
 }
 .item[aria-current=page] svg{stroke-width:2}
-.item[aria-disabled=true]{cursor:default}
-.item[aria-disabled=true]::after{content:attr(aria-label) '（準備中）'}
 .item::after{
   content:attr(aria-label);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
   font-size:11px;line-height:1.55;white-space:nowrap;pointer-events:none;visibility:hidden;

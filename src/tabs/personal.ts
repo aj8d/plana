@@ -14,11 +14,13 @@ type Task = {
   level: number; weight: number; weightLabel: string; color: string;
   day: boolean; active?: boolean; done: boolean; doneOn?: string; before: string[];
   plannedOn?: string; startDate?: string; bin?: number;
-  reports?: { day: string; time: string; text: string; title: string }[];
+  reports?: { day: string; time: string; text: string; title: string; savedAt?: number }[];
 };
 type Group = { id: string; name: string; sky: string; start: string; end: string; ids: string[] };
 type DayRow = Pick<Task, 'key' | 'title' | 'pi' | 'done'> & { slot: string; planned: boolean };
 export type Personal = {
+  preferences?: { startPage: 'home' | 'day'; checkInMinutes: number; showLastReport: boolean };
+  currentWork?: { day: string; key: string };
   tasks: Task[]; levels: typeof defaultLevels; serial: number; groups: Group[];
   journal: { day: string; entries: Record<string, DayRow[]> };
 };
@@ -83,6 +85,7 @@ function recordDay(data: Personal) {
 export function changeDay(data: Personal, day: string) {
   if (data.journal.day === day) return false;
   data.journal.day = day;
+  delete data.currentWork;
   for (const group of data.groups) group.ids = [];
   for (const task of data.tasks) {
     if (task.plannedOn === day && !task.done && !task.bin) task.day = true;
