@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './styles.css';
+import { SetupLoading } from './tabs/SetupLoading';
 import type { Plan } from './roadmap/plan';
 
 const App = React.lazy(() => import('./App'));
@@ -41,7 +42,7 @@ const Workspace = route === '/experiments' ? App
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <React.Suspense fallback={<p role="status">ワークスペースを開いています…</p>}>
+    <React.Suspense fallback={Workspace === Setup ? <SetupLoading/> : <p role="status">ワークスペースを開いています…</p>}>
       <Workspace/>
     </React.Suspense>
   </React.StrictMode>,

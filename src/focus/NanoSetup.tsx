@@ -5,7 +5,9 @@ import { prepareNano } from './reportNano';
 
 type State = Awaited<ReturnType<typeof nanoAvailability>> | 'checking' | 'preparing' | 'failed';
 
-export function NanoSetup({ children, onReturn }: { children?: ReactNode; onReturn?: (ready: boolean) => void }) {
+export function NanoSetup({ children, onReturn, checking }: {
+  children?: ReactNode; onReturn?: (ready: boolean) => void; checking?: ReactNode;
+}) {
   const [state, setState] = useState<State>('checking');
   const [fraction, setFraction] = useState<number>();
   const running = useRef<AbortController | null>(null);
@@ -56,6 +58,7 @@ export function NanoSetup({ children, onReturn }: { children?: ReactNode; onRetu
   }
 
   if (state === 'available') return <>{children}</>;
+  if (state === 'checking' && checking) return <>{checking}</>;
   const waiting = state === 'preparing';
   const unsupported = state === 'unavailable';
   return <main className="fk-shell fk-setup">

@@ -5,6 +5,7 @@ import { NanoSetup } from '../focus/NanoSetup';
 import { useLocalClock } from '../focus/storage';
 import { addRoadmap, blankPlanner } from './personal';
 import { planner } from './session';
+import { SetupLoading } from './SetupLoading';
 import './layout.css';
 import './setup.css';
 
@@ -23,7 +24,7 @@ export default function Setup({ initialPlan }: { initialPlan?: Plan }) {
   const data = planner.data ?? blankPlanner(today);
   const goals = data.tasks.filter(t => t.id === 'root');
   const board = () => location.replace('/');
-  return <NanoSetup>
+  return <NanoSetup checking={<SetupLoading/>}>
     <JourneySetup goals={goals} today={today} time={time} warning={warning} slots={data.groups}
       initialPlan={initialPlan} cancel={goals.length ? board : undefined}
       start={(input, slot) => {

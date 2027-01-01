@@ -1,0 +1,43 @@
+/* Only the shapes pulse. The window, spacing and background stay still. */
+[data-skeleton] { pointer-events: none; user-select: none; }
+[data-skeleton] i {
+  display: block; height: 10px; width: 65%; border-radius: 5px; background: #e7ebf0;
+}
+[data-skeleton] i:nth-child(2n) { width: 48%; }
+[data-skeleton] i:nth-child(3n) { width: 79%; }
+.sk-start {
+  position: fixed; inset: 0; background: #fafafa; overflow: hidden;
+  display: grid; align-items: center; justify-items: center;
+}
+.sk-start * { box-sizing: border-box; }
+.sk-window {
+  min-width: 0; border: 1px solid #eeeeef; border-radius: 14px; padding: 0 8px 8px;
+  background: white; box-shadow: 0 1px 1px #10131c0b, 0 2px 5px #10131c03;
+}
+.sk-heading { display: flex; align-items: center; gap: 10px; height: 50px; padding-left: 5px; }
+.sk-heading i:first-child { width: 28px; height: 28px; border-radius: 8px; }
+.sk-heading i:last-child { width: 28%; height: 12px; }
+.sk-inset {
+  background: #fbfbfc; border: 1px solid #eeeef0; border-radius: 8px;
+  display: grid; align-content: start; gap: 24px; padding: 18px 15px;
+}
+.sk-nav, .sk-path { display: flex; align-items: center; justify-content: center; gap: 23px; }
+.sk-nav { position: absolute; inset: 0 0 auto; height: 60px; }
+.sk-nav i:nth-child(n) { width: 18px; height: 18px; }
+[data-skeleton="day"] { width: min(91%, 838px); }
+.sk-day { display: grid; grid-template-columns: 1.09fr 1fr; gap: min(10vw,112px); align-items: start; }
+.sk-day .sk-window:first-child { margin-top: 30px; }
+[data-skeleton="home"] { width: min(90%,480px); }
+.sk-work { display: grid; gap: 18px; }
+.sk-work i:nth-child(2) { height: 22px; width: 59%; }
+.sk-work i:nth-child(4) { height: 32px; width: 112px; margin: 8px 0 18px; border-radius: 8px; }
+.sk-work i:last-child { width: 39%; }
+[data-skeleton="setup"] { width: min(90%,454px); padding-bottom: max(4px, 9vh - 36px); }
+.sk-path { margin-bottom: 22px; height: 18px; }
+.sk-path i:nth-child(n) { width: 69px; }
+[data-skeleton="setup"] .sk-inset { min-height: 126px; gap: 14px; }
+[data-skeleton="setup"] .sk-submit { height: 30px; width: 140px; margin: 11px 2px 2px auto; border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-skeleton] i { animation: sk-breathe 1.45s ease-in-out infinite alternate; }
+  @keyframes sk-breathe { to { opacity: .48; } }
+}
