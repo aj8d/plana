@@ -32,7 +32,14 @@
 }
 .drilling .floating-add{position:absolute;transform:translateY(-50%);z-index:3}
 .branch-stack:empty{display:none}
-#detail.editing,#shelf{width:386px;padding:7px;color:#353c46;font-size:12px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;box-shadow:0 12px 41px #162a4714,0 2px 6px #14294b0a;border:var(--frame-edge);border-radius:14px;background:var(--paper)}
+/* Keep one native modal and two independently scrollable task surfaces. */
+#detail.editing{
+ width:max-content;max-width:none;max-height:none;padding:0;overflow:visible;
+ background:transparent;border:0;box-shadow:none
+}
+.task-editor[data-side]{position:fixed;inset:auto}
+.task-editor,#shelf{width:386px;padding:7px;color:#353c46;font-size:12px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;box-shadow:0 12px 41px #162a4714,0 2px 6px #14294b0a;border:var(--frame-edge);border-radius:14px;background:var(--paper)}
+#detail.editing[data-beside] .task-editor{width:clamp(278px,50vw - 17px,386px)}
 #detail.editing::backdrop,#shelf::backdrop{background:#2336510b}
 #detail.editing .detail-head,#shelf .detail-head{min-height:39px;gap:5px;padding:1px 4px 3px 6px}
 #detail.editing .close{margin:0}
@@ -92,6 +99,9 @@
 .child-open{padding:5px;gap:8px;flex:1;min-width:0;text-align:left}
 .child-open small{margin-left:auto;font-size:10.5px}
 .child-open svg{color:#98a1ad}
+.child-open[aria-expanded=true]{background:#eef3fa;color:var(--main)}
+.child-open[aria-expanded=true] svg{color:inherit}
+#detail[data-beside=left] .child-open[aria-expanded=true] svg{transform:scaleX(-1)}
 #detail .draft-parent>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #detail .save-child{gap:6px}
 #detail .save-child:disabled{opacity:.5;cursor:default}
@@ -140,7 +150,7 @@
 #save-status{bottom:10px}
 #sync-warning,#save-status{position:fixed;left:50%;transform:translateX(-50%);font-size:11.5px;padding:7px 14px;background:#f4f6fa;border-radius:8px;color:#526486;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
- #detail.editing[open],#shelf[open]{animation:float-note .19s cubic-bezier(.15,.8,.24,1.26)}
+ #detail[open] .first-editor,#shelf[open]{animation:float-note .19s cubic-bezier(.15,.8,.24,1.26)}
  @keyframes float-note{from{opacity:0;transform:translateY(4px) scale(.987)}to{opacity:1;transform:none}}
 }
 @media(max-width:1150px){.layout:has(.overview:not([hidden])) main{grid-row:2}}
@@ -234,7 +244,8 @@
 .task-panel::backdrop{background:transparent}
 @media(prefers-reduced-motion:no-preference){
  .task-panel[open]{animation:show-task-panel .17s cubic-bezier(.18,.8,.22,1.1)}
- .task-panel[data-side=left]{--from:7px}
- .task-panel[data-side=right]{--from:-7px}
+ .task-editor[data-side]{animation:show-task-panel .24s cubic-bezier(.18,.8,.22,1.08);--travel:22px}
+ :is(.task-panel,.task-editor)[data-side=left]{--from:var(--travel,7px)}
+ :is(.task-panel,.task-editor)[data-side=right]{--from:calc(-1 * var(--travel,7px))}
  @keyframes show-task-panel{from{opacity:0;translate:var(--from) 0}}
 }

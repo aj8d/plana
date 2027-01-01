@@ -444,7 +444,7 @@ function makeTree(move) {
         if (!n.children.length) quickToggle(n.rec);
         else {
           showDetail(n, el);
-          $('#todo-done').click();
+          detail.querySelector('.todo-done').click();
         }
       } else showDetail(n, el);
     };
@@ -861,7 +861,10 @@ function showDetail(n, button) {
   pathFor(n, true);
   openEditor(n.rec, button);
 }
-// The deadline picker and the report thread share the same space beside the task.
+// A child, the deadline picker and the report thread share one slot beside the task.
+function taskPanelSide() {
+  return detail.dataset.beside || (detail.offsetLeft + detail.offsetWidth / 2 < innerWidth / 2 ? 'right' : 'left');
+}
 function positionBesideTask(panel) {
   const w = panel.offsetWidth,
     h = panel.offsetHeight,
@@ -869,7 +872,7 @@ function positionBesideTask(panel) {
     pad = 10,
     editorW = detail.offsetWidth;
   let editorX = detail.offsetLeft;
-  const showRight = editorX + editorW / 2 < innerWidth / 2;
+  const showRight = taskPanelSide() === 'right';
   // Leave both panels visible even if the task was very close to the centre.
   if (innerWidth >= editorW + w + gap + 2 * pad) {
     editorX = showRight
@@ -895,6 +898,8 @@ function position(button) {
   if (x < bounds.left + 8) x = a.left + (a.width - w) / 2;
   detail.style.left = clamp(x, 8, innerWidth - w - 8) + 'px';
   detail.style.top = clamp(a.top + (a.height - h) / 2, 10, innerHeight - h - 10) + 'px';
+  const child = detail.querySelector('.task-editor[data-side]');
+  if (child) positionBesideTask(child);
   if ($('#due-calendar').open) positionCalendar();
   const reports = $('#report-panel');
   if (reports.open) positionBesideTask(reports);
@@ -1017,9 +1022,10 @@ items.forEach((b, i) =>
 );
 
 new ResizeObserver(() => {
-  if (overview.hidden) return;
-  if (mode) calendar.resize();
-  else setZoom(zoom);
+  if (!overview.hidden) {
+    if (mode) calendar.resize();
+    else setZoom(zoom);
+  }
   position();
 }).observe($('main'));
 function rebuildTree(wanted, follow = false) {
@@ -1066,6 +1072,7 @@ export {
   selected,
   shade,
   stage,
+  taskPanelSide,
   tone,
   view,
 };

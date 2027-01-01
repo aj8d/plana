@@ -75,3 +75,12 @@ test('子のない行の右に＋を浮かべ、隣の行の子タスクを表�
   await expect(right.filter({ hasText: '登録画面' })).toContainText('登録処理をつなぐ');
   await expect(right.filter({ hasText: 'ログイン画面' })).toContainText('入力欄を置く');
 });
+
+test('子を持つ行の完了ボタンでは対象の詳細で一括完了を確認できる', async ({ page }) => {
+  await task(page, 'ログイン画面').locator('.tick-task').click();
+  const detail = page.getByRole('dialog', { name: 'タスクの詳細' });
+  await expect(detail).toContainText('子タスクも同時に完了しますか？');
+  await expect(detail.getByRole('checkbox', { name: '入力欄を置く' })).not.toBeChecked();
+  await button(page, 'キャンセル').click();
+  await expect(button(page, '完了にする').first()).toBeVisible();
+});

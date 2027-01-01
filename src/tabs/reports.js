@@ -46,7 +46,7 @@ function fitMessage() {
   field.style.height = field.scrollHeight + 'px';
 }
 
-export function bindReports(task, trigger, save) {
+export function bindReports(task, trigger, save, beforeOpen) {
   function countReports() {
     const count = task.reports?.length ?? 0;
     trigger.setAttribute('aria-label', (trigger.title = '作業報告（' + count + '件）'));
@@ -56,6 +56,7 @@ export function bindReports(task, trigger, save) {
   countReports();
 
   trigger.onclick = () => {
+    beforeOpen();
     trigger.setAttribute('aria-expanded', 'true');
     field.value = drafts.get(task) ?? '';
     error.hidden = true;

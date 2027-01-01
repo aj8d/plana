@@ -30,11 +30,13 @@ import {
   mode,
   model,
   position,
+  positionBesideTask,
   project,
   rebuildTree,
   revealNode,
   selected,
   shade,
+  taskPanelSide,
 } from './graph.js';
 
 // Editing is always live. Only a new name, an irreversible action or a choice
@@ -52,7 +54,10 @@ const iconButton = (name, label, icon, extra = '') =>
   '</button>';
 const closeIcon = () => iconButton('', '閉じる', '@X[16]@', 'close');
 const circle = (t) => (t.done ? '@CircleCheck[17]@' : '@Circle[17]@');
+// The modal owns two independently editable panes. Only the primary pane
+// anchors the dialog. The other slot can show a child, dates or reports.
 let primary = null,
+  secondary = null,
   returnTo = null,
   saveTimer,
   returnParent = null;
@@ -72,7 +77,10 @@ function createEditor(task) {
 }
 
 function setEditor(task) {
+  secondary = null;
+  delete detail.dataset.beside;
   primary = createEditor(task);
+  primary.root.classList.add('first-editor');
   detail.replaceChildren(primary.root);
   const label = isGoal(entry(task.parent)) ? 'タスクを追加' : '子タスクを追加';
   detail.setAttribute('aria-label', task.key ? 'タスクの詳細' : label);
@@ -122,11 +130,68 @@ function fitFields() {
   if (!detail.open) return;
   const b = detail.getBoundingClientRect();
   if (b.bottom > innerHeight - 12) detail.style.top = Math.max(12, innerHeight - b.height - 12) + 'px';
+  if (secondary) positionBesideTask(secondary.root);
 }
-function getTitle(pane) {
-  const title = pane.ed('.todo-title');
-  if (title) title.value = pane.task.title;
+
+function keepOnly(pane) {
+  if (!secondary) return;
+  if (pane === secondary) {
+    // Promote in place, even when both panes are on the same half of a wide display.
+    const { root } = pane;
+    detail.style.left = root.style.left;
+    detail.style.top = root.style.top;
+    detail.dataset.beside = root.dataset.side === 'right' ? 'left' : 'right';
+    primary.root.remove();
+    primary = pane;
+    root.style.removeProperty('left');
+    root.style.removeProperty('top');
+    delete root.dataset.side;
+  } else {
+    secondary.root.remove();
+    primary.ed('.child-open[aria-expanded=true]')?.setAttribute('aria-expanded', 'false');
+  }
+  secondary = null;
 }
+
+function closePane(pane) {
+  if (!secondary) return closeEditor();
+  const trigger = primary.ed('.child-open[aria-expanded=true]');
+  const closingChild = pane === secondary;
+  keepOnly(closingChild ? primary : secondary);
+  const target = primary.ed('.extra-panel:not([hidden]) .back-panel') ||
+    (closingChild && trigger ? trigger : primary.ed('.todo-title'));
+  target.focus({ preventScroll: true });
+}
+
+function showChild(pane, child, trigger) {
+  if (secondary?.task === child) return closePane(secondary);
+  keepOnly(pane);
+  const before = primary.root.getBoundingClientRect();
+  detail.dataset.beside = taskPanelSide();
+  secondary = createEditor(child);
+  secondary.root.dataset.side = detail.dataset.beside;
+  detail.append(secondary.root);
+  trigger.setAttribute('aria-expanded', 'true');
+  fitFields();
+  // If the two panes need more room near the centre, ease the parent into place.
+  const dx = before.left - detail.offsetLeft;
+  if (Math.abs(dx) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    primary.root.animate([{ translate: dx + 'px 0' }, { translate: '0 0' }], {
+      duration: 220, easing: 'cubic-bezier(.18,.8,.22,1)',
+    });
+  }
+  secondary.ed('.todo-title').focus({ preventScroll: true });
+}
+
+function refreshPair() {
+  for (const pane of [primary, secondary]) {
+    if (!pane) continue;
+    renderChildren(pane);
+    updateEditor(pane);
+  }
+  fitFields();
+}
+
 function closeEditor() {
   if (primary && !primary.task.key) {
     detail.setAttribute('aria-label', 'タスクの詳細');
@@ -147,7 +212,9 @@ function closeEditor() {
   }
   const t = primary.task,
     from = returnTo;
+  secondary = null;
   primary = null;
+  delete detail.dataset.beside;
   saveTask();
   detail.close();
   const onTree = !overview.hidden && !mode;
@@ -166,11 +233,10 @@ detail.addEventListener('cancel', (e) => {
   escapeEditor();
 });
 function escapeEditor() {
-  if (primary?.ed('.extra-panel:not([hidden])')) {
-    hidePanel(primary);
-    return;
-  }
-  closeEditor();
+  const expanded = [secondary, primary].find((pane) => pane?.ed('.extra-panel:not([hidden])'));
+  if (expanded) hidePanel(expanded);
+  else if (secondary) closePane(secondary);
+  else closeEditor();
 }
 detail.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
@@ -283,12 +349,15 @@ function renderEditor(pane) {
         '<span class="progress-label"></span>' +
         (goal ? '' : iconButton('todo-remove', 'ゴミ箱へ移動', '@Trash2[15]@')) +
         '</div>');
-  click('.close', closeEditor);
+  click('.close', () => closePane(pane));
   click('.cancel-child', closeEditor);
   click('.save-child', addChild);
   click('.todo-done', () => complete(pane, t));
   click('.todo-remove', () => removePrompt(pane));
-  click('.add-child', () => openChild(t));
+  click('.add-child', () => {
+    keepOnly(pane);
+    openChild(t);
+  });
   click('.pick-parent', () => pickParent(pane));
   click('.pick-before', () => pickPrior(pane));
   click('.edit-levels', () => customize(pane));
@@ -314,9 +383,23 @@ function renderEditor(pane) {
       t.title = title.value.trim();
       root.setAttribute('aria-label', t.title);
       saveTask();
+      if (secondary) {
+        const row = primary.ed('.child-open[aria-expanded=true]');
+        if (pane === secondary && row) {
+          row.title = t.title;
+          row.querySelector('span').textContent = t.title;
+        } else if (pane === primary) {
+          secondary.ed('.pick-parent span').textContent = t.title;
+          secondary.ed('.parent-meter').innerHTML = meterLine(t);
+        }
+      }
+      const caption = ed('.child-tasks > .live-progress > span');
+      if (caption) caption.textContent = t.title;
     }
   };
-  title.onblur = () => getTitle(pane);
+  title.onblur = () => {
+    if (!draft) title.value = t.title;
+  };
   const memo = ed('.todo-memo');
   memo.value = t.memo;
   memo.oninput = () => {
@@ -330,13 +413,16 @@ function renderEditor(pane) {
     saveTask();
     updateDue(pane);
   }
-  click('.todo-due', (event) => openCalendar(t, event.currentTarget, saveDeadline));
+  click('.todo-due', (event) => {
+    keepOnly(pane);
+    openCalendar(t, event.currentTarget, saveDeadline);
+  });
   click('.clear-due', () => {
     saveDeadline('', '');
     ed('.todo-due').focus();
   });
   if (!draft) {
-    bindReports(t, ed('.report-toggle'), saveTask);
+    bindReports(t, ed('.report-toggle'), saveTask, () => keepOnly(pane));
     renderChildren(pane);
   }
   updateEditor(pane);
@@ -381,7 +467,7 @@ function updateEditor(pane) {
   if (ed('.levels')) {
     showWeights(ed('.levels'), t, () => {
       saveTask();
-      updateEditor(pane);
+      refreshPair();
     });
   }
   ed('.parent-meter').innerHTML = t.key && t.parent ? meterLine(entry(t.parent)) : '';
@@ -417,10 +503,9 @@ function renderChildren(pane) {
       )
       .join('');
   section.querySelectorAll('.child-line').forEach((row, i) => {
-    row.querySelector('.child-open').onclick = () => {
-      setEditor(kids[i]);
-      primary.ed('.todo-title').focus();
-    };
+    const trigger = row.querySelector('.child-open');
+    trigger.setAttribute('aria-expanded', String(secondary?.task === kids[i]));
+    trigger.onclick = () => showChild(pane, kids[i], trigger);
     row.querySelector('.child-done').onclick = () => complete(pane, kids[i]);
   });
 }
@@ -464,6 +549,8 @@ function showPanel(pane, kind, title, content) {
     hidePanel(pane);
     return false;
   }
+  const other = pane === primary ? secondary : primary;
+  if (other?.ed('.extra-panel:not([hidden])')) hidePanel(other);
   panel.dataset.kind = kind;
   panel.innerHTML =
     '<div class="panel-head">' + title + iconButton('back-panel', '閉じる', '@X[13]@') + '</div>' + content;
@@ -482,9 +569,7 @@ function complete(pane, t) {
     for (const k of chosen) k.done = true;
     saveTask();
     hidePanel(pane);
-    renderChildren(pane);
-    updateEditor(pane);
-    fitFields();
+    refreshPair();
   };
   if (!kids.length) {
     apply([]);
@@ -528,7 +613,12 @@ function removePrompt(pane) {
   click('.confirm-remove', () => {
     const batch = ++data.serial;
     rows.forEach((c) => (c.bin = batch));
-    closeEditor();
+    if (pane === secondary) {
+      keepOnly(primary);
+      saveTask();
+      refreshPair();
+      primary.ed('.todo-title').focus({ preventScroll: true });
+    } else closeEditor();
   });
 }
 function pickParent(pane) {
@@ -562,6 +652,7 @@ function pickParent(pane) {
   root.querySelectorAll('.parent-choice').forEach(
     (b, i) =>
       (b.onclick = () => {
+        if (pane === secondary && t.parent !== opts[i].key) keepOnly(pane);
         t.parent = opts[i].key;
         saveTask();
         renderEditor(pane);
@@ -616,7 +707,7 @@ function customize(pane) {
     data.levels = levels;
     saveTask();
     hidePanel(pane);
-    updateEditor(pane);
+    refreshPair();
     ed('.edit-levels').focus();
   });
   fitFields();
