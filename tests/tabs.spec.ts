@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ timezoneId: 'Asia/Tokyo' });
 
-const personalKey = 'plana.tabs.personal.1';
+import { personalKey } from '../src/tabs/personal';
 const oldData = {
   'plana.focus.v1.personal': JSON.stringify({ goals: [], tasks: [], reports: [], activeGoalId: null, currentId: null }),
   'plana.tabs.todo.1': JSON.stringify({
@@ -75,7 +75,7 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
 
   const nav = page.getByRole('navigation', { name: 'メイン' });
   const tab = (name: string) => nav.getByRole('button', { name, exact: true });
-  await expect(tab('今日の予定')).toHaveAttribute('aria-current', 'page');
+  await expect(tab('ホーム')).toHaveAttribute('aria-current', 'page');
   expect(backgrounds).toEqual([]);
   await expect(page).toHaveURL('/');
   await expect(nav.getByRole('button')).toHaveCount(5);
@@ -113,6 +113,7 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
   await detail.getByRole('button', { name: '閉じる' }).click();
 
   await page.reload();
+  await tab('今日の予定').click();
   await expect(afternoon).toContainText(action);
   await scheduledAction.press('F2');
   await button('作業報告（1件）').click();
@@ -135,6 +136,7 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
 
   await page.clock.setFixedTime(new Date('2027-01-06T09:30:00+09:00'));
   await page.reload();
+  await tab('今日の予定').click();
   await expect(afternoon).not.toContainText(action);
   await expect(candidates).toContainText(action);
   await button('引継ぎメモ').click();
@@ -181,6 +183,7 @@ test('時間帯名を変えた後もノードから別の目標を登録し、�
     await page.getByRole('radio', { name: group }).check();
     await button('この予定で始める').click();
     await expect(button('ノード')).toBeVisible();
+    await button('今日の予定').click();
   }
   await page.goto('/');
   await expect(field('目標と今の状況')).toBeEmpty();

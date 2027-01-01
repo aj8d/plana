@@ -2,7 +2,8 @@ import { registerGoal, sameTitle, type FirstDay } from '../focus/journey';
 import { empty } from '../focus/workspace';
 import { validDay } from '../focus/dates';
 
-export const personalKey = 'plana.tabs.personal.1';
+export const previousKey = 'plana.tabs.personal.1';
+export const personalKey = 'plana.tabs.ai.1';
 export const palette = ['#32957e', '#5278b4', '#9770c2', '#cf8752', '#d16c83', '#78808d'];
 export const defaultLevels = ['簡単', '普通', '難しい'].map((label, i) => ({
   label, value: [25, 50, 100][i], color: palette[i],
@@ -14,12 +15,14 @@ type Task = {
   level: number; weight: number; weightLabel: string; color: string;
   day: boolean; active?: boolean; done: boolean; doneOn?: string; before: string[];
   plannedOn?: string; startDate?: string; bin?: number;
-  reports?: { day: string; time: string; text: string; title: string; savedAt?: number }[];
+  reports?: { day: string; time: string; text: string; title: string; savedAt?: number; next?: string }[];
 };
 type Group = { id: string; name: string; sky: string; start: string; end: string; ids: string[] };
 type DayRow = Pick<Task, 'key' | 'title' | 'pi' | 'done'> & { slot: string; planned: boolean };
 export type Personal = {
   preferences?: { startPage: 'home' | 'day'; checkInMinutes: number; showLastReport: boolean };
+  timing?: Record<string, { minutes: number; start?: number; step?: string }>;
+  fixed?: { id: string; title: string; start: number; end: number }[];
   currentWork?: { day: string; key: string };
   tasks: Task[]; levels: typeof defaultLevels; serial: number; groups: Group[];
   journal: { day: string; entries: Record<string, DayRow[]> };
@@ -86,6 +89,8 @@ export function changeDay(data: Personal, day: string) {
   if (data.journal.day === day) return false;
   data.journal.day = day;
   delete data.currentWork;
+  delete data.timing;
+  delete data.fixed;
   for (const group of data.groups) group.ids = [];
   for (const task of data.tasks) {
     if (task.plannedOn === day && !task.done && !task.bin) task.day = true;
@@ -151,6 +156,14 @@ function validPlanner(data: Personal) {
   if (!Array.isArray(data.tasks) || !Number.isSafeInteger(data.serial)
     || !Array.isArray(data.groups) || !validDay(data.journal?.day)
     || !Array.isArray(data.journal.entries[data.journal.day])) return false;
+  const minute = (n: number) => Number.isInteger(n) && n >= 0 && n < 1440;
+  if (data.timing !== undefined && (!data.timing || typeof data.timing !== 'object' || Array.isArray(data.timing)
+    || Object.entries(data.timing).some(([key, t]) => !/^u\d+$/.test(key) || !t || !Number.isInteger(t.minutes)
+      || t.minutes < 1 || t.minutes > 1440 || (t.start != null && !minute(t.start))
+      || (t.step != null && typeof t.step !== 'string')))) return false;
+  if (data.fixed !== undefined && (!Array.isArray(data.fixed)
+    || data.fixed.some(f => !f || typeof f.id !== 'string' || typeof f.title !== 'string'
+      || !minute(f.start) || !(minute(f.end) || f.end === 1440) || f.end <= f.start))) return false;
   const roots = data.tasks.filter(t => t.id === 'root');
   if (!roots.length || roots.some((g, i) => g.pi !== i || g.key !== 'g' + i + '-root' || g.parent !== null)) return false;
   const tasks = new Map(data.tasks.map(t => [t.key, t]));

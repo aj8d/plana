@@ -117,3 +117,20 @@ test('削除できなかったときは同じ保存内容で初期化をやり�
   current.reset();
   expect(openPlanner(storage).data).toBeNull();
 });
+
+test('時間の調整と固定予定は同日だけ復元し、翌日は候補と引継ぎを保つ', () => {
+  const storage = memory();
+  const data = addRoadmap(blankPlanner(day), day, input);
+  const task = data.tasks.find(t => t.active)!;
+  task.reports = [{ day, time: '10:45', title: task.title, text: '値を取得', next: '送信を試す' }];
+  data.timing = { [task.key]: { start: 645, minutes: 30 } };
+  data.fixed = [{ id: 'f1', title: '外出', start: 720, end: 840 }];
+  openPlanner(storage).save(data);
+  const copy = openPlanner(storage).data!;
+  expect(copy.fixed).toEqual(data.fixed);
+  expect(copy.timing).toEqual(data.timing);
+  changeDay(copy, '2027-01-06');
+  expect(copy.fixed).toBeUndefined();
+  expect(copy.timing).toBeUndefined();
+  expect(copy.tasks.find(t => t.key === task.key)?.reports?.[0].next).toBe('送信を試す');
+});
