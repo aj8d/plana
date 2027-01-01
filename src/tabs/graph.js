@@ -260,7 +260,7 @@ function nodeHTML(n) {
     text +
     '</button>';
   if (!n.depth) return node;
-  const pin = n.done ? '' : '<button type="button" class="node-pin">@ListTodo[15]@</button>';
+  const pin = '<button type="button" class="node-pin"></button>';
   const branch = opens ? branchButton(n, title, left) : '';
   return (
     '<div class="node-line' + (n.id === branchId ? ' chosen' : '') + '">' +

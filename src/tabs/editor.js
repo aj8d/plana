@@ -96,10 +96,12 @@ function saveTask() {
 }
 function bindDayPin(pin, t, onNode = false) {
   const sync = () => {
+    const listed = !!t.day && !t.done;
     pin.disabled = !!t.done;
-    pin.setAttribute('aria-pressed', !!t.day && !t.done);
-    pin.title = t.done ? '完了済み' : t.day ? '今日の予定候補から外す' : '今日の予定候補に追加';
-    pin.setAttribute('aria-label', (onNode ? t.title + 'を' : '') + pin.title);
+    pin.innerHTML = listed ? '@ListTodo[15]@' : '@ListPlus[15]@';
+    pin.setAttribute('aria-pressed', listed);
+    pin.title = t.done ? '完了済み' : listed ? '今日の予定候補から外す' : '今日の予定候補に追加';
+    pin.setAttribute('aria-label', onNode ? t.title + (t.done ? 'は' : 'を') + pin.title : pin.title);
   };
   sync();
   pin.onclick = () => {
@@ -326,7 +328,7 @@ function renderEditor(pane) {
     (draft
       ? ''
       : '<button type="button" class="mini report-toggle" aria-haspopup="dialog" aria-controls="report-panel" aria-expanded="false">@MessageCircle[17]@<span aria-hidden="true"></span></button>') +
-    (hasParent ? iconButton('pin-today', '今日の予定候補', '@ListTodo[16]@') : '') +
+    (hasParent ? iconButton('pin-today', '今日の予定候補', '') : '') +
     closeIcon() +
     '</div>' +
     '<div class="crumbs">' +

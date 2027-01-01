@@ -99,16 +99,16 @@ test('親と子のリストボタンは完了にせず、予定候補だけを�
   await field(page).fill(child);
   await field(page).press('Enter');
   for (const title of ['設計', child]) {
-    const row = task(page, title);
     const list = pin(page, title);
     await expectCandidate(page, title, false);
     await expectPin(page, title, false);
     await button(page, 'ノード').focus();
     await page.mouse.move(5, 5);
-    await expect(list).toHaveCSS('opacity', '0');
-    await row.hover();
-    await expect(list).not.toHaveCSS('opacity', '0');
+    await expect(list).toHaveCSS('opacity', '1');
+    await expect(list).toHaveCSS('pointer-events', 'auto');
+    await expect(list.locator('.lucide-list-plus')).toBeVisible();
     await list.click();
+    await expect(list.locator('.lucide-list-todo')).toBeVisible();
     await expectPin(page, title, true);
     await expectCandidate(page, title, true);
     await list.press('Space');
@@ -126,7 +126,7 @@ for (const [action, listed] of [['丸ボタン', false], ['Space', true]] as con
     const toggle = () => action === 'Space' ? row.press('Space') : row.locator('.tick-task').click();
     await toggle();
     await expect(row).toHaveAccessibleName(/、完了/);
-    await expect(pin(page, title)).toHaveCount(0);
+    await expect(row.locator('..').locator('.node-pin')).toBeDisabled();
     await expectCandidate(page, title, false);
     await page.reload();
     await button(page, 'ノード').click();
@@ -153,7 +153,7 @@ test('親のタイトルで詳細を開き、未完了の子がいるときだ�
   await button(page, '完了').click();
   await button(page, '閉じる').click();
   await expect(parent).toHaveAccessibleName(/、完了/);
-  await expect(pin(page, title)).toHaveCount(0);
+  await expect(parent.locator('..').locator('.node-pin')).toBeDisabled();
   await parent.locator('.tick-task').click();
   await expectPin(page, title, false);
   await parent.locator('.tick-task').click();
