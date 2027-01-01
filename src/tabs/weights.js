@@ -29,7 +29,7 @@ export function showWeights(group, task, changed) {
         '%</small>@Check[13]@</button>',
     )
     .join('');
-  group.parentElement.querySelector('#weight-readout').textContent =
+  group.parentElement.querySelector('.weight-readout').textContent =
     selected < 0 ? '設定中　' + task.weightLabel + ' ' + task.weight + '%' : '';
   // Only scroll this list. Opening the editor must not move focus off the name.
   const active = group.children[selected];
@@ -57,7 +57,7 @@ export function showWeights(group, task, changed) {
 // Work only on form rows until the user explicitly saves the preset list.
 export function editWeights(panel, apply) {
   const list = panel.querySelector('.custom-list');
-  const add = panel.querySelector('#add-weight');
+  const add = panel.querySelector('.add-weight');
   const rows = () => Array.from(list.children);
   function numberRows() {
     rows().forEach((row, i) => {
@@ -108,8 +108,8 @@ export function editWeights(panel, apply) {
     numberRows();
     name.focus();
   };
-  panel.querySelector('#weights-reset').onclick = () => fill(defaultLevels);
-  panel.querySelector('#apply-weights').onclick = () => {
+  panel.querySelector('.weights-reset').onclick = () => fill(defaultLevels);
+  panel.querySelector('.apply-weights').onclick = () => {
     const next = [];
     for (const row of rows()) {
       const label = row.querySelector('[type=text]');

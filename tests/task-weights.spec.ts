@@ -41,7 +41,7 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   }
   await custom(page).click();
   await expect(custom(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#parent-meter')).toContainText('40.0%');
+  await expect(page.locator('.parent-meter')).toContainText('40.0%');
   await page.reload();
   await button(page, 'ノード').click();
   await implementation(page).click();
@@ -62,8 +62,8 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   await page.reload();
   await button(page, 'ノード').click();
   await implementation(page).click();
-  await expect(page.locator('#weight-readout')).toContainText('集中 75%');
-  await expect(page.locator('#parent-meter')).toContainText('40.0%');
+  await expect(page.locator('.weight-readout')).toContainText('集中 75%');
+  await expect(page.locator('.parent-meter')).toContainText('40.0%');
 });
 
 test('名前のない重みや負の重みは保存せず、閉じた場合も元の設定が残る', async ({ page }) => {

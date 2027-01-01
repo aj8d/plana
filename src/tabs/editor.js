@@ -21,7 +21,7 @@ import {
 import { stopShift } from './slide.js';
 import { editWeights, showWeights } from './weights.js';
 import { bindReports } from './reports.js';
-import { openCalendar, saveDeadline } from './range.js';
+import { openCalendar } from './range.js';
 import {
   byId,
   card,
@@ -40,11 +40,9 @@ import {
 // Editing is always live. Only a new name, an irreversible action or a choice
 // affecting more than one task needs its own confirmation.
 const shelf = $('#shelf');
-const iconButton = (id, label, icon, extra = '') =>
-  '<button type="button" ' +
-  (id ? 'id="' + id + '" ' : '') +
-  'class="mini ' +
-  extra +
+const iconButton = (name, label, icon, extra = '') =>
+  '<button type="button" class="mini ' +
+  [name, extra].filter(Boolean).join(' ') +
   '" title="' +
   html(label) +
   '" aria-label="' +
@@ -54,20 +52,34 @@ const iconButton = (id, label, icon, extra = '') =>
   '</button>';
 const closeIcon = () => iconButton('', '閉じる', '@X[16]@', 'close');
 const circle = (t) => (t.done ? '@CircleCheck[17]@' : '@Circle[17]@');
-const ed = (s) => detail.querySelector(s);
-const click = (sel, cb) => {
-  const el = ed(sel);
-  if (el) el.onclick = cb;
-};
-let currentEdit = null,
+let primary = null,
   returnTo = null,
   saveTimer,
   returnParent = null;
-function isDraft() {
-  return currentEdit && !currentEdit.key;
+
+function createEditor(task) {
+  const root = document.createElement('section');
+  root.className = 'task-editor';
+  root.setAttribute('aria-label', task.title || '新しいタスク');
+  const ed = (selector) => root.querySelector(selector);
+  const click = (selector, handler) => {
+    const el = ed(selector);
+    if (el) el.onclick = handler;
+  };
+  const pane = { root, task, ed, click };
+  renderEditor(pane);
+  return pane;
+}
+
+function setEditor(task) {
+  primary = createEditor(task);
+  detail.replaceChildren(primary.root);
+  const label = isGoal(entry(task.parent)) ? 'タスクを追加' : '子タスクを追加';
+  detail.setAttribute('aria-label', task.key ? 'タスクの詳細' : label);
+  fitFields();
 }
 function saveTask() {
-  if (isDraft()) return;
+  if (primary && !primary.task.key) return;
   if (stash()) return true;
   const msg = $('#save-status');
   msg.hidden = false;
@@ -89,7 +101,6 @@ function statusOf(t) {
 }
 function openEditor(t, button) {
   stopShift();
-  currentEdit = t;
   returnTo = button;
   returnParent = null;
   detail.className = 'editing';
@@ -97,11 +108,11 @@ function openEditor(t, button) {
     '--tone',
     t.pi === projects.indexOf(project) && byId(t.id) ? shade(byId(t.id)) : 'var(--main)',
   );
-  renderEditor(t);
+  setEditor(t);
   detail.showModal();
   fitFields();
   position(button);
-  if (isDraft()) ed('#new-child').focus();
+  if (!t.key) primary.ed('.new-child').focus();
 }
 function fitFields() {
   for (const a of detail.querySelectorAll('textarea')) {
@@ -112,34 +123,31 @@ function fitFields() {
   const b = detail.getBoundingClientRect();
   if (b.bottom > innerHeight - 12) detail.style.top = Math.max(12, innerHeight - b.height - 12) + 'px';
 }
-function getTitle() {
-  const title = ed('#todo-title');
-  if (!title || !currentEdit) return;
-  title.value = title.value.trim() || currentEdit.title;
-  currentEdit.title = title.value;
+function getTitle(pane) {
+  const title = pane.ed('.todo-title');
+  if (title) title.value = pane.task.title;
 }
 function closeEditor() {
-  if (isDraft()) {
+  if (primary && !primary.task.key) {
     detail.setAttribute('aria-label', 'タスクの詳細');
     if (returnParent) {
-      renderEditor(returnParent);
+      setEditor(returnParent);
       returnParent = null;
-      ed('#add-child').focus();
+      primary.ed('.add-child').focus();
       return;
     }
-    currentEdit = null;
+    primary = null;
     detail.close();
     returnTo?.focus({ preventScroll: true });
     return;
   }
-  if (!currentEdit) {
+  if (!primary) {
     detail.close();
     return;
   }
-  getTitle();
-  const t = currentEdit,
+  const t = primary.task,
     from = returnTo;
-  currentEdit = null;
+  primary = null;
   saveTask();
   detail.close();
   const onTree = !overview.hidden && !mode;
@@ -158,8 +166,8 @@ detail.addEventListener('cancel', (e) => {
   escapeEditor();
 });
 function escapeEditor() {
-  if (ed('#extra-panel:not([hidden])')) {
-    hidePanel();
+  if (primary?.ed('.extra-panel:not([hidden])')) {
+    hidePanel(primary);
     return;
   }
   closeEditor();
@@ -173,7 +181,7 @@ detail.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
-    if (isDraft()) addChild();
+    if (primary && !primary.task.key) addChild();
     else closeEditor();
   }
 });
@@ -207,9 +215,9 @@ function meterLine(t) {
     '</small></div>'
   );
 }
-function renderEditor(t) {
-  currentEdit = t;
-  const draft = isDraft(),
+function renderEditor(pane) {
+  const { task: t, root, ed, click } = pane;
+  const draft = !t.key,
     goal = isGoal(t),
     inTree = t.pi >= 0,
     hasParent = !!t.parent,
@@ -219,23 +227,21 @@ function renderEditor(t) {
     : goal
       ? '<span class="window-mark">@Flag[15]@</span>'
       : iconButton('todo-done', t.done ? '未完了に戻す' : '完了にする', circle(t), 'window-mark');
-  const draftLabel = isGoal(parent) ? 'タスクを追加' : '子タスクを追加';
-  detail.setAttribute('aria-label', draft ? draftLabel : 'タスクの詳細');
-  detail.innerHTML =
+  root.innerHTML =
     '<div class="detail-head">' +
     heading +
     (draft
-      ? '<input id="new-child" maxlength="160" aria-label="新しいタスク名" placeholder="' +
+      ? '<input class="new-child" maxlength="160" aria-label="新しいタスク名" placeholder="' +
         (isGoal(parent) ? 'タスク名' : '子タスク名') +
         '" autocomplete="off" autofocus>'
-      : '<input id="todo-title" maxlength="160" aria-label="' +
+      : '<input class="todo-title" maxlength="160" aria-label="' +
         (goal ? '目標名' : 'タスク名') +
         '" value="' +
         html(t.title) +
         '" autocomplete="off">') +
     (draft
       ? ''
-      : '<button type="button" class="mini" id="report-toggle" aria-haspopup="dialog" aria-controls="report-panel" aria-expanded="false">@MessageCircle[17]@<span aria-hidden="true"></span></button>') +
+      : '<button type="button" class="mini report-toggle" aria-haspopup="dialog" aria-controls="report-panel" aria-expanded="false">@MessageCircle[17]@<span aria-hidden="true"></span></button>') +
     (hasParent ? iconButton('pin-today', '今日の予定候補', '@ListTodo[16]@') : '') +
     closeIcon() +
     '</div>' +
@@ -247,102 +253,108 @@ function renderEditor(t) {
         html(parent.title) +
         '</span></span>'
       : hasParent
-        ? '<button id="pick-parent" title="親タスクを変更">@FolderOpen[13]@<span>' +
+        ? '<button class="pick-parent" title="親タスクを変更">@FolderOpen[13]@<span>' +
           html(parent.title) +
           '</span>@ChevronDown[11]@</button>'
         : '<span>@FolderOpen[13]@' + html(projectName(t)) + '</span>') +
-    '<button class="due" id="todo-due" aria-haspopup="dialog" aria-expanded="false" aria-controls="due-calendar">@CalendarDays[13]@<span></span></button>' +
+    '<button class="due todo-due" aria-haspopup="dialog" aria-expanded="false" aria-controls="due-calendar">@CalendarDays[13]@<span></span></button>' +
     iconButton('clear-due', '期限を外す', '@X[11]@') +
     '</div>' +
     '<div class="edit-body window-content">' +
-    '<div class="draft-text">@StickyNote[15]@<textarea id="todo-memo" rows="1" maxlength="4000" aria-label="メモ" placeholder="メモ"></textarea></div>' +
+    '<div class="draft-text">@StickyNote[15]@<textarea class="todo-memo" rows="1" maxlength="4000" aria-label="メモ" placeholder="メモ"></textarea></div>' +
     (hasParent && !draft
-      ? '<button id="pick-before" title="前提タスクを変更">@GitPullRequest[14]@<span>前提</span><span class="prereqs"></span>@ChevronDown[11]@</button>'
+      ? '<button class="pick-before" title="前提タスクを変更">@GitPullRequest[14]@<span>前提</span><span class="prereqs"></span>@ChevronDown[11]@</button>'
       : '') +
     (goal
       ? ''
       : '<div class="level-area"><div class="level-tools">重み' +
         (draft ? '' : iconButton('edit-levels', '重みの設定', '@SlidersHorizontal[14]@')) +
-        '</div><div id="levels" role="group" aria-label="重み"></div><div id="weight-readout"></div></div>') +
-    '<div id="parent-meter"></div></div>' +
+        '</div><div class="levels" role="group" aria-label="重み"></div><div class="weight-readout"></div></div>') +
+    '<div class="parent-meter"></div></div>' +
     (draft
-      ? '<div class="confirm-line"><button id="cancel-child">キャンセル</button>' +
-        '<button id="save-child" disabled>追加@CornerDownLeft[13]@</button></div>'
-      : '<div id="extra-panel" class="window-content" hidden></div>' +
-        '<div id="edit-context">' +
-        (inTree ? '<div id="child-tasks"></div>' : '') +
+      ? '<div class="confirm-line"><button class="cancel-child">キャンセル</button>' +
+        '<button class="save-child" disabled>追加@CornerDownLeft[13]@</button></div>'
+      : '<div class="extra-panel window-content" hidden></div>' +
+        '<div class="edit-context">' +
+        (inTree ? '<div class="child-tasks"></div>' : '') +
         '</div>' +
         '<div class="edit-foot">' +
-        (inTree ? '<button id="add-child">@Plus[15]@' + (goal ? 'タスク' : '子タスク') + '</button>' : '') +
-        '<span id="progress-label"></span>' +
+        (inTree ? '<button class="add-child">@Plus[15]@' + (goal ? 'タスク' : '子タスク') + '</button>' : '') +
+        '<span class="progress-label"></span>' +
         (goal ? '' : iconButton('todo-remove', 'ゴミ箱へ移動', '@Trash2[15]@')) +
         '</div>');
   click('.close', closeEditor);
-  click('#cancel-child', closeEditor);
-  click('#save-child', addChild);
-  click('#todo-done', () => complete(t));
-  click('#todo-remove', () => removePrompt(t));
-  click('#add-child', () => openChild(t));
-  click('#pick-parent', () => pickParent(t));
-  click('#pick-before', () => pickPrior(t));
-  click('#edit-levels', () => customize(t));
-  click('#pin-today', () => {
+  click('.cancel-child', closeEditor);
+  click('.save-child', addChild);
+  click('.todo-done', () => complete(pane, t));
+  click('.todo-remove', () => removePrompt(pane));
+  click('.add-child', () => openChild(t));
+  click('.pick-parent', () => pickParent(pane));
+  click('.pick-before', () => pickPrior(pane));
+  click('.edit-levels', () => customize(pane));
+  click('.pin-today', () => {
     t.day = !t.day;
     saveTask();
-    updateEditor(t);
+    updateEditor(pane);
   });
-  const title = ed(draft ? '#new-child' : '#todo-title');
+  const title = ed(draft ? '.new-child' : '.todo-title');
   title.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
       if (draft) return addChild();
-      getTitle();
       title.blur();
     }
   };
   title.oninput = () => {
     if (draft) {
-      ed('#save-child').disabled = !title.value.trim();
+      ed('.save-child').disabled = !title.value.trim();
       return;
     }
     if (title.value.trim()) {
       t.title = title.value.trim();
+      root.setAttribute('aria-label', t.title);
       saveTask();
     }
   };
-  title.onblur = getTitle;
-  const memo = ed('#todo-memo');
+  title.onblur = () => getTitle(pane);
+  const memo = ed('.todo-memo');
   memo.value = t.memo;
   memo.oninput = () => {
     t.memo = memo.value;
     saveTask();
     fitFields();
   };
-  click('#todo-due', () => openCalendar(t));
-  click('#clear-due', () => {
-    saveDeadline(t, '', '');
-    ed('#todo-due').focus();
+  function saveDeadline(start, end) {
+    t.startDate = start === end ? '' : start;
+    t.due = end;
+    saveTask();
+    updateDue(pane);
+  }
+  click('.todo-due', (event) => openCalendar(t, event.currentTarget, saveDeadline));
+  click('.clear-due', () => {
+    saveDeadline('', '');
+    ed('.todo-due').focus();
   });
   if (!draft) {
-    bindReports(t, ed('#report-toggle'), saveTask);
-    renderChildren(t);
+    bindReports(t, ed('.report-toggle'), saveTask);
+    renderChildren(pane);
   }
-  updateEditor(t);
-  fitFields();
+  updateEditor(pane);
 }
-function updateDue(t) {
+function updateDue({ task: t, ed }) {
   const label = deadlineLabel(t);
   ed('.due span').textContent = label || '期限';
   ed('.due').title = label ? '期限を変更　' + label : '期限を設定';
   ed('.due').setAttribute('aria-label', label ? '期限　' + label : '期限');
-  ed('#clear-due').hidden = !t.due;
+  ed('.clear-due').hidden = !t.due;
   ed('.due').classList.toggle('has-date', !!t.due);
 }
-function updateEditor(t) {
+function updateEditor(pane) {
+  const { task: t, root, ed } = pane;
   const state = statusOf(t),
-    completeBtn = ed('#todo-done'),
-    pin = ed('#pin-today');
-  detail.classList.toggle('is-done', !!t.done);
+    completeBtn = ed('.todo-done'),
+    pin = ed('.pin-today');
+  root.classList.toggle('is-done', !!t.done);
   if (completeBtn) {
     completeBtn.setAttribute('aria-pressed', !!t.done);
     completeBtn.setAttribute('aria-label', (completeBtn.title = t.done ? '未完了に戻す' : '完了にする'));
@@ -356,8 +368,8 @@ function updateEditor(t) {
       (pin.title = t.done ? '完了済み' : t.day ? '今日の予定候補から外す' : '今日の予定候補に追加'),
     );
   }
-  updateDue(t);
-  if (!isDraft()) ed('#progress-label').innerHTML = dot(state) + states[state];
+  updateDue(pane);
+  if (t.key) ed('.progress-label').innerHTML = dot(state) + states[state];
   const prior = ed('.prereqs');
   if (prior) {
     const refs = t.before.map(entry).filter(Boolean);
@@ -366,16 +378,17 @@ function updateEditor(t) {
       : 'なし';
     prior.title = prior.textContent;
   }
-  if (ed('#levels')) {
-    showWeights(ed('#levels'), t, () => {
+  if (ed('.levels')) {
+    showWeights(ed('.levels'), t, () => {
       saveTask();
-      updateEditor(t);
+      updateEditor(pane);
     });
   }
-  ed('#parent-meter').innerHTML = !isDraft() && t.parent ? meterLine(entry(t.parent)) : '';
+  ed('.parent-meter').innerHTML = t.key && t.parent ? meterLine(entry(t.parent)) : '';
 }
-function renderChildren(t) {
-  const section = ed('#child-tasks');
+function renderChildren(pane) {
+  const { task: t, ed } = pane;
+  const section = ed('.child-tasks');
   if (!section) return;
   const kids = childrenOf(t);
   section.innerHTML =
@@ -405,10 +418,10 @@ function renderChildren(t) {
       .join('');
   section.querySelectorAll('.child-line').forEach((row, i) => {
     row.querySelector('.child-open').onclick = () => {
-      renderEditor(kids[i]);
-      ed('#todo-title').focus();
+      setEditor(kids[i]);
+      primary.ed('.todo-title').focus();
     };
-    row.querySelector('.child-done').onclick = () => complete(kids[i]);
+    row.querySelector('.child-done').onclick = () => complete(pane, kids[i]);
   });
 }
 function openChild(parent, trigger) {
@@ -419,56 +432,58 @@ function openChild(parent, trigger) {
   }
   // The parent stays available on cancel, without sharing any editable fields.
   returnParent = parent;
-  renderEditor(draft);
-  ed('#new-child').focus();
+  setEditor(draft);
+  primary.ed('.new-child').focus();
 }
 function addChild() {
-  if (!isDraft()) return;
-  const field = ed('#new-child');
+  if (!primary || primary.task.key) return;
+  const field = primary.ed('.new-child');
   if (!field.value.trim()) return field.focus();
-  currentEdit.title = field.value.trim();
-  currentEdit = insertTask(currentEdit);
+  primary.task.title = field.value.trim();
+  primary.task = insertTask(primary.task);
   returnParent = null;
   detail.setAttribute('aria-label', 'タスクの詳細');
   closeEditor();
 }
-function hidePanel() {
-  const panel = ed('#extra-panel');
+function hidePanel({ ed }) {
+  const panel = ed('.extra-panel');
   if (!panel) return;
   const weights = panel.dataset.kind === 'weights';
   panel.hidden = true;
   panel.textContent = '';
   panel.dataset.kind = '';
-  ed('#edit-context').hidden = false;
+  ed('.edit-context').hidden = false;
   ed('.edit-foot').hidden = false;
-  if (weights) ed('#edit-levels').focus({ preventScroll: true });
+  if (weights) ed('.edit-levels').focus({ preventScroll: true });
   fitFields();
 }
-function showPanel(kind, title, content) {
-  const panel = ed('#extra-panel');
+function showPanel(pane, kind, title, content) {
+  const { ed, click } = pane;
+  const panel = ed('.extra-panel');
   if (!panel.hidden && panel.dataset.kind === kind) {
-    hidePanel();
+    hidePanel(pane);
     return false;
   }
   panel.dataset.kind = kind;
   panel.innerHTML =
     '<div class="panel-head">' + title + iconButton('back-panel', '閉じる', '@X[13]@') + '</div>' + content;
   panel.hidden = false;
-  ed('#edit-context').hidden = true;
+  ed('.edit-context').hidden = true;
   ed('.edit-foot').hidden = true;
-  click('#back-panel', hidePanel);
+  click('.back-panel', () => hidePanel(pane));
   fitFields();
   return true;
 }
-function complete(t) {
+function complete(pane, t) {
+  const { click, root } = pane;
   const kids = t.done ? [] : down(t).filter((c) => !c.done);
   const apply = (chosen) => {
     t.done = !t.done;
     for (const k of chosen) k.done = true;
     saveTask();
-    hidePanel();
-    renderChildren(currentEdit);
-    updateEditor(currentEdit);
+    hidePanel(pane);
+    renderChildren(pane);
+    updateEditor(pane);
     fitFields();
   };
   if (!kids.length) {
@@ -477,47 +492,52 @@ function complete(t) {
   }
   if (
     !showPanel(
+      pane,
       'complete',
       '子タスクも同時に完了しますか？',
       '<div class="multi-list">' +
         kids
           .map((c) => '<label><input type="checkbox" value="' + c.key + '">' + html(c.title) + '</label>')
           .join('') +
-        '</div><div class="confirm-line"><button class="cancel">キャンセル</button><button id="confirm-done">完了</button></div>',
+        '</div><div class="confirm-line"><button class="cancel">キャンセル</button><button class="confirm-done">完了</button></div>',
     )
   )
     return;
-  click('.cancel', hidePanel);
-  click('#confirm-done', () =>
-    apply([...detail.querySelectorAll('.multi-list :checked')].map((c) => entry(c.value))),
+  click('.cancel', () => hidePanel(pane));
+  click('.confirm-done', () =>
+    apply([...root.querySelectorAll('.multi-list :checked')].map((c) => entry(c.value))),
   );
 }
-function removePrompt(t) {
+function removePrompt(pane) {
+  const { task: t, click } = pane;
   const rows = [t, ...down(t)];
   if (
     !showPanel(
+      pane,
       'remove',
       'ゴミ箱へ移動しますか？',
       '<div class="multi-list">' +
         rows.map((c) => '<div>' + html(c.title) + '</div>').join('') +
-        '</div><div class="confirm-line"><button class="cancel">キャンセル</button><button class="danger" id="confirm-remove">' +
+        '</div><div class="confirm-line"><button class="cancel">キャンセル</button><button class="danger confirm-remove">' +
         rows.length +
         '件を移動</button></div>',
     )
   )
     return;
-  click('.cancel', hidePanel);
-  click('#confirm-remove', () => {
+  click('.cancel', () => hidePanel(pane));
+  click('.confirm-remove', () => {
     const batch = ++data.serial;
     rows.forEach((c) => (c.bin = batch));
     closeEditor();
   });
 }
-function pickParent(t) {
+function pickParent(pane) {
+  const { task: t, ed, root } = pane;
   const omit = new Set([t, ...down(t)]);
   const opts = data.tasks.filter((c) => c.pi === t.pi && !c.bin && !omit.has(c) && !reaches(c, t.key));
   if (
     !showPanel(
+      pane,
       'parent',
       '親タスク',
       '<div class="multi-list">' +
@@ -539,23 +559,26 @@ function pickParent(t) {
     )
   )
     return;
-  detail.querySelectorAll('.parent-choice').forEach(
+  root.querySelectorAll('.parent-choice').forEach(
     (b, i) =>
       (b.onclick = () => {
         t.parent = opts[i].key;
         saveTask();
-        renderEditor(t);
-        ed('#pick-parent').focus();
+        renderEditor(pane);
+        fitFields();
+        ed('.pick-parent').focus();
       }),
   );
 }
-function pickPrior(t) {
+function pickPrior(pane) {
+  const { task: t, ed, root } = pane;
   const opts = data.tasks.filter(
     (c) =>
       c.pi === t.pi && !isGoal(c) && c !== t && (t.before.includes(c.key) || (!c.bin && !reaches(c, t.key))),
   );
   if (
     !showPanel(
+      pane,
       'prior',
       '前提タスク',
       '<div class="multi-list">' +
@@ -577,23 +600,24 @@ function pickPrior(t) {
   )
     return;
   ed('.multi-list').onchange = () => {
-    t.before = [...detail.querySelectorAll('.multi-list :checked')].map((el) => el.value);
+    t.before = [...root.querySelectorAll('.multi-list :checked')].map((el) => el.value);
     saveTask();
-    updateEditor(t);
+    updateEditor(pane);
   };
 }
-function customize(t) {
+function customize(pane) {
+  const { ed } = pane;
   const content =
     '<div class="custom-list"></div><div class="confirm-line">' +
     iconButton('add-weight', '重みを追加', '@Plus[16]@') +
-    '<button id="weights-reset">初期値</button><button id="apply-weights">設定を保存</button></div>';
-  if (!showPanel('weights', '重みの設定', content)) return;
-  editWeights(ed('#extra-panel'), (levels) => {
+    '<button class="weights-reset">初期値</button><button class="apply-weights">設定を保存</button></div>';
+  if (!showPanel(pane, 'weights', '重みの設定', content)) return;
+  editWeights(ed('.extra-panel'), (levels) => {
     data.levels = levels;
     saveTask();
-    hidePanel();
-    updateEditor(t);
-    ed('#edit-levels').focus();
+    hidePanel(pane);
+    updateEditor(pane);
+    ed('.edit-levels').focus();
   });
   fitFields();
 }
@@ -750,4 +774,4 @@ function recover(batch) {
   notifyDay();
 }
 
-export { ed, openChild, openEditor, quickToggle, saveTask, shelf, updateDue };
+export { openChild, openEditor, quickToggle, shelf };

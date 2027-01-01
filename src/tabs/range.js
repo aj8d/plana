@@ -10,25 +10,18 @@ import {
   weekdayIndex,
 } from './dates.js';
 import { html } from './tasks.js';
-import { ed, saveTask, updateDue } from './editor.js';
 import { clamp, positionBesideTask } from './graph.js';
 
-function saveDeadline(t, start, end) {
-  t.startDate = start === end ? '' : start;
-  t.due = end;
-  saveTask();
-  updateDue(t);
-}
 const dueCalendar = $('#due-calendar'),
   dueDays = $('#due-days');
 const weekdays = '月火水木金土日'.split('');
 $('.due-weekdays').innerHTML = weekdays.map((s) => '<span role="columnheader">' + s + '</span>').join('');
 
 let rangeDraft = null;
-function openCalendar(task) {
+function openCalendar(task, trigger, saveDeadline) {
   const today = localToday(),
     cursor = task.startDate || task.due || today;
-  startPicker({ task, today, cursor, trigger: ed('#todo-due') });
+  startPicker({ task, today, cursor, trigger, saveDeadline });
 }
 function jumpCalendar(trigger, day, onPick) {
   startPicker({ today: localToday(), task: { due: day }, cursor: day, trigger, onPick });
@@ -68,7 +61,7 @@ function pickDate(day) {
   draft.cursor = day;
   draft.preview = null;
   // Every click is saved. An unpaired date can also start a range in this session.
-  saveDeadline(draft.task, ...orderDates(draft.anchor || day, day));
+  draft.saveDeadline(...orderDates(draft.anchor || day, day));
   draft.anchor = draft.anchor ? null : day;
   paintDates();
 }
@@ -207,4 +200,4 @@ dueCalendar.addEventListener('click', (e) => {
     closeCalendar();
 });
 
-export { dueCalendar, jumpCalendar, openCalendar, positionCalendar, saveDeadline, weekdays };
+export { dueCalendar, jumpCalendar, openCalendar, positionCalendar, weekdays };
