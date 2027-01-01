@@ -701,7 +701,7 @@ function openShelf(kind) {
       ? [...new Set(rows.map((t) => t.bin))]
           .sort((a, b) => b - a)
           .map((id) => rows.filter((t) => t.bin === id))
-      : rows.map((t) => [t]);
+      : rows.sort((a, b) => (b.doneOn || '').localeCompare(a.doneOn || '')).map((t) => [t]);
     const shown = groups.filter((g) => g.some(matches));
     host.innerHTML =
       shown
@@ -718,6 +718,7 @@ function openShelf(kind) {
             (g.length > 1 ? ' ほか' + (g.length - 1) + '件' : '') +
             '</span><small>' +
             html(projectName(t)) +
+            (!trash && t.doneOn ? ' ・ ' + html(t.doneOn.replaceAll('-', '/')) : '') +
             (g.length > 1
               ? ' ・ ' +
                 html(
@@ -795,6 +796,7 @@ function openShelf(kind) {
           question(true, () => {
             const ids = new Set(batch.map((c) => c.key));
             data.tasks = data.tasks.filter((c) => !ids.has(c.key));
+            for (const group of data.groups) group.ids = group.ids.filter((key) => !ids.has(key));
             for (const c of data.tasks) {
               if (ids.has(c.parent)) c.parent = rootTask(c.pi)?.key || null;
               c.before = c.before.filter((k) => !ids.has(k));
@@ -810,7 +812,9 @@ function openShelf(kind) {
   search.oninput = populate;
   populate();
   shelf.showModal();
+  search.focus();
 }
+$('#open-done').onclick = () => openShelf('done');
 $('#open-trash').onclick = () => openShelf('trash');
 $('#new-phase').onclick = () => openEditor(model.root.rec, card(model.root), true);
 
@@ -820,7 +824,7 @@ function recover(batch) {
     if (entry(t.parent)?.bin && entry(t.parent).bin !== batch) t.parent = rootTask(t.pi)?.key ?? null;
     delete t.bin;
   }
-  stash();
+  saveTask();
   rebuildTree();
   notifyDay();
 }
@@ -832,7 +836,6 @@ export {
   fitFields,
   iconButton,
   openEditor,
-  openShelf,
   quickToggle,
   saveTask,
   shelf,

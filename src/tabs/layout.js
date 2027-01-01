@@ -53,7 +53,8 @@ document.getElementById('root').innerHTML = `
     </div>
     <div class="tree-tools"><div class="summary"></div>
      <button id="new-phase" title="タスクを追加" aria-label="タスクを追加">@Plus[17]@</button>
-     <button id="open-trash" title="ゴミ箱" aria-label="ゴミ箱">@Trash2[15]@</button></div>
+     <button id="open-done" aria-label="完了タスク一覧" aria-haspopup="dialog">@ListChecks[17]@</button>
+     <button id="open-trash" aria-label="ゴミ箱" aria-haspopup="dialog">@Trash2[15]@</button></div>
   </header>
   <section id="tree" aria-label="タスクツリー">
     <div class="tree-fit">

@@ -1,10 +1,15 @@
 /* Inline actions share the same paper, inset and type as the daily board. */
-.tree-tools,.summary button,.panel-head,.child-open,.draft-text,.level-tools,.level-tools button,.strength,.edit-foot,.live-progress,.child-line,.custom-level,.saved-item,.restore-task,.crumbs,.crumbs button,.crumbs>span,.due,.record-note>span,.search,.confirm-line,#pick-before,#progress-label{display:flex;align-items:center}
+.tree-tools,.panel-head,.child-open,.draft-text,.level-tools,.level-tools button,.strength,.edit-foot,.live-progress,.child-line,.custom-level,.saved-item,.restore-task,.crumbs,.crumbs button,.crumbs>span,.due,.record-note>span,.search,.confirm-line,#pick-before,#progress-label{display:flex;align-items:center}
 .tree-tools{justify-self:end;gap:7px}
 .tree-tools>button,.mini,.branch-plus{justify-content:center;width:26px;height:26px;color:#7e8794;flex:none}
 .tree-tools>button:hover,.mini:hover,.branch-plus:hover{color:var(--main);background:#f1f4f9}
-.summary button{gap:6px;padding:5px 7px}
-.summary{gap:8px}
+.summary{gap:12px}
+.tree-tools:has(#open-done:not([hidden])) .summary{padding-right:14px;border-right:1px solid var(--line)}
+.tree-tools>button[aria-haspopup]{position:relative}
+.tree-tools>button[aria-haspopup]:is(:hover,:focus-visible)::after{
+ content:attr(aria-label);position:absolute;top:calc(100% + 5px);right:0;white-space:nowrap;
+ color:white;background:#343e4e;font-size:11px;padding:4px 9px;border-radius:6px;pointer-events:none
+}
 .tree-stage:not(.ordered) .columns{grid-template-columns:repeat(var(--lanes),minmax(0,1fr))}
 .leaf-row,.ordered .leaf-row{padding-left:calc(11px + var(--indent,0px))}
 .tick-task{display:grid;place-items:center;width:23px;height:23px;margin:-4px;flex:none;color:#9ba4b0;border-radius:7px}

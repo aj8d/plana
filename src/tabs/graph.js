@@ -3,7 +3,7 @@ import { deadlineLabel } from './dates.js';
 import { html, materialize, projects, states, tones } from './tasks.js';
 import { inFlight, playShift, prepareShift, stopShift } from './slide.js';
 import { positionCalendar } from './range.js';
-import { openEditor, openShelf, quickToggle, shelf } from './editor.js';
+import { openEditor, quickToggle, shelf } from './editor.js';
 import { calendar } from './calendar.js';
 
 const view = $('.tree-fit'),
@@ -153,23 +153,12 @@ function revealNode(n) {
 function summary() {
   const leaves = model.nodes.filter((n) => n.depth && !n.children.length);
   const total = leaves.filter((n) => n.done).length;
-  const completion = dot('done') + '完了 <b>' + total + ' / ' + leaves.length + '</b>';
-  const content =
-    '<span>' +
-    dot('active') +
-    '進行中 <b>' +
+  // The counters describe this goal's leaves. The two lists span all goals.
+  $('.summary').innerHTML =
+    '<span>' + dot('active') + '進行中 <b>' +
     leaves.filter((n) => n.state === 'active').length +
-    '</b></span>' +
-    (mode
-      ? '<span>' + completion + '</span>'
-      : '<button id="open-done" title="完了タスク一覧" aria-label="完了タスク一覧">' +
-        completion +
-        '</button>');
-  const label = $('.summary');
-  if (label.innerHTML !== content) {
-    label.innerHTML = content;
-    if (!mode) $('#open-done').onclick = () => openShelf('done');
-  }
+    '</b></span><span>' + dot('done') + '完了 <b>' +
+    total + ' / ' + leaves.length + '</b></span>';
 }
 function nodeHTML(n) {
   const top = n.depth < 2,
@@ -886,6 +875,7 @@ function setMode(i, refresh = false) {
   mode = i;
   $('#tree').hidden = !!mode;
   $('#history').hidden = !mode;
+  $('#open-done').hidden = !!mode;
   $('#open-trash').hidden = !!mode;
   $('#new-phase').hidden = !!mode || !!branchId;
   renderProjectMenu();

@@ -13,7 +13,7 @@ type Task = {
   aim: string; memo: string; due: string; createdOn: string;
   level: number; weight: number; weightLabel: string; color: string;
   day: boolean; active?: boolean; done: boolean; doneOn?: string; before: string[];
-  plannedOn?: string; bin?: string;
+  plannedOn?: string; bin?: number;
   reports?: { day: string; time: string; text: string; title: string }[];
 };
 type Group = { id: string; name: string; sky: string; start: string; end: string; ids: string[] };
