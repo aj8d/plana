@@ -1,0 +1,55 @@
+/* Keep the one-month calendar beside the task, outside its scroll area. */
+#due-calendar{
+ position:fixed;inset:auto;margin:0;width:270px;max-width:calc(100vw - 20px);
+ max-height:calc(100dvh - 20px);padding:11px 12px 9px;overflow:auto;
+ color:#323a46;box-shadow:0 10px 34px #1b2d480f,0 2px 6px #14294b0a;
+ font-size:12px;font-variant-numeric:tabular-nums;--range-fill:#e9eff9;
+}
+#due-calendar::backdrop{background:transparent}
+.due-head,.due-foot{display:flex;align-items:center;justify-content:space-between}
+.due-head{margin:0 0 6px}
+.due-head strong{font-weight:600;font-size:13px;word-spacing:1px;color:#292e37}
+.due-head button,.due-foot button{height:27px;justify-content:center;color:#727c8b;border-radius:7px}
+.due-head button,#due-close{width:28px;flex:none}
+.due-head button:disabled{opacity:.3;cursor:default}
+.due-head button:not(:disabled):hover,.due-foot button:hover{background:#eff3fa;color:var(--main)}
+.due-weekdays,.due-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.due-weekdays{color:#86909c;font-size:11px;line-height:27px}
+.due-week{padding-block:1.5px}
+.due-week button{
+ display:grid;place-items:center;position:relative;width:100%;height:30px;
+ color:#343a43;background:none;isolation:isolate;outline:none;
+}
+.due-week button::before{
+ content:"";position:absolute;inset:1px 0;z-index:-1;
+}
+.due-week button.in-period::before{background:var(--range-fill)}
+.due-week button:not(.continues-left)::before{left:50%}
+.due-week button:not(.continues-right)::before{right:50%}
+.due-week [role=gridcell]:first-child button::before{border-radius:6px 0 0 6px}
+.due-week [role=gridcell]:last-child button::before{border-radius:0 6px 6px 0}
+.due-week button span{
+ position:relative;display:grid;place-items:center;min-width:30px;height:30px;border-radius:8px;
+}
+.due-week button.in-period{color:#3f5b85}
+.due-week button:hover span{background:#f0f2f6}
+.due-week button.in-period:hover span{background:#dce6f5}
+.due-week button.prospect span{background:#dce6f5;box-shadow:inset 0 0 0 1px #8fa8cf}
+.due-week button.endpoint span,.due-week button.endpoint:hover span{
+ color:white;background:var(--main);font-weight:600;box-shadow:0 1px 2px #1d3d6824;
+}
+.due-week [aria-current=date] span:after{
+ content:"";position:absolute;bottom:3px;width:3px;height:3px;border-radius:50%;background:currentColor;
+}
+.due-week [aria-current=date]:not(.endpoint){color:var(--main);font-weight:600}
+.due-week button:focus-visible span{outline:2px solid #86a4d0;outline-offset:0}
+.due-foot{margin-top:9px;border-top:1px solid var(--hairline);padding:7px 0 0 6px;gap:4px;min-height:35px}
+#due-interval{color:#425269;font-size:11.5px;letter-spacing:-.1px}
+#due-interval span{white-space:nowrap;color:#818c9b;font-size:11px}
+#due-today{font-size:11.5px;margin-left:auto;padding-inline:7px;color:var(--main);flex:none}
+@media(prefers-reduced-motion:no-preference){
+ #due-calendar[open]{animation:show-month .17s cubic-bezier(.18,.8,.22,1.1)}
+ #due-calendar[data-side=left]{--from:7px}
+ #due-calendar[data-side=right]{--from:-7px}
+ @keyframes show-month{from{opacity:0;translate:var(--from) 0}}
+}

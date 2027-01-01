@@ -203,7 +203,7 @@ function Desk({ space, switchSpace, journey, initialPlan }: Mode & { space: Spac
         move={(id, by) => { commit(moveTask(data, id, by)); setNotice('順番を変更しました'); }}/>
     </Modal>)}
     {panel === 'space' && switchSpace && <Modal name="作業スペース" close={close}>
-      <a className="fk-link" href="/">セットアップとホームを開く<ArrowRight size={16}/></a>
+      <a className="fk-link" href="/prototype/journey">セットアップとホームを開く<ArrowRight size={16}/></a>
       <p>サンプルと自分用のデータは、このブラウザに分けて保存します。いつでも左上から戻れます。</p>
       {!!draft && <p>切り替えると未送信の下書きは消えます。</p>}
       <div className="fk-row"><button className="fk-link" onClick={close}>キャンセル</button>

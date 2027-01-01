@@ -51,7 +51,7 @@ async function open(page: Page, failOnce = false) {
       availability: async () => 'available', create: async () => session,
     } });
   }, { failOnce, input, goal, purpose, action, target });
-  await page.goto('/');
+  await page.goto('/prototype/journey');
   await field(page, '目標と今の状況').fill(input);
   await button(page, 'ロードマップを作る').click();
 }
@@ -186,7 +186,7 @@ test('入力後にモデルが使えなくなっても、卒制の例文を失�
     } });
     window.addEventListener('storage-ready', () => { status = 'downloadable'; });
   });
-  await page.goto('/');
+  await page.goto('/prototype/journey');
   await button(page, '卒制の例を使う').click();
   const text = field(page, '目標と今の状況');
   const example = await text.inputValue();
@@ -227,7 +227,7 @@ test('起動時の失敗と読み取れない回答を区別し、入力や生�
       },
     } });
   });
-  await page.goto('/');
+  await page.goto('/prototype/journey');
   await field(page, '目標と今の状況').fill(input);
   const alert = page.getByRole('alert');
   await button(page, 'ロードマップを作る').click();
@@ -245,7 +245,7 @@ test('以前のブックマークからも同じ入口を開き、検索条件�
     Object.defineProperty(window, 'LanguageModel', { value: { availability: async () => 'available' } });
   });
   await page.goto('/prototype/journey/?from=bookmark#setup');
-  await expect(page).toHaveURL('/?from=bookmark#setup');
+  await expect(page).toHaveURL('/prototype/journey?from=bookmark#setup');
   await expect(field(page, '目標と今の状況')).toBeVisible();
 });
 
@@ -262,7 +262,7 @@ test('以前のセットアップで確定した工程と現在地も、再入�
   await button(page, '追加する').click();
   await button(page, 'ここを現在地にして完成').click();
   await button(page, '今日の作業を決める').click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/prototype/journey');
   await expect(field(page, '目標名')).toHaveValue('卒業制作でタスク管理アプリを作りたい');
   await button(page, '今日の作業を決める').click();
   await expect(field(page, '今日の作業')).toHaveValue('コーディング');

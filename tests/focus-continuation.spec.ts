@@ -33,7 +33,7 @@ async function open(page: Page, data: Workspace) {
     }
   }, data);
   await page.clock.setFixedTime(new Date(today + 'T15:00:00+09:00'));
-  await page.goto('/');
+  await page.goto('/prototype/journey');
   await expect(page.getByRole('heading', { name: review.taskTitle })).toBeVisible();
 }
 

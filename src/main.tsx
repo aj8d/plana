@@ -20,15 +20,14 @@ function RoadmapEntry() {
   const [plan, setPlan] = React.useState<Plan>();
   if (plan) return <FocusHome journey initialPlan={plan}/>;
   return <RoadmapSetup onContinue={draft => {
-    history.replaceState(null, '', '/');
+    history.replaceState(null, '', '/prototype/journey');
     setPlan(draft);
   }}/>;
 }
 
-const path = window.location.pathname.replace(/\/$/, '') || '/';
-const route = path === '/prototype/journey' ? '/' : path;
-if (route !== path) {
-  history.replaceState(history.state, '', '/' + window.location.search + window.location.hash);
+const route = window.location.pathname.replace(/\/$/, '');
+if (route === '/prototype/journey' && route !== window.location.pathname) {
+  history.replaceState(history.state, '', route + window.location.search + window.location.hash);
 }
 
 function JourneyHome() {

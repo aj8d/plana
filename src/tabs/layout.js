@@ -1,0 +1,178 @@
+document.title = '今日の予定';
+document.getElementById('root').innerHTML = `
+<div class="layout">
+  <nav aria-label="メイン">
+    <button type="button" class="item" aria-label="ホーム" aria-disabled="true">@House[17]@</button>
+    <button type="button" class="item" aria-label="今日の予定" aria-current="page">@ListTodo[17]@</button>
+    <button type="button" class="item" aria-label="全体図">@Waypoints[17]@</button>
+    <button type="button" class="item" aria-label="カレンダー">@CalendarDays[17]@</button>
+    <button type="button" class="item" aria-label="設定" aria-disabled="true">@Settings2[17]@</button>
+  </nav>
+  <main>
+<section class="day" aria-label="今日の予定">
+ <header class="day-head">
+   <div class="date-tools">
+    <div class="day-date">@CalendarRange[16]@<b></b><span></span></div>
+    <div class="memo-shell">
+     <button id="memo-toggle" aria-label="引継ぎメモ" aria-expanded="false" aria-controls="memo-pages" title="引継ぎメモ">@NotebookPen[16]@</button>
+     <div id="memo-pages" role="region" aria-label="引継ぎメモ" hidden>
+      <div class="memo-head"><strong>引継ぎメモ</strong><button id="close-memo" aria-label="閉じる">@X[14]@</button></div>
+      <div class="note-page"><div class="memo-source"></div><p></p></div>
+      <div class="note-footer"><button id="memo-task"></button><div><button id="prev-memo" aria-label="前のメモ">@ChevronLeft[13]@</button><span id="page-no"></span><button id="next-memo" aria-label="次のメモ">@ChevronRight[13]@</button></div></div>
+     </div>
+    </div>
+   </div>
+ </header>
+ <div class="day-board">
+  <div class="map-zone">
+   <svg class="connections" aria-hidden="true"><g class="drawn"></g><path class="draft" fill="none"/></svg>
+   <section class="source-window window-frame" aria-labelledby="source-title">
+    <div class="board-title">
+     <span class="window-mark">@ListChecks[17]@</span><h2 id="source-title">予定候補</h2>
+     <button class="add-work" aria-label="予定を追加">@Plus[16]@</button>
+    </div>
+    <div class="source-scroll"><div class="sources window-content" role="group" aria-labelledby="source-title"></div></div>
+   </section>
+   <section class="slot-window window-frame" aria-labelledby="slot-title">
+    <div class="board-title">
+     <span class="window-mark">@Clock3[16]@</span><h2 id="slot-title">時間帯</h2>
+     <button id="slot-add" aria-label="時間帯を追加">@Plus[16]@</button>
+    </div>
+    <div class="slot-scroll"><div class="periods window-content" role="group" aria-labelledby="slot-title"></div></div>
+   </section>
+  </div>
+ </div>
+ <span id="link-result" role="status" aria-live="polite"></span>
+ <dialog id="day-editor" aria-labelledby="editor-title"></dialog>
+</section>
+<div class="overview" hidden>
+  <header>
+    <div class="choose">
+      <button id="project" aria-expanded="false" aria-controls="projects" aria-haspopup="listbox">@FolderOpen[16]@<span></span>@ChevronDown[13]@</button>
+      <div id="projects" role="listbox" aria-label="目標を選択" hidden></div>
+    </div>
+    <div class="tree-tools"><div class="summary"></div>
+     <button id="new-phase" title="タスクを追加" aria-label="タスクを追加">@Plus[17]@</button>
+     <button id="open-trash" title="ゴミ箱" aria-label="ゴミ箱">@Trash2[15]@</button></div>
+  </header>
+  <section id="tree" aria-label="タスクツリー">
+    <div class="tree-fit">
+      <div class="tree-stage">
+        <svg id="links" aria-hidden="true"></svg>
+        <div class="trunk"></div><div class="columns"></div>
+      </div>
+    </div>
+    <div class="tree-foot">
+      <div class="legend"><span class="order-hint">@ArrowUp[14]@工程順</span><span><i class="dot done"></i>完了</span><span><i class="dot active"></i>進行中</span><span><i class="dot idle"></i>未着手</span></div>
+      <div class="scale"><button id="less" aria-label="縮小" title="縮小">@Minus[14]@</button><button title="等倍に戻す" id="size" aria-label="等倍に戻す">100%</button><button id="more" aria-label="拡大" title="拡大">@Plus[14]@</button><button id="fit" title="全体を表示" aria-label="全体を表示">@Scan[14]@</button></div>
+    </div>
+  </section>
+  <section id="history" aria-label="カレンダー" hidden>
+    <div class="history-fit">
+      <div class="history-view window-frame">
+        <div class="hist-head">
+          <div><button id="cal-jump" aria-label="日付を選択" aria-haspopup="dialog" aria-controls="due-calendar" title="日付を選択"><span class="window-mark">@CalendarRange[16]@</span><span id="period"></span>@ChevronDown[12]@</button><span id="log-count"></span></div>
+          <div class="record-steps">
+            <span class="cal-key"><i></i>予定<i></i>実績</span>
+            <button id="previous" aria-label="前の期間" title="前の期間">@ChevronLeft[15]@</button>
+            <button id="cal-today">今日</button>
+            <button id="next" aria-label="次の期間" title="次の期間">@ChevronRight[15]@</button>
+            <button id="cal-add" aria-label="選んだ日に予定を追加" title="予定を追加">@Plus[16]@</button>
+          </div>
+        </div>
+        <div class="timeline window-content">
+          <div id="lanes"></div>
+          <div id="plot">
+            <div id="axis"></div>
+            <svg id="forks" aria-hidden="true"></svg>
+            <div id="blocks"></div>
+            <div id="cursor"></div>
+          </div>
+          <div class="slider"><button id="date" aria-controls="cal-day" title="この日の予定と実績"></button><input type="range" min="0" step="0.05" max="23" value="20" id="scrub" aria-label="進捗を確認する日"></div>
+        </div>
+        <div id="cal-agenda">
+          <button class="logline" aria-controls="cal-day"></button>
+          <section id="cal-day" hidden>
+            <div class="cal-heading"><strong id="cal-date-label"></strong><button id="cal-close" title="閉じる" aria-label="日の詳細を閉じる">@X[14]@</button></div>
+            <form id="cal-compose" hidden>
+              <input id="cal-title" type="text" placeholder="予定の名前" aria-label="予定の名前" maxlength="100" autocomplete="off" required>
+              <select id="cal-parent" aria-label="追加先"></select>
+              <button class="cal-save" type="submit" aria-label="追加" title="追加">@Check[16]@</button>
+              <button id="cal-cancel" type="button" aria-label="追加をやめる">@X[14]@</button>
+            </form>
+            <div class="cal-lists"></div>
+          </section>
+        </div>
+        <div class="progress"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<dialog id="detail" aria-label="タスクの詳細"></dialog>
+<dialog id="due-calendar" class="window-frame" aria-label="期限を選択">
+  <div class="due-head">
+    <button id="due-prev" aria-label="前の月">@ChevronLeft[15]@</button>
+    <strong id="due-month" aria-live="polite"></strong>
+    <button id="due-next" aria-label="次の月">@ChevronRight[15]@</button>
+  </div>
+  <div role="grid" aria-labelledby="due-month" aria-multiselectable="true">
+    <div role="row" class="due-weekdays"></div>
+    <div role="rowgroup" id="due-days"></div>
+  </div>
+  <div class="due-foot">
+    <div id="due-interval" role="status"></div>
+    <button id="due-today" title="今日に移動">今日</button>
+    <button id="due-close" aria-label="カレンダーを閉じる" title="閉じる">@X[14]@</button>
+  </div>
+</dialog>
+<dialog id="shelf" class="window-frame" aria-labelledby="shelf-title"></dialog>
+<div id="save-status" role="status" hidden></div>
+</main>
+</div>
+`;
+
+const $ = (s) => document.querySelector(s),
+  all = (s) => Array.from(document.querySelectorAll(s));
+const overview = $('.overview'),
+  detail = $('#detail'),
+  choose = $('#project'),
+  menu = $('#projects');
+
+const nav = document.querySelector('nav');
+const items = [...nav.querySelectorAll('.item')];
+// The two undecided screens keep their positions but never hide the working view.
+nav.addEventListener(
+  'click',
+  (event) => {
+    if (event.target.closest('[aria-disabled="true"]')) event.stopPropagation();
+  },
+  true,
+);
+function select(button) {
+  for (const item of items) item.removeAttribute('aria-current');
+  button.setAttribute('aria-current', 'page');
+  document.title = button.getAttribute('aria-label');
+}
+items.forEach((item, i) => {
+  item.addEventListener('click', () => {
+    item.classList.add('quiet');
+    select(item);
+  });
+  for (const event of ['pointerleave', 'blur'])
+    item.addEventListener(event, () => item.classList.remove('quiet'));
+  item.addEventListener('keydown', (event) => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === 'Escape') item.classList.add('quiet');
+    const index = {
+      ArrowRight: (i + 1) % items.length,
+      ArrowLeft: (i + items.length - 1) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key];
+    if (typeof index !== 'number') return;
+    event.preventDefault();
+    items[index].focus();
+  });
+});
+
+export { $, all, choose, detail, items, menu, overview };
