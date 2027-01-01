@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
     { key: personalKey, data });
   await page.goto('/');
   await seed.dispose();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
 });
 
 async function expectBlankChild(page: Page) {
@@ -62,7 +62,7 @@ test('詳細と右パネルの＋で同じ子タスクの下に追加し、元�
   await expect(nameField(page)).toBeHidden();
 
   await page.reload();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
   await button(page, 'ログイン画面の子タスクを開く（1件）').click();
   await button(page, 'ログイン画面に子タスクを追加').click();
   await expectBlankChild(page);
@@ -123,7 +123,7 @@ test('以前の作業内容とメモを一つの欄で編集し、再読み込�
   }, personalKey);
   const openAction = async () => {
     await page.reload();
-    await button(page, '全体図').click();
+    await button(page, 'ノード').click();
     await page.getByRole('button', { name: /^ログイン画面、進行中/ }).click();
   };
   await openAction();

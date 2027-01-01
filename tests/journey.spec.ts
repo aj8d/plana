@@ -249,7 +249,7 @@ test('以前のブックマークからも同じ入口を開き、検索条件�
   await expect(field(page, '目標と今の状況')).toBeVisible();
 });
 
-test('以前のセットアップで確定した工程と現在地も、再入力せずに今日の予定と全体図へ渡せる', async ({ page }) => {
+test('以前のセットアップで確定した工程と現在地も、再入力せずに今日の予定とノードへ渡せる', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'LanguageModel', { value: {
       availability: async () => 'available',
@@ -269,8 +269,8 @@ test('以前のセットアップで確定した工程と現在地も、再入�
   await button(page, 'この予定で始める').click();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('group', { name: '予定候補' })).toContainText('コーディング');
-  await button(page, '全体図').click();
-  const tree = page.getByRole('region', { name: 'タスクツリー' });
+  await button(page, 'ノード').click();
+  const tree = page.getByRole('region', { name: 'ノード' });
   await expect(tree.getByRole('button', { name: /^設計書、未着手/ })).toBeVisible();
   await expect(tree.getByRole('button', { name: /^コーディング、進行中/ })).toBeVisible();
   await expect(tree.getByRole('button', { name: /^テスト、未着手/ })).toBeVisible();

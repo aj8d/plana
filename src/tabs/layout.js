@@ -4,7 +4,7 @@ document.getElementById('root').innerHTML = `
   <nav aria-label="メイン">
     <button type="button" class="item" aria-label="ホーム" aria-disabled="true">@House[17]@</button>
     <button type="button" class="item" aria-label="今日の予定" aria-current="page">@ListTodo[17]@</button>
-    <button type="button" class="item" aria-label="全体図">@Waypoints[17]@</button>
+    <button type="button" class="item" aria-label="ノード">@Waypoints[17]@</button>
     <button type="button" class="item" aria-label="カレンダー">@CalendarDays[17]@</button>
     <button type="button" class="item" aria-label="設定" aria-disabled="true">@Settings2[17]@</button>
   </nav>
@@ -56,7 +56,7 @@ document.getElementById('root').innerHTML = `
      <button id="open-done" aria-label="完了タスク一覧" aria-haspopup="dialog">@ListChecks[17]@</button>
      <button id="open-trash" aria-label="ゴミ箱" aria-haspopup="dialog">@Trash2[15]@</button></div>
   </header>
-  <section id="tree" aria-label="タスクツリー">
+  <section id="tree" aria-label="ノード">
     <div class="tree-fit">
       <div class="tree-stage">
         <svg id="links" aria-hidden="true"></svg>

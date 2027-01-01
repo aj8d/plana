@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
     { key: personalKey, data });
   await page.goto('/');
   await seed.dispose();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
   await implementation(page).click();
 });
 
@@ -43,7 +43,7 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   await expect(custom(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#parent-meter')).toContainText('40.0%');
   await page.reload();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
   await implementation(page).click();
   await expect(custom(page)).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
@@ -60,7 +60,7 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   await button(page, '設定を保存').click();
   await expect(options).toHaveCount(3);
   await page.reload();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
   await implementation(page).click();
   await expect(page.locator('#weight-readout')).toContainText('集中 75%');
   await expect(page.locator('#parent-meter')).toContainText('40.0%');

@@ -332,7 +332,7 @@ function renderPair(src, move) {
   const stackY = $('.branch-left')?.dataset.parent === src.parent.id ? $('.branch-stack').scrollTop : 0;
   $('.trunk').innerHTML =
     '<div class="depth-bar"><button id="branch-back" title="一つ上に戻る (Esc)" aria-label="一つ上に戻る">@ArrowLeft[15]@</button>' +
-    '<button id="branch-home" title="全体図に戻る" aria-label="全体図に戻る">@Network[14]@<span>' +
+    '<button id="branch-home" title="ノードに戻る" aria-label="ノードに戻る">@Network[14]@<span>' +
     html(model.root.title) +
     '</span></button>' +
     crumbs

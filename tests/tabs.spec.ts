@@ -15,7 +15,7 @@ const oldData = {
   'plana.tabs.days.1': JSON.stringify({ day: '2027-01-05', entries: { '2027-01-05': [] } }),
 };
 
-test('卒制を登録し、今日の予定・全体図・カレンダーから同じ作業と報告を開く', async ({ page }) => {
+test('卒制を登録し、今日の予定・ノード・カレンダーから同じ作業と報告を開く', async ({ page }) => {
   test.setTimeout(60000);
   const input = '卒制でPlanaを作る。設計書、コーディング、発表準備の順で、今はコーディング中。';
   const goal = '卒業制作でPlanaを実演する';
@@ -82,8 +82,8 @@ test('卒制を登録し、今日の予定・全体図・カレンダーから�
   await expect(page.locator('body')).not.toContainText(/旧版の午前|写真展|送信処理をつなぐ/);
 
   const detail = page.getByRole('dialog', { name: 'タスクの詳細' });
-  await tab('全体図').click();
-  const tree = page.getByRole('region', { name: 'タスクツリー' });
+  await tab('ノード').click();
+  const tree = page.getByRole('region', { name: 'ノード' });
   await expect(tree).toContainText(goal);
   await expect(tree.getByRole('button', { name: /^設計書、未着手/ })).toBeVisible();
   await expect(tree.getByRole('button', { name: /^テスト、未着手/ })).toBeVisible();
@@ -143,7 +143,7 @@ test('日本語のモデルが使えないときはサンプルを作成せず�
   expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toBeNull();
 });
 
-test('時間帯名を変えた後も全体図から別の目標を登録し、前の予定と一緒に使える', async ({ page }) => {
+test('時間帯名を変えた後もノードから別の目標を登録し、前の予定と一緒に使える', async ({ page }) => {
   await page.addInitScript(() => {
     const session = {
       destroy() {},
@@ -167,7 +167,7 @@ test('時間帯名を変えた後も全体図から別の目標を登録し、�
     await button('今日の作業を決める').click();
     await page.getByRole('radio', { name: group }).check();
     await button('この予定で始める').click();
-    await expect(button('全体図')).toBeVisible();
+    await expect(button('ノード')).toBeVisible();
   }
   await page.goto('/');
   await expect(field('目標と今の状況')).toBeEmpty();
@@ -176,17 +176,17 @@ test('時間帯名を変えた後も全体図から別の目標を登録し、�
   await button('午前を編集').click();
   await field('時間帯の名前').fill('授業前');
   await button('保存').click();
-  await button('全体図').click();
+  await button('ノード').click();
   await button('卒制を提出する').click();
   await page.getByRole('option', { name: '目標を追加' }).click();
   await register('発表会を開く。今は会場を予約するところ。', '授業前');
   const group = page.getByRole('region', { name: '授業前' });
   await expect(group).toContainText('実装する');
   await expect(group).toContainText('会場を予約する');
-  await button('全体図').click();
+  await button('ノード').click();
   await button('発表会を開く').click();
   await page.getByRole('option', { name: '卒制を提出する' }).click();
-  await expect(page.getByRole('region', { name: 'タスクツリー' })).toContainText('実装する');
+  await expect(page.getByRole('region', { name: 'ノード' })).toContainText('実装する');
 });
 
 test('保存内容を読み取れない場合はセットアップで上書きしない', async ({ page }) => {

@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   const script = await page.addInitScript(({ key, seed }) => localStorage.setItem(key, seed), { key: personalKey, seed });
   await page.goto('/');
   await script.dispose();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
 });
 
 test('完了タスク一覧から検索して詳細を開き、未完了に戻すと今日の配置も戻る', async ({ page }) => {
@@ -59,7 +59,7 @@ async function trashPhase(page: Page) {
   await expect(detail).toBeHidden();
   await page.reload();
   await expect(page.getByRole('region', { name: '午後' })).not.toContainText(action);
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
   await button(page, 'ゴミ箱').click();
   return page.getByRole('dialog', { name: /ゴミ箱/ });
 }
@@ -91,7 +91,7 @@ test('完全削除は確認をキャンセルでき、確定すると時間帯�
   await button(page, '2件を削除').click();
   await expect(shelf).toContainText('ゴミ箱は空です');
   await page.reload();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
   const after = await saved(page);
   expect(after.tasks.map(t => t.title)).toEqual([goal, '設計', '検証']);
   expect(after.tasks.find(t => t.title === '検証')?.before).toEqual([]);

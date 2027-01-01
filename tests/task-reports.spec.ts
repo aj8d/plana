@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
   const setup = await page.addInitScript(({ key, seed }) => localStorage.setItem(key, seed), { key: personalKey, seed });
   await page.goto('/');
   await setup.dispose();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
 });
 
 test('変換確定と改行では送信せず、同じ分の報告も送信順と件数を保つ', async ({ page }) => {
@@ -54,7 +54,7 @@ test('変換確定と改行では送信せず、同じ分の報告も送信順�
   await expect(badge(page, 4)).toContainText('4');
 
   await page.reload();
-  await button(page, '全体図').click();
+  await button(page, 'ノード').click();
   await task(page, parent).click();
   await badge(page, 4).click();
   await expect(panel(page)).toContainText(/設計書を確認した.*フォームを置いた.*入力欄を接続した\s*次はボタン.*送信処理を確認した/s);

@@ -405,7 +405,7 @@ const calendar = (() => {
       '</dl>' +
       (task && !task.bin ? '<button class="open-report-detail">タスク詳細@ChevronRight[14]@</button>' : '') +
       (task && !task.bin && task.pi >= 0
-        ? '<button class="switch">タスクツリーで見る@ArrowRight[14]@</button>'
+        ? '<button class="switch">ノードで見る@ArrowRight[14]@</button>'
         : '');
     detail.querySelector('.close').onclick = () => detail.close();
     const open = detail.querySelector('.open-report-detail');
