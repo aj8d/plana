@@ -1,6 +1,5 @@
 import { $, detail, overview } from './layout.js';
 import { deadlineLabel } from './dates.js';
-import { projects, states } from './projects.js';
 import {
   childrenOf,
   data,
@@ -13,6 +12,8 @@ import {
   notifyDay,
   palette,
   projectName,
+  projects,
+  states,
   reaches,
   rootTask,
   stash,
@@ -242,7 +243,7 @@ function renderEditor(t) {
   detail.innerHTML =
     '<div class="detail-head">' +
     heading +
-    '<input id="todo-title" maxlength="100" aria-label="' +
+    '<input id="todo-title" maxlength="160" aria-label="' +
     (goal ? '目標名' : 'タスク名') +
     '" value="' +
     html(t.title) +

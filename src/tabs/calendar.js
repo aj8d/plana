@@ -1,6 +1,5 @@
 import { $, all, detail, items, overview } from './layout.js';
 import { dateValue, deadlineLabel, localToday, plusDays, shortDate, weekdayIndex } from './dates.js';
-import { projects, states, tones } from './projects.js';
 import {
   data,
   entry,
@@ -8,8 +7,11 @@ import {
   makeTask,
   materialize,
   notifyDay,
+  projects,
   rootTask,
+  states,
   taskReports,
+  tones,
 } from './tasks.js';
 import { dueCalendar, jumpCalendar, positionCalendar, weekdays } from './range.js';
 import { ed, openEditor } from './editor.js';

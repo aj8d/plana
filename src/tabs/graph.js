@@ -1,7 +1,6 @@
 import { $, all, choose, detail, items, menu, overview } from './layout.js';
 import { deadlineLabel } from './dates.js';
-import { duration, projects, states, tones } from './projects.js';
-import { html, materialize } from './tasks.js';
+import { html, materialize, projects, states, tones } from './tasks.js';
 import { inFlight, playShift, prepareShift, stopShift } from './slide.js';
 import { positionCalendar } from './range.js';
 import { openEditor, openShelf, quickToggle, shelf } from './editor.js';
@@ -24,30 +23,22 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const shade = (n) => tones[n.lane] || tones[1 + ((n.lane - 1) % 3)];
 const tone = (n) => '--tone:' + shade(n);
 const dot = (s) => '<i class="dot ' + s + '" aria-hidden="true"></i>';
-const doneAt = (n, t) => (n.rec ? n.done : !!(n.done && n.last && n.last.e <= t));
-const statusAt = (n, t) =>
-  n.rec ? n.state : doneAt(n, t) ? 'done' : n.events.some((e) => e.s <= t) ? 'active' : 'idle';
-const count = (n, t = duration) => n.children.filter((c) => doneAt(c, t)).length;
-function pct(n, t = duration) {
+function pct(n) {
   let all = 0,
     done = 0;
   n.children.forEach((c) => {
     all += c.weight;
-    if (doneAt(c, t)) done += c.weight;
+    if (c.done) done += c.weight;
   });
   return (all ? (done / all) * 100 : 0).toFixed(1) + '%';
 }
-const meter = (n, t) => '<span class="meter"><span style="width:' + pct(n, t) + '"></span></span>';
-const phaseIcons = [
-  ['@Flag[16]@', '@FilePenLine[16]@', '@CodeXml[16]@', '@FlaskConical[16]@'],
-  ['@Flag[16]@', '@Camera[16]@', '@Images[16]@', '@PanelsTopLeft[16]@'],
-];
+const meter = (n) => '<span class="meter"><span style="width:' + pct(n) + '"></span></span>';
 function mark(n) {
-  const icon = phaseIcons[projects.indexOf(project)][n.lane] || '@Layers[16]@';
+  const icon = n.depth ? '@Layers[16]@' : '@Flag[16]@';
   return '<span aria-hidden="true" class="mark window-mark">' + icon + '</span>';
 }
 const activeNode = () =>
-  model.nodes.find((n) => n.depth >= 2 && n.active && !n.done) ||
+  model.nodes.find((n) => n.depth && n.active && !n.done) ||
   model.nodes.find((n) => n.depth && !n.children.length && !n.done);
 // Keep the full model for edits, weights and reporting. Only visible rows are mounted.
 let branchId = null,
@@ -160,15 +151,14 @@ function revealNode(n) {
 }
 
 function summary() {
-  const leaves = model.nodes.filter((n) => n.depth && !n.children.length),
-    t = duration;
-  const total = leaves.filter((n) => doneAt(n, t)).length;
+  const leaves = model.nodes.filter((n) => n.depth && !n.children.length);
+  const total = leaves.filter((n) => n.done).length;
   const completion = dot('done') + '完了 <b>' + total + ' / ' + leaves.length + '</b>';
   const content =
     '<span>' +
     dot('active') +
     '進行中 <b>' +
-    leaves.filter((n) => statusAt(n, t) === 'active').length +
+    leaves.filter((n) => n.state === 'active').length +
     '</b></span>' +
     (mode
       ? '<span>' + completion + '</span>'
@@ -251,7 +241,7 @@ function nodeHTML(n) {
       tag +
       ending +
       '</span>';
-    const note = n.memo || n.reports?.filter((r) => !r.sample).at(-1)?.text || n.note?.split('。')[1] || '';
+    const note = n.memo || n.reports?.at(-1)?.text || '';
     if (current && note) text += '<span class="sub">@NotebookPen[13]@<span>' + html(note) + '</span></span>';
   }
   const left = !top && branchNode()?.parent === n.parent;
@@ -915,7 +905,8 @@ function renderProjectMenu() {
   const current = mode ? calendarScope : projects.indexOf(project);
   const options = projects.map((p, i) => ({ i, label: p.name }));
   if (mode) options.unshift({ i: -1, label: 'すべての目標' });
-  choose.querySelector('span').textContent = options.find((v) => v.i === current).label;
+  choose.title = options.find((v) => v.i === current).label;
+  choose.querySelector('span').textContent = choose.title;
   menu.innerHTML = options
     .map(
       ({ i, label }) =>
@@ -1006,6 +997,7 @@ new ResizeObserver(() => {
   position();
 }).observe($('main'));
 function rebuildTree(wanted, follow = false) {
+  renderProjectMenu();
   if (mode) return;
   model = materialize(projects.indexOf(project));
   selected = byId(wanted || selected?.id) || activeNode() || model.root;
@@ -1024,7 +1016,7 @@ function rebuildTree(wanted, follow = false) {
   setZoom(zoom);
   summary();
 }
-loadProject(0);
+loadProject(projects.length - 1);
 
 export {
   branchId,
@@ -1039,7 +1031,6 @@ export {
   mode,
   model,
   pathFor,
-  phaseIcons,
   position,
   project,
   rebuildTree,

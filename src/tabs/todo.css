@@ -120,7 +120,9 @@
 .saved-label span,.saved-label small{max-width:100%}
 .saved-label small{font-size:10.5px;color:#818b98}
 .restore-task{padding:5px 8px;color:var(--main);gap:6px;font-size:11.5px}
-#save-status{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);font-size:11.5px;padding:7px 14px;background:#f4f6fa;border-radius:8px;color:#526486;pointer-events:none}
+#sync-warning{top:60px;z-index:6}
+#save-status{bottom:10px}
+#sync-warning,#save-status{position:fixed;left:50%;transform:translateX(-50%);font-size:11.5px;padding:7px 14px;background:#f4f6fa;border-radius:8px;color:#526486;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
  #detail.editing[open],#shelf[open]{animation:float-note .19s cubic-bezier(.15,.8,.24,1.26)}
  @keyframes float-note{from{opacity:0;transform:translateY(4px) scale(.987)}to{opacity:1;transform:none}}

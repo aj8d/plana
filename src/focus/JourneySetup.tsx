@@ -15,7 +15,7 @@ import type { Goal } from './types';
 import './journey.css';
 
 type Props = {
-  goals: Goal[]; today: string; time: string; initialPlan?: Plan; warning: string;
+  goals: Pick<Goal, 'title'>[]; today: string; time: string; initialPlan?: Plan; warning: string;
   cancel?: () => void;
   start: (plan: FirstDay) => void;
 };

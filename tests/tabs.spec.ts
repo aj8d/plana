@@ -2,36 +2,105 @@ import { expect, test } from '@playwright/test';
 
 test.use({ timezoneId: 'Asia/Tokyo' });
 
-test('全体図で追加した作業報告を、再読み込み後に今日の予定とカレンダーから読める', async ({ page }) => {
-  const personal = JSON.stringify({ goals: [{ id: 'grad', title: '保存済みの卒業制作' }] });
-  const seed = await page.addInitScript(value => localStorage.setItem('plana.focus.v1.personal', value), personal);
+const personalKey = 'plana.tabs.personal.1';
+const oldData = {
+  'plana.focus.v1.personal': JSON.stringify({ goals: [], tasks: [], reports: [], activeGoalId: null, currentId: null }),
+  'plana.tabs.todo.1': JSON.stringify({
+    tasks: [{ key: 'g0-root', title: 'Planaを完成させる' }, { key: 'g1-root', title: '写真展を開く' }],
+    levels: [{}, {}, {}], serial: 1,
+  }),
+  'plana.tabs.day.1': JSON.stringify([
+    { id: 'am', name: '旧版の午前', sky: 'rise', start: '09:00', end: '12:00', ids: ['send'] },
+  ]),
+  'plana.tabs.days.1': JSON.stringify({ day: '2027-01-05', entries: { '2027-01-05': [] } }),
+};
+
+test('卒制を登録し、今日の予定・全体図・カレンダーから同じ作業と報告を開く', async ({ page }) => {
+  test.setTimeout(60000);
+  const input = '卒制でPlanaを作る。設計書、コーディング、発表準備の順で、今はコーディング中。';
+  const goal = '卒業制作でPlanaを実演する';
+  const action = '入力欄と送信ボタンをつなぐ';
+  const target = '入力した値を送信処理で確認する';
+  const report = '送信ボタンで値を取得できた。次は空欄を試す。';
+  const seed = await page.addInitScript(data => {
+    for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
+  }, oldData);
+  // Keep the browser model deterministic. Use the real setup, storage and board.
+  await page.addInitScript(input => {
+    const session = {
+      destroy() {},
+      async clone() { return session; },
+      async prompt(raw: string, { responseConstraint }: { responseConstraint: { required: string[] } }) {
+        const keys = responseConstraint.required;
+        if (keys.includes('steps') && raw.includes(input)) return JSON.stringify({
+          goal: 'Planaを作る', steps: ['設計書', 'コーディング', '発表準備'], current: 'コーディング',
+        });
+        if (keys.includes('proposals')) return JSON.stringify({
+          proposals: [{ gap: 1, title: 'テスト', reason: '発表前に動作を確かめるため。' }],
+        });
+        throw new Error('Unexpected prompt');
+      },
+    };
+    Object.defineProperty(window, 'LanguageModel', { value: {
+      availability: async () => 'available', create: async () => session,
+    } });
+  }, input);
   await page.clock.setFixedTime(new Date('2027-01-05T10:00:00+09:00'));
   await page.goto('/');
   await seed.dispose();
 
+  const field = (name: string) => page.getByRole('textbox', { name, exact: true });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await field('目標と今の状況').fill(input);
+  await button('ロードマップを作る').click();
+  await field('目標名').fill(goal);
+  await expect(page.getByRole('radio', { name: 'コーディングを現在地にする' })).toBeChecked();
+  await button('テストを追加').click();
+  await button('今日の作業を決める').click();
+  await expect(field('今日の作業')).toHaveValue('コーディング');
+  await field('今日の作業').fill(action);
+  await field('今日の到達点').fill(target);
+  await page.getByRole('radio', { name: '午後' }).check();
+  expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toBeNull();
+  await button('この予定で始める').click();
+
   const nav = page.getByRole('navigation', { name: 'メイン' });
   const tab = (name: string) => nav.getByRole('button', { name, exact: true });
+  await expect(tab('今日の予定')).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL('/');
   await expect(nav.getByRole('button')).toHaveCount(5);
   await expect(tab('報告履歴')).toHaveCount(0);
   await expect(tab('ホーム')).toBeDisabled();
   await expect(tab('設定')).toBeDisabled();
   await tab('ホーム').press('Enter');
   await expect(tab('今日の予定')).toHaveAttribute('aria-current', 'page');
+  const candidates = page.getByRole('group', { name: '予定候補' });
+  const afternoon = page.getByRole('region', { name: '午後' });
+  const scheduledAction = candidates.getByRole('button', { name: action + '、' + goal + '、午後', exact: true });
+  await expect(scheduledAction).toBeVisible();
+  await expect(afternoon).toContainText(action);
+  await expect(page.locator('body')).not.toContainText(/旧版の午前|写真展|送信処理をつなぐ/);
 
-  const report = '送信ボタンで値を取得できた。次は空欄を試す。';
   const detail = page.getByRole('dialog', { name: 'タスクの詳細' });
   await tab('全体図').click();
-  await page.getByRole('button', { name: /^送信処理をつなぐ、/ }).click();
-  await detail.getByRole('button', { name: '作業報告を追加' }).click();
-  await detail.getByRole('textbox', { name: '作業報告の本文' }).fill(report);
-  await detail.getByRole('button', { name: '報告を保存' }).click();
+  const tree = page.getByRole('region', { name: 'タスクツリー' });
+  await expect(tree).toContainText(goal);
+  await expect(tree.getByRole('button', { name: /^設計書、未着手/ })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /^テスト、未着手/ })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /^発表準備、未着手/ })).toBeVisible();
+  await tree.getByRole('button', { name: action + '、進行中' }).click();
+  await expect(detail.getByRole('button', { name: 'コーディング', exact: true })).toBeVisible();
+  await expect(field('作業内容')).toHaveValue(target);
+  await button('作業報告を追加').click();
+  await field('作業報告の本文').fill(report);
+  await button('報告を保存').click();
   await expect(detail.getByRole('listitem').first()).toContainText(report);
   await detail.getByRole('button', { name: '閉じる' }).click();
 
   await page.reload();
-  const candidates = page.getByRole('group', { name: '予定候補' });
-  await candidates.getByRole('button', { name: /^送信処理をつなぐ、/ }).press('F2');
-  await detail.getByRole('button', { name: '過去の報告を開く' }).click();
+  await expect(afternoon).toContainText(action);
+  await scheduledAction.press('F2');
+  await button('過去の報告を開く').click();
   await expect(detail.getByRole('list', { name: 'このタスクの報告' })).toContainText(report);
   await page.keyboard.press('Escape');
 
@@ -40,7 +109,30 @@ test('全体図で追加した作業報告を、再読み込み後に今日の�
   await slider.press('ArrowLeft');
   await expect(slider).toHaveAttribute('aria-valuetext', /1月4日/);
   await page.getByRole('button', { name: /2027年1月5日/ }).click();
-  await page.getByRole('button', { name: /送信処理をつなぐ\s*作業記録/ }).click();
+  const agenda = page.getByRole('button').filter({ hasText: action });
+  await expect(agenda.filter({ hasText: '午後' })).toBeVisible();
+  await agenda.filter({ hasText: '作業記録' }).click();
   await expect(detail).toContainText(report);
-  expect(await page.evaluate(() => localStorage.getItem('plana.focus.v1.personal'))).toBe(personal);
+
+  await page.clock.setFixedTime(new Date('2027-01-06T09:30:00+09:00'));
+  await page.reload();
+  await expect(afternoon).not.toContainText(action);
+  await expect(candidates).toContainText(action);
+  await button('引継ぎメモ').click();
+  await expect(page.getByRole('region', { name: '引継ぎメモ' })).toContainText(/送信ボタンで値を取得できた。\s*次は空欄を試す。/);
+  await tab('カレンダー').click();
+  await page.getByRole('button', { name: /2027年1月5日/ }).click();
+  await expect(agenda.filter({ hasText: '午後' })).toBeVisible();
+  expect(await page.evaluate(keys => Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])),
+    Object.keys(oldData))).toEqual(oldData);
+});
+
+test('日本語のモデルが使えないときはサンプルを作成せず、初回の準備で待つ', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'LanguageModel', {
+    value: { availability: async () => 'unavailable' },
+  }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'この環境では開始できません' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '予定候補' })).toHaveCount(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toBeNull();
 });

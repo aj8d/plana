@@ -1,9 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
 import './styles.css';
 import type { Plan } from './roadmap/plan';
 
+const App = React.lazy(() => import('./App'));
 const InteractionPrototype = React.lazy(() => import('./InteractionPrototype'));
 
 const GoalWorkspaceHome = React.lazy(() => import('./GoalWorkspaceHome'));
@@ -12,6 +12,7 @@ const PlanningHome = React.lazy(() => import('./PlanningHome'));
 const RoadmapSetup = React.lazy(() => import('./roadmap/RoadmapSetup'));
 const NanoCheck = React.lazy(() => import('./roadmap/NanoCheck'));
 const FocusHome = React.lazy(() => import('./focus/FocusHome'));
+const Setup = React.lazy(() => import('./tabs/Setup'));
 // Keep a completed roadmap in memory while changing entry points. The address
 // is also where the user returns after the first day's work.
 function RoadmapEntry() {
@@ -32,7 +33,9 @@ function JourneyHome() {
   return <FocusHome journey/>;
 }
 
-const Workspace = route === '/prototype/goal-workspace' ? GoalWorkspaceHome
+const Workspace = route === '' ? Setup
+  : route === '/experiments' ? App
+  : route === '/prototype/goal-workspace' ? GoalWorkspaceHome
   : route === '/interaction' ? InteractionPrototype
   : route === '/prototype/focus-home' ? FocusHome
   : route === '/prototype/ai-roadmap-setup' ? RoadmapEntry
@@ -42,5 +45,9 @@ const Workspace = route === '/prototype/goal-workspace' ? GoalWorkspaceHome
   : JourneyHome;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>{route === '/experiments' ? <App /> : <React.Suspense fallback={<p role="status">ワークスペースを開いています…</p>}><Workspace /></React.Suspense>}</React.StrictMode>,
+  <React.StrictMode>
+    <React.Suspense fallback={<p role="status">ワークスペースを開いています…</p>}>
+      <Workspace/>
+    </React.Suspense>
+  </React.StrictMode>,
 );

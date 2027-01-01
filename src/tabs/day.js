@@ -1,6 +1,6 @@
 import { $, all, items } from './layout.js';
-import { dateValue, localToday, plusDays } from './dates.js';
-import { data, entry, isGoal, projectName, stash, todoAddPersonal, todoDayRows } from './tasks.js';
+import { dateValue, localToday } from './dates.js';
+import { changeDay, data, entry, stash, tones, todoAddPersonal, todoDayRows } from './tasks.js';
 import { openEditor } from './editor.js';
 
 function todoOpenDay(key, button) {
@@ -25,61 +25,13 @@ function todoOpenDay(key, button) {
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;');
-  const icons = new Map([
-    ['send', '@Send[16]@'],
-    ['demo', '@Presentation[16]@'],
-    ['team', '@UsersRound[16]@'],
-    ['error', '@CodeXml[16]@'],
-    ['print', '@Images[16]@'],
-    ['walk', '@Footprints[16]@'],
-  ]);
-  const colors = new Map([
-    ['卒業制作', '#5478b2'],
-    ['写真展', '#9072bf'],
-    ['自由時間', '#438c79'],
-  ]);
   const work = Object.create(null);
   let memos = [];
-  // One task can belong to several time slots. Only its ID is stored in each slot.
-  const storageKey = 'plana.tabs.day.1';
   const skies = ['rise', 'blue', 'moon', 'dusk', 'leaf'];
-  function readSlots() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (!Array.isArray(saved)) return;
-      const seen = new Set();
-      for (const g of saved) {
-        if (
-          typeof g.id !== 'string' ||
-          !/^(am|pm|night|new\d+)$/.test(g.id) ||
-          seen.has(g.id) ||
-          typeof g.name !== 'string' ||
-          !g.name.trim() ||
-          !skies.includes(g.sky) ||
-          ![g.start, g.end].every((t) => typeof t === 'string' && /^([0-2]\d:[0-5]\d)?$/.test(t)) ||
-          !Array.isArray(g.ids) ||
-          !g.ids.every((id) => typeof id === 'string')
-        )
-          return;
-        seen.add(g.id);
-        g.ids = [...new Set(g.ids)];
-      }
-      return saved;
-    } catch {} // Private or embedded previews can deny storage.
-  }
+  const { groups, journal } = data;
   function saveSlots() {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(groups));
-    } catch {
-      notify('この画面を開いている間だけ変更を保持します。');
-    }
-    recordToday();
+    if (!stash()) notify('この画面を開いている間だけ変更を保持します。');
   }
-  const groups = readSlots() ?? [
-    { id: 'am', name: '午前', sky: 'rise', start: '09:00', end: '12:00', ids: ['send', 'demo'] },
-    { id: 'pm', name: '午後', sky: 'blue', start: '13:00', end: '17:00', ids: ['demo', 'team'] },
-    { id: 'night', name: '夜', sky: 'moon', start: '19:00', end: '22:00', ids: ['walk'] },
-  ];
   let serial = 3,
     page = 0,
     drag = null,
@@ -95,52 +47,6 @@ function todoOpenDay(key, button) {
   const notify = (s) => {
     $('#link-result').textContent = s;
   };
-  // Keep a date-stamped copy of what was planned and done. The live board
-  // keeps its original storage format so existing slots and task IDs survive.
-  const daysKey = 'plana.tabs.days.1';
-  function readDays() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(daysKey));
-      if (saved?.day && saved.entries && Array.isArray(saved.entries[saved.day])) return saved;
-    } catch {}
-    const day = localToday();
-    return { day, entries: {}, memoDate: plusDays(day, -1) };
-  }
-  const journal = readDays();
-  function recordToday() {
-    const date = journal.day;
-    const byKey = new Map(data.tasks.map((t) => [t.key, t]));
-    const rows = new Map();
-    function append(t, slot = '') {
-      const { key, title, pi } = t;
-      const done = !!t.done && t.doneOn === date;
-      const planned = !!slot || t.plannedOn === date;
-      if (!planned && !done) return;
-      const row = rows.get(key);
-      if (row) {
-        if (slot) row.slot += '・' + slot;
-        return;
-      }
-      rows.set(key, { key, title, pi, project: projectName(t), slot, planned, done });
-    }
-    for (const g of groups) {
-      for (const key of g.ids) {
-        const t = byKey.get(key);
-        if (t?.day && !t.bin) append(t, g.name);
-      }
-    }
-    for (const t of data.tasks) {
-      if (!isGoal(t) && !t.bin && !rows.has(t.key)) append(t);
-    }
-    const snapshot = Array.from(rows.values());
-    if (JSON.stringify(journal.entries[date]) === JSON.stringify(snapshot)) return;
-    journal.entries[date] = snapshot;
-    try {
-      localStorage.setItem(daysKey, JSON.stringify(journal));
-    } catch {
-      notify('日別記録をこの画面でのみ保持しています。');
-    }
-  }
   function displayDay() {
     const date = dateValue(journal.day);
     $('.day-date b').textContent = date.getUTCMonth() + 1 + '月' + date.getUTCDate() + '日';
@@ -148,24 +54,10 @@ function todoOpenDay(key, button) {
   }
   function checkDay() {
     const date = localToday();
-    if (date === journal.day) return false;
-    journal.day = date;
+    if (!changeDay(data, date)) return false;
     drop(null, true);
     picked = null;
-    for (const g of groups) {
-      g.ids = [];
-      paint(g);
-    }
-    // Pin a future calendar task once, on rollover. Reopening or editing the
-    // board later the same day must respect a manual unpin.
-    let added = false;
-    for (const t of data.tasks) {
-      if (t.plannedOn === date && !t.day && !t.done && !t.bin) {
-        t.day = true;
-        added = true;
-      }
-    }
-    if (added && !stash()) notify('この画面を開いている間だけ変更を保持します。');
+    for (const g of groups) paint(g);
     saveSlots();
     displayDay();
     syncTasks();
@@ -396,10 +288,10 @@ function todoOpenDay(key, button) {
       delete work[id];
       changes.add(id);
     }
-    rows.forEach(({ key: id, title, project }, index) => {
+    rows.forEach(({ key: id, title, project, pi }, index) => {
       if (work[id]?.[0] === title && work[id]?.[1] === project) return;
-      const color = colors.get(project) || '#5e809e',
-        icon = icons.get(id) || '@Notebook[16]@';
+      const color = tones[pi % tones.length] || '#5e809e',
+        icon = pi < 0 ? '@Notebook[16]@' : '@ListTodo[16]@';
       if (!work[id]) addSource(id, index);
       work[id] = [title, project, color, icon];
       const b = src(id);
@@ -833,7 +725,7 @@ function todoOpenDay(key, button) {
       return;
     }
     const { id, note } = memos[page];
-    const date = dateValue(memos[page].date || journal.memoDate);
+    const date = dateValue(memos[page].date);
     $('.memo-source').textContent = date.getUTCMonth() + 1 + '月' + date.getUTCDate() + '日　' + work[id][1];
     $('.note-page p').textContent = note.replace('。', '。\n');
     $('#memo-task').innerHTML = '<span>' + esc(work[id][0]) + '</span>' + '@ArrowUpRight[12]@';
@@ -897,13 +789,7 @@ function todoOpenDay(key, button) {
   }
   emptySlot();
   syncTasks();
-  if (!checkDay()) {
-    displayDay();
-    recordToday();
-  }
-  window.addEventListener('tasks-saved', () => {
-    if (!checkDay()) recordToday();
-  });
+  if (!checkDay()) displayDay();
   window.addEventListener('focus', checkDay);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkDay();

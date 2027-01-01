@@ -126,6 +126,7 @@ document.getElementById('root').innerHTML = `
   </div>
 </dialog>
 <dialog id="shelf" class="window-frame" aria-labelledby="shelf-title"></dialog>
+<div id="sync-warning" role="alert" hidden></div>
 <div id="save-status" role="status" hidden></div>
 </main>
 </div>

@@ -1,6 +1,10 @@
-// These prototypes have different global styles and storage. Only mount one.
 if (location.pathname === '/') {
-  import('./tabs/index.js');
+  const { planner } = await import('./tabs/session.ts');
+  if (planner?.data && !new URLSearchParams(location.search).has('setup')) {
+    await import('./tabs/index.js');
+  } else {
+    await import('./main.tsx');
+  }
 } else {
-  import('./main.tsx');
+  await import('./main.tsx');
 }
