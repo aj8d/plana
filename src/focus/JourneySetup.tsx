@@ -33,9 +33,21 @@ function Roadmap({ draft, current, change }: {
   change: (next: RoadmapDraft, index: number) => void;
 }) {
   const { steps, proposals } = draft;
-  // Proposals concern a specific gap. Discard them if the user rearranges the route.
+  const focusIndex = useRef<number | null>(null);
+  const pending = steps.some(s => !s.trim());
+  // Suggestions are numbered from the goal. Inserting a prerequisite before
+  // the current step leaves those gaps intact. Never suggest a manual addition.
   function update(labels: string[], index: number) {
-    change({ ...draft, steps: labels, proposals: [] }, index);
+    const sameRoute = current >= 0 && index >= 0 && steps.length - current === labels.length - index &&
+      steps.slice(current).every((s, i) => s === labels[index + i]);
+    const keep = sameRoute ? proposals.filter(p => !labels.some(s => sameTitle(s, p.title))) : [];
+    change({ ...draft, steps: labels, proposals: keep }, index);
+  }
+  function insert(i: number) {
+    const labels = [...steps];
+    labels.splice(i, 0, '');
+    focusIndex.current = i;
+    update(labels, current < 0 ? i : current >= i ? current + 1 : current);
   }
   function move(i: number, by: number) {
     const labels = [...steps];
@@ -45,10 +57,10 @@ function Roadmap({ draft, current, change }: {
   return <section aria-label="ロードマップ" className="js-map">
     <div className="js-map-heading">
       <h2><Route size={18}/> ロードマップ</h2>
-      <button type="button" onClick={() => update([...steps, ''], current === -1 ? steps.length : current)}>
+      <button type="button" disabled={pending} onClick={() => insert(steps.length)}>
         <Plus size={15}/>工程を追加</button>
     </div>
-    <p>{steps.length ? '今日取り組む工程を選んでください。名前や順番も変更できます。'
+    <p>{steps.length ? '今日の工程を選び、抜けがあれば＋で追加してください。'
       : '目標の前に何ができている必要がありますか？　今日の作業から始めても大丈夫です。'}</p>
     <ol>
       <li className="js-goal"><Flag size={17}/>{draft.goal || '目標'}</li>
@@ -66,13 +78,25 @@ function Roadmap({ draft, current, change }: {
           <li className="js-step" data-current={current === i}>
             <input type="radio" name="current" checked={current === i} aria-label={step + 'を現在地にする'}
               onChange={() => change({ ...draft, proposals: [] }, i)}/>
-            <input type="text" aria-label={'工程' + (i + 1)} value={step} autoFocus={!step} placeholder="工程を入力"
+            <input type="text" aria-label={'工程' + (i + 1)} value={step} placeholder="工程を入力"
+              ref={field => {
+                if (field && focusIndex.current === i) {
+                  focusIndex.current = null;
+                  field.focus();
+                }
+              }}
               onChange={e => update(steps.map((s, j) => j === i ? e.target.value : s), current)}/>
             {current === i && <small>現在地</small>}
+            {current === i + 1 && step.trim() && <small className="js-previous">直前</small>}
             <button type="button" aria-label={step + 'を上へ'} disabled={i === steps.length - 1} onClick={() => move(i, 1)}><ArrowUp size={15}/></button>
             <button type="button" aria-label={step + 'を下へ'} disabled={i === 0} onClick={() => move(i, -1)}><ArrowDown size={15}/></button>
             <button type="button" aria-label={step + 'を外す'} onClick={() => update(steps.filter((_, j) => i !== j),
               current === i ? -1 : current > i ? current - 1 : current)}><X size={15}/></button>
+            <button type="button" className="js-insert" disabled={pending}
+              aria-label={step + 'の直前に工程を追加'} title={step + 'の直前に工程を追加'}
+              onClick={() => insert(i)}>
+              <Plus size={14}/>{i === 0 && !pending && <span>前の工程を追加</span>}
+            </button>
           </li>
         </Fragment>;
       })}
@@ -229,6 +253,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
             }}/>
         </> : stage === 1 ? <>
           <p>ロードマップは下から上へ、目標に向かって進みます。</p>
+          {input && <details className="js-original" open><summary>最初に書いたこと</summary><p>{input}</p></details>}
           <label className="js-field">目標名
             <input value={draft.goal} maxLength={160} onChange={e => setDraft({ ...draft, goal: e.target.value })}/>
           </label>
@@ -236,7 +261,6 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
             <textarea rows={2} maxLength={300} aria-label="実現したいこと" value={purpose} onChange={e => setPurpose(e.target.value)}
               placeholder="何ができるようになったら、うれしいですか？"/>
           </label>
-          {input && <details className="js-original"><summary>最初に書いたこと</summary><p>{input}</p></details>}
           {current > 0 && <label className="js-done"><input type="checkbox" checked={closeEarlier}
             onChange={e => setCloseEarlier(e.target.checked)}/>現在地より下の{current}件を今日付で完了にする</label>}
           {duplicate && <p role="alert">同じ名前の目標があります。名前を変えるか、戻って登録済みの目標を選んでください。</p>}
@@ -245,7 +269,10 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
         </> : <>
           <div className="js-context"><Flag size={16}/>{draft.goal}</div>
           {purpose && <p className="js-purpose">{purpose}</p>}
-          {!!step && <div className="js-context"><MapPin size={16}/>{step}</div>}
+          {!!step && <div className="js-context">
+            {current > 0 && <><span>{draft.steps[current - 1]}</span><ArrowRight size={14}/></>}
+            <MapPin size={16}/>{step}
+          </div>}
           <label className="js-field">今日の作業
             <input maxLength={160} value={action} readOnly={busy} placeholder="最初に手をつけること"
               onChange={e => { setAction(e.target.value); setIdea(undefined); }}/>

@@ -71,7 +71,10 @@
 .js-field small { font-size: 12px; color: var(--sub); margin-left: 8px; font-weight: 400; }
 .js-main .js-original, .js-done { margin-top: 16px; font-size: 13px; color: var(--sub); }
 .js-original summary { cursor: pointer; width: fit-content; }
-.js-original p { white-space: pre-wrap; margin-top: 6px; }
+.js-original p {
+  white-space: pre-wrap; margin-top: 6px; padding: 2px 12px; max-height: 7.6em;
+  border-left: 2px solid #84a9c6; overflow: auto; scrollbar-width: thin; user-select: text;
+}
 .js-main [role=alert] { color: #963131; font-size: 14px; margin-top: 10px; }
 .js-main [role=status] { font-size: 13px; margin-top: 10px; }
 .js-map { padding-top: 54px; }
@@ -89,7 +92,19 @@
 .js-step input[type=text]:hover { background: #ffffff80; }
 .js-step[data-current=true] input[type=text] { color: var(--water); font-weight: 650; }
 .js-step small { font-size: 12px; color: var(--water); font-weight: 600; white-space: nowrap; margin: 0 8px; }
+.js-step small.js-previous, .js-context > span { color: var(--sub); font-weight: 400; }
 .js-step button { color: var(--sub); }
+.js-map .js-insert {
+  position: absolute; z-index: 1; bottom: -12px; left: 0; width: 25px; height: 25px;
+  padding: 0; border-radius: 50%; justify-content: center; color: var(--accent);
+}
+.js-insert svg { width: 19px; height: 19px; padding: 2px; border-radius: 50%; background: #f5faff; }
+.js-insert span { position: absolute; left: 34px; white-space: nowrap; font-size: 12px; }
+.js-insert:is(:hover,:focus-visible) svg { color: white; background: var(--accent); }
+.js-map ol { padding-bottom: 22px; }
+.js-step:last-child .js-insert { bottom: -21px; }
+.js-map ol:has(.js-step)::before { bottom: 12px; }
+.js-map-heading button:disabled { opacity: .45; }
 .js-step button:disabled { opacity: .22; }
 .js-goal { gap: 17px; font-size: 16px; font-weight: 650; color: var(--accent); }
 .js-goal > svg { flex: none; margin-left: 1px; width: 24px; height: 24px; padding: 3px; background: #eaf6ff; border-radius: 8px; }
