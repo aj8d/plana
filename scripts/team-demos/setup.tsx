@@ -4,6 +4,7 @@ import { JourneySetup } from '../../src/focus/JourneySetup';
 import { addRoadmap, blankPlanner } from '../../src/tabs/personal';
 import { localToday } from '../../src/tabs/dates.js';
 import '../../src/tabs/layout.css';
+import '../../src/tabs/loading.css';
 import '../../src/tabs/setup.css';
 
 const today = localToday();
