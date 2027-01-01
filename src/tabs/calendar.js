@@ -1,8 +1,7 @@
 import { $, all, detail, items, overview } from './layout.js';
 import { dateValue, deadlineLabel, localToday, plusDays, shortDate, weekdayIndex } from './dates.js';
-import { duration, parseProject, projects, states, tones } from './projects.js';
+import { projects, states, tones } from './projects.js';
 import {
-  calendarBase,
   data,
   entry,
   html,
@@ -22,7 +21,6 @@ import {
   loadProject,
   mode,
   pathFor,
-  phaseIcons,
   position,
   project,
   revealNode,
@@ -68,10 +66,7 @@ const calendar = (() => {
   function collect() {
     const every = calendarScope === -1;
     trees = projects.map((p, i) => materialize(i));
-    const originals = projects.map(parseProject);
     const maps = trees.map((tree) => new Map(tree.nodes.map((n) => [n.key, n])));
-    const names = projects.map((p) => p.name);
-    const index = (t) => (t.pi >= 0 ? t.pi : names.indexOf(t.project));
     const aggregate = [
       { title: '全体', icon: '@Layers[16]@' },
       ...projects.map((p, i) => ({ title: p.name, node: trees[i].root, icon: '@Flag[16]@' })),
@@ -80,51 +75,33 @@ const calendar = (() => {
     rows = (
       every
         ? aggregate
-        : trees[calendarScope].lanes.map((n) => {
-            const pattern = originals[calendarScope].lanes.find((l) => l.id === n.id);
-            return {
-              node: n,
-              pattern,
-              title: !n.depth ? '目標' : n.title === pattern?.title ? pattern.short : n.title,
-              icon: phaseIcons[calendarScope][pattern?.lane] || '@Layers[16]@',
-            };
-          })
+        : trees[calendarScope].lanes.map((node) => ({
+            node,
+            title: node.depth ? node.title : '目標',
+            icon: node.depth ? '@Layers[16]@' : '@Flag[16]@',
+          }))
     ).map((row, lane) => ({ ...row, lane, events: [] }));
     events = [];
     completed = new Map();
     const dates = window.calendarDays(),
       seen = new Map();
     function add(t, start, end, plan, opts = {}) {
-      const pi = index(t);
+      const pi = t.pi;
       if (!every && pi !== calendarScope) return;
       const lane = every ? (pi < 0 ? projects.length + 1 : pi + 1) : maps[pi].get(t.key)?.lane || 0;
-      const e = { key: t.key, pi, title: t.title, label: t.title, lane, start, end, plan, ...opts };
+      const e = { key: t.key, pi, title: t.title, lane, start, end, plan, ...opts };
       if (start === end) {
         const id = JSON.stringify([t.key, start, plan]);
         if (seen.has(id)) return seen.get(id);
         seen.set(id, e);
       }
       events.push(e);
-      rows[lane].events.push(e);
+      const row = rows[lane];
+      row.events.push(e);
+      if (!row.start || start < row.start) row.start = start;
+      if (!row.end || end > row.end) row.end = end;
       return e;
     }
-    // The example log is a record of work. A log entry need not be a completion.
-    originals.forEach((original, pi) => {
-      const byID = new Map(trees[pi].nodes.map((n) => [n.id, n]));
-      for (const event of original.events) {
-        const { node, s, e, label, note } = event,
-          t = byID.get(node.id);
-        if (!t) continue;
-        const start = plusDays(calendarBase, Math.floor(s)),
-          end = plusDays(calendarBase, Math.ceil(e) - 1);
-        const reports = taskReports(t).filter((r) => r.sample);
-        add(t, start, end, false, { label, note: t.note || note, done: node.done, reports });
-      }
-      for (const n of original.nodes) {
-        const t = byID.get(n.id);
-        if (t && n.done && n.last) remember(t.key, plusDays(calendarBase, Math.ceil(n.last.e) - 1));
-      }
-    });
     // Use saved titles for past days, even if the live task has since changed.
     for (const [d, tasks] of Object.entries(dates)) {
       for (const t of tasks) {
@@ -145,7 +122,6 @@ const calendar = (() => {
       }
       // Share one calendar result per task and day, even after several reports and completion.
       for (const report of taskReports(t)) {
-        if (report.sample) continue;
         const result = add(t, report.day, report.day, false, { title: report.title || t.title });
         if (!result) continue;
         (result.reports ??= []).push(report);
@@ -189,7 +165,7 @@ const calendar = (() => {
   function layout() {
     blocks = [];
     const last = dateAt(windowDays - 1);
-    // Only overlapping items get extra vertical space. Keep the four original lanes compact.
+    // Only overlapping items get extra vertical space.
     for (const row of rows) {
       const tracks = [],
         single = new Map();
@@ -249,7 +225,6 @@ const calendar = (() => {
           '　' +
           shortDate(e.start) +
           (e.end === e.start ? '' : ' – ' + shortDate(e.end));
-        const text = e.plan && right - left <= 3 ? e.label.replace(/を(作る|試す)$/, '') : e.label;
         return (
           '<button class="time-block' +
           (e.plan ? ' planned' : '') +
@@ -277,7 +252,7 @@ const calendar = (() => {
                 : e.done
                   ? '@Check[14]@'
                   : '@NotebookPen[13]@'
-              : html(text)) +
+              : html(e.title)) +
           '</span></button>'
         );
       })
@@ -330,7 +305,6 @@ const calendar = (() => {
       const rect = b.getBoundingClientRect();
       return rect.top + rect.height / 2 - top;
     });
-    const x = (n) => (w * (offset(first, calendarBase) + n)) / windowDays;
     const m = ys[0] + rows[0].line;
     let path = '';
     function line(d, row, extra = '') {
@@ -348,50 +322,30 @@ const calendar = (() => {
     line('M0 ' + m + 'H' + w, rows[0], 'wait');
     all('.await-lane').forEach((el) => el.remove());
     for (const row of rows.slice(1)) {
-      const n = row.pattern,
+      const n = row.node,
         c = ys[row.lane] + row.line;
-      if (!n) {
-        if (row.events.length) line('M0 ' + c + 'H' + w, row, 'wait');
-        continue;
-      }
-      if (n.fork == null) {
-        if (n.after && !row.count && !row.node.after?.done && x(0) < w && x(duration) >= 0) {
+      if (!row.events.length) {
+        if (n?.after && !n.after.done && n.state === 'idle') {
           const note = document.createElement('span');
-          note.className = 'await-lane';
+          note.className = 'await-lane nowrap';
           note.style.top = c + 'px';
+          note.style.maxWidth = 'calc(100% - 18px)';
           note.textContent = n.after.title + 'の完了後に開始';
           $('#blocks').append(note);
         }
         continue;
       }
-      const a = x(n.fork),
-        b = x(n.join || duration),
-        bend = Math.min(45, w * 0.048);
-      if (a > w || b < 0) continue;
-      const end = n.join
-        ? 'H' + (b - bend) + ' C' + (b - 10) + ' ' + c + ' ' + (b - bend + 10) + ' ' + m + ' ' + b + ' ' + m
-        : 'H' + b;
-      line(
-        'M' +
-          a +
-          ' ' +
-          m +
-          ' C' +
-          (a + bend - 8) +
-          ' ' +
-          m +
-          ' ' +
-          (a + 8) +
-          ' ' +
-          c +
-          ' ' +
-          (a + bend) +
-          ' ' +
-          c +
-          ' ' +
-          end,
-        row,
-      );
+      // Span the actual dated items in this lane. Only a completed phase joins
+      // the goal again; planned work alone keeps a dashed line.
+      const left = (w * offset(first, row.start)) / windowDays,
+        right = (w * (offset(first, row.end) + 1)) / windowDays;
+      if (left >= w || right <= 0) continue;
+      const bend = Math.min(45, w * 0.048);
+      const branch = `M${left - bend} ${m} C${left - 8} ${m} ${left - bend + 8} ${c} ${left} ${c} H${right}`;
+      const end = n?.done
+        ? ` C${right + bend - 8} ${c} ${right + 8} ${m} ${right + bend} ${m}`
+        : '';
+      line(branch + end, row, row.events.some(actual) ? '' : 'wait');
     }
     forks.innerHTML =
       '<defs><clipPath id="elapsed"><rect id="cutoff" x="0" y="0" height="' +
@@ -436,7 +390,7 @@ const calendar = (() => {
         label(e.start) +
         (e.start !== e.end ? ' – ' + label(e.end) : '') +
         '</dt><dd>' +
-        html(day < e.end && !e.plan ? '作業中' : e.note || e.slot || (e.done ? '完了' : '予定')) +
+        html(e.note || e.slot || (e.done ? '完了' : '予定')) +
         '</dd>';
     detail.innerHTML =
       '<div class="detail-head">' +
@@ -495,7 +449,7 @@ const calendar = (() => {
             '<b class="nowrap">' +
             shortDate(last.end) +
             '　' +
-            html(last.label) +
+            html(last.title) +
             '</b><span class="nowrap">' +
             html(last.note || '完了') +
             '</span>'
@@ -519,11 +473,9 @@ const calendar = (() => {
               .map((e) => {
                 const state = e.plan
                   ? e.slot || (e.period ? deadlineLabel({ startDate: e.start, due: e.end }, true) : '')
-                  : day < e.end
-                    ? '作業中'
-                    : e.done
-                      ? '完了'
-                      : '作業記録';
+                  : e.done
+                    ? '完了'
+                    : '作業記録';
                 return (
                   '<button class="cal-entry" data-event="' +
                   events.indexOf(e) +
@@ -560,7 +512,9 @@ const calendar = (() => {
     const leaves = trees
       .filter((_, i) => calendarScope < 0 || i === calendarScope)
       .flatMap((t) => t.nodes.filter((n) => n.depth && existed(n) && !n.children.some(existed)));
-    const started = new Set(events.filter((e) => actual(e) && e.start <= day).map((e) => e.key));
+    const records = events.filter((e) => actual(e) && e.start <= day);
+    const started = new Set(records.map((e) => e.key));
+    const startedProjects = new Set(records.map((e) => e.pi));
     function active(n) {
       return !doneBy(n) && (started.has(n.key) || (n.active && day >= today));
     }
@@ -579,9 +533,11 @@ const calendar = (() => {
     all('.lane small').forEach((el, i) => {
       const row = rows[i],
         n = row.node;
-      const state =
-        n && doneBy(n) ? 'done' : row.events.some((e) => actual(e) && e.start <= day) ? 'active' : 'idle';
-      el.textContent = n ? states[state] : '';
+      if (!n) return;
+      const inProgress =
+        (day >= today && n.state === 'active') ||
+        (n.depth ? row.events.some((e) => actual(e) && e.start <= day) : startedProjects.has(n.pi));
+      el.textContent = states[doneBy(n) ? 'done' : inProgress ? 'active' : 'idle'];
     });
     rows
       .slice(1)
