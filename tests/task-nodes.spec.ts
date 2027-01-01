@@ -85,7 +85,7 @@ async function expectCandidate(page: Page, title: string, listed: boolean) {
 }
 
 for (const action of ['丸ボタン', 'Space']) {
-  test(`ノードの＋で追加した予定候補外のタスクを${action}で候補→完了→候補に切り替える`, async ({ page }) => {
+  test(`ノードの＋で追加したタスクを${action}で未選択→候補→完了→未選択に切り替える`, async ({ page }) => {
     const title = '画面構成を描く';
     await button(page, '設計に子タスクを追加').click();
     await expect(button(page, '今日の予定候補に追加')).toHaveAttribute('aria-pressed', 'false');
@@ -99,11 +99,15 @@ for (const action of ['丸ボタン', 'Space']) {
     await expectCandidate(page, title, true);
     await toggle();
     await expect(row).toHaveAccessibleName(/、完了/);
+    await expect(row.locator('.tick-task')).toHaveAttribute('title', '未選択に戻す');
     await expectCandidate(page, title, false);
     await toggle();
+    await expect(row).toHaveAccessibleDescription(/今日の予定候補に追加/);
     await page.reload();
-    await expectCandidate(page, title, true);
+    await expectCandidate(page, title, false);
     await expect(row).not.toHaveAccessibleName(/、完了/);
+    await toggle();
+    await expectCandidate(page, title, true);
   });
 }
 
@@ -126,6 +130,9 @@ test('親のタイトルから候補を外すと、丸の1回目で候補に戻�
   await button(page, '完了').click();
   await button(page, '閉じる').click();
   await expect(parent).toHaveAccessibleName(/、完了/);
+  await expectCandidate(page, title, false);
+  await parent.locator('.tick-task').click();
+  await expect(parent).toHaveAccessibleDescription(/今日の予定候補に追加/);
   await expectCandidate(page, title, false);
 });
 

@@ -95,8 +95,11 @@ function saveTask() {
   return false;
 }
 function quickToggle(t) {
-  if (!t.done && !t.day) t.day = true;
-  else t.done = !t.done;
+  if (t.done) {
+    t.done = false;
+    t.day = false;
+  } else if (t.day) t.done = true;
+  else t.day = true;
   saveTask();
   rebuildTree(t.id);
   notifyDay();

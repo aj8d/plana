@@ -164,7 +164,7 @@ function nodeHTML(n) {
   const top = n.depth < 2,
     current = n === activeNode(),
     title = html(n.title);
-  const action = n.done ? '未完了に戻す' : n.day ? '完了にする' : '今日の予定候補に追加';
+  const action = n.done ? '未選択に戻す' : n.day ? '完了にする' : '今日の予定候補に追加';
   const tip = n.day && !n.done ? '今日の予定候補（クリックで完了）' : action;
   const tick = '<span class="tick-task' + (n.day && !n.done ? ' candidate' : '') + '" title="' + tip + '">' +
     (n.done ? '@CircleCheck[15]@' : '@Circle[15]@') + '</span>';
