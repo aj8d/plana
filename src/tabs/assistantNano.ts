@@ -29,7 +29,7 @@ function estimate(text: string, quote?: string): Estimate | null {
   if (!marker && (!quote || quote.length > 80 || !text.includes(quote) || !quote.includes(evidence))) return null;
   if (!marker && /[\d時.．:：〜～~\-]$/.test(normalized.slice(0, start).trimEnd())) return null;
   const prefix = normalized.slice(0, start).split(/[。！!\n]/).at(-1)!;
-  if (/昨日|以前|さっき|例えば|もし|先ほど|当初|[「『]$/.test(prefix)) return null;
+  if (/昨日|以前|さっき|例えば|もし|先ほど|当初|まで(?:は|に)?[ 　]*$|[「『]$/.test(prefix)) return null;
   const rest = normalized.slice(end).trimStart();
   if (/\d+\s*(?:時間|分)|(?:やっぱり|結局|実際は|取り消し|間違い)/.test(rest)) return null;
   const tail = rest.split(/[。！!、,\n]/, 1)[0].replace(/[ 　]/g, '').replace(/^(?:くらい|ぐらい|ほど|程度)/, '');
