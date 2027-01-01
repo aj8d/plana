@@ -17,6 +17,10 @@ const oldData = {
 
 test('卒制を登録し、今日の予定・ノード・カレンダーから同じ作業と報告を開く', async ({ page }) => {
   test.setTimeout(60000);
+  const backgrounds: string[] = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'image' && request.url().includes('lakeside')) backgrounds.push(request.url());
+  });
   const input = '卒制でPlanaを作る。設計書、コーディング、発表準備の順で、今はコーディング中。';
   const goal = '卒業制作でPlanaを実演する';
   const action = '入力欄と送信ボタンをつなぐ';
@@ -55,6 +59,11 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
   await button('ロードマップを作る').click();
   await field('目標名').fill(goal);
   await expect(page.getByRole('radio', { name: 'コーディングを現在地にする' })).toBeChecked();
+  const overview = page.getByRole('region', { name: 'ロードマップ' });
+  await expect(overview).toBeVisible();
+  const left = (await field('目標名').boundingBox())!;
+  const right = (await overview.boundingBox())!;
+  expect(right.x).toBeGreaterThan(left.x + left.width);
   await button('テストを追加').click();
   await button('今日の作業を決める').click();
   await expect(field('今日の作業')).toHaveValue('コーディング');
@@ -67,6 +76,7 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
   const nav = page.getByRole('navigation', { name: 'メイン' });
   const tab = (name: string) => nav.getByRole('button', { name, exact: true });
   await expect(tab('今日の予定')).toHaveAttribute('aria-current', 'page');
+  expect(backgrounds).toEqual([]);
   await expect(page).toHaveURL('/');
   await expect(nav.getByRole('button')).toHaveCount(5);
   await expect(tab('報告履歴')).toHaveCount(0);

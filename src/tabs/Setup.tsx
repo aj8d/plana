@@ -5,7 +5,8 @@ import { NanoSetup } from '../focus/NanoSetup';
 import { useLocalClock } from '../focus/storage';
 import { addRoadmap, blankPlanner } from './personal';
 import { planner } from './session';
-import '../focus/focus.css';
+import './layout.css';
+import './setup.css';
 
 export default function Setup({ initialPlan }: { initialPlan?: Plan }) {
   const { today, time } = useLocalClock();

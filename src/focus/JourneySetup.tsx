@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CornerDownRight, Flag, GitFork,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarCheck, Check, CornerDownRight, Flag, GitFork,
   GraduationCap, LoaderCircle, MapPin, Plus, Route, X,
 } from 'lucide-react';
 import type { Plan } from '../roadmap/plan';
@@ -12,7 +12,6 @@ import { NanoReplyError, nanoAvailability } from '../roadmap/nano';
 import { NanoSetup } from './NanoSetup';
 import { NanoStartError, planRoadmap, suggestStep, type RoadmapDraft } from './setupNano';
 import type { Goal } from './types';
-import './journey.css';
 
 type Props = {
   goals: Pick<Goal, 'title'>[]; today: string; time: string; initialPlan?: Plan; warning: string;
@@ -225,9 +224,10 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
     if (ready) setProblem('');
   }}/>;
 
+  const StageIcon = [Flag, MapPin, CalendarCheck][stage];
   return <main className="fk-shell js-setup" data-stage={stage}>
     <header className="fk-header">
-      <Brand/>
+      {!slots && <Brand/>}
       <ol className="js-path" aria-label="セットアップの進み具合">
         {stages.map((label, i) => <li key={label} aria-current={stage === i ? 'step' : undefined} data-reached={stage >= i}>
           <span>{stage > i ? <Check size={14}/> : i + 1}</span>{label}</li>)}
@@ -240,9 +240,12 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
         {stage > 0 && <button type="button" className="js-back" disabled={busy} onClick={() => go(stage - 1)}>
           <ArrowLeft size={16}/>{stage === 1 ? '入力に戻る' : 'ロードマップに戻る'}
         </button>}
-        <h1 ref={heading} tabIndex={-1}>{['何をしたいですか？', 'どこから始めますか？', '今日は、どこまで？'][stage]}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {slots && <span className="window-mark"><StageIcon size={15}/></span>}
+          {['何をしたいですか？', 'どこから始めますか？', '今日は、どこまで？'][stage]}
+        </h1>
         {stage === 0 ? <>
-          <p>やりたいことを、自分の言葉で。<br/>進んでいるところもあれば、一緒に教えてください。</p>
+          {!slots && <p>やりたいことを、自分の言葉で。<br/>進んでいるところもあれば、一緒に教えてください。</p>}
           <textarea ref={text} aria-label="目標と今の状況" className="js-story" value={input} maxLength={1200} readOnly={busy}
             placeholder="卒業制作で、タスク管理アプリを作りたい。今は…" rows={4}
             onChange={e => { setInput(e.target.value); setProblem(''); setRecovery(undefined); }}
@@ -252,7 +255,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
               }
             }}/>
         </> : stage === 1 ? <>
-          <p>ロードマップは下から上へ、目標に向かって進みます。</p>
+          {!slots && <p>ロードマップは下から上へ、目標に向かって進みます。</p>}
           {input && <details className="js-original" open><summary>最初に書いたこと</summary><p>{input}</p></details>}
           <label className="js-field">目標名
             <input value={draft.goal} maxLength={160} onChange={e => setDraft({ ...draft, goal: e.target.value })}/>

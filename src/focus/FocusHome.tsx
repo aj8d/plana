@@ -19,6 +19,7 @@ import { Trail } from './Trail';
 import { context, focus, followPlan, moveTask, putGoal, putTask, record, removeItem } from './workspace';
 import { useSpace, useLocalClock, useWorkspace, type Space } from './storage';
 import type { ViewProps, Workspace } from './types';
+import './journey.css';
 import './focus.css';
 
 const views = [
