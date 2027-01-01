@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self' about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Plana の操作サンプル</title>
+<style>
+:root {
+  --main:#4f6d9f; --ink:#273343; --sub:#68768b; --edge:#e9ebef;
+  color:var(--ink); background:#fafafa; font:13px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body,h1,h2,p,ul { margin:0; padding:0 }
+button,a { color:inherit; font:inherit; text-decoration:none; border:none; background:none; cursor:pointer }
+:focus-visible { outline:2px solid var(--main); outline-offset:-2px }
+svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex:none }
+#list { width:min(972px,92vw); min-height:100dvh; margin:auto; display:flex; flex-direction:column; justify-content:center; padding:44px 0 7vh }
+#list header { padding:0 7px; margin-bottom:23px }
+h1 { font-size:19px; font-weight:600; letter-spacing:.015em }
+h1 span { color:var(--main); margin-right:10px }
+p,small { color:var(--sub); font-size:12px }
+p { margin-top:7px }
+#groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px }
+section { background:white; border:1px solid var(--edge); border-radius:14px; padding:0 8px 8px; box-shadow:0 1px 1px #10131c0a,0 2px 5px #10131c03 }
+h2 { display:flex; gap:10px; align-items:center; min-height:50px; padding:0 5px; font-size:13px; font-weight:600 }
+.mark { display:grid; place-items:center; width:28px; height:28px; color:var(--main); border:1px solid var(--edge); border-radius:8px; box-shadow:0 1px 1px #1118270a }
+ul { list-style:none; border-radius:8px; border:1px solid #eeeff2; background:#fbfbfc; padding:3px }
+li { display:flex; align-items:center; gap:3px; padding-right:3px }
+li a, #viewer header>* { display:flex; align-items:center; justify-content:center; gap:8px; border-radius:7px; padding:6px 9px }
+li a:hover, #viewer header :is(a,button):hover { background:#edf2fa; color:var(--main) }
+.open { flex:1; min-width:0; gap:12px; justify-content:flex-start; padding:8px 10px }
+.open b { display:block; font-weight:550 }
+.open svg { margin-left:auto; color:#8f9bb0 }
+.number { font-size:11px; color:var(--main); font-variant-numeric:tabular-nums }
+.save { color:var(--sub); padding:8px }
+#viewer { display:flex; flex-direction:column; height:100dvh }
+#viewer header { display:flex; align-items:center; gap:8px; background:white; border-bottom:1px solid var(--edge); min-height:46px; padding:6px 3vw; font-size:12px; color:var(--main) }
+#viewer header strong { margin-right:auto; color:var(--ink); font-weight:600 }
+#viewer small { font-weight:400 }
+iframe { display:block; border:none; width:100%; flex:1; min-height:0 }
+@media(max-width:880px){#viewer small { display:none }}
+@media(max-width:760px){#groups { grid-template-columns:1fr } #viewer header { gap:0 } #viewer .save span { display:none } }
+@media(max-height:740px){#list { padding-block:20px } .open { padding-block:5px } #groups { gap:13px } #list header { margin-bottom:15px }}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="schedule" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="tasks" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1"/><path d="M13 7h8M3 16l2 2 4-5m4 3h8"/></symbol>
+  <symbol id="records" viewBox="0 0 24 24"><path d="M3 4v5h5M3 9a9 9 0 1 1 1 9M12 7v5l3 2"/></symbol>
+  <symbol id="manage" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/><path d="M3 7h2m6 0h10M3 17h10m6 0h2"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+<main id="list">
+  <header>
+    <h1><span>Plana</span>操作サンプル</h1>
+    <p>各項目は独立したサンプルです。再読み込みで元に戻ります。セットアップでは固定の回答例を使います。</p>
+  </header>
+  <div id="groups"></div>
+</main>
+<div id="viewer" hidden>
+  <header>
+    <a id="back" href="#list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>一覧へ</a>
+    <strong><span id="caption"></span><small id="action"></small></strong>
+    <button id="retry"><svg aria-hidden="true"><use href="#records"/></svg>やり直す</button>
+    <a class="save"><svg aria-hidden="true"><use href="#download"/></svg><span>HTMLを保存</span></a>
+  </header>
+</div>
+<script>
+const files = __PLANA_FILES__;
+const template = __PLANA_TEMPLATE__;
+const groups = [
+  ['schedule', '目標と予定', [
+    ['setup', 'セットアップ', '工程にテストを加えて、今日の作業を決める'],
+    ['home', 'ホーム', '前回の報告を読んで、進んだところを記録する'],
+    ['day', '今日の予定', '午前の予定をドラッグして午後へ移す'],
+    ['nodes', 'ノード', '子タスクの件数を押して、下の階層を開く'],
+  ]],
+  ['tasks', 'タスクの詳細', [
+    ['detail', '親タスクと子タスク', '親を見ながら、隣の子タスクの名前を変える'],
+    ['deadline', '期限', '日付を2つ選んで期間を指定する'],
+    ['weights', '重み', '重みを切り替えてタスク名の色を見比べる'],
+    ['reports', '作業報告', '前回の報告に続けて、次にやることを送る'],
+  ]],
+  ['records', '記録と再開', [
+    ['handoff', '引継ぎメモ', 'メモをめくり、作業名から予定候補に戻る'],
+    ['calendar', 'カレンダー', '表を左右にドラッグして進み具合をたどる'],
+    ['resume', '翌日の再開', '「続きから始める」で今日の時間帯を選ぶ'],
+  ]],
+  ['manage', '一覧と設定', [
+    ['completed', '完了タスク一覧', '完了したタスクを検索して未完了に戻す'],
+    ['trash', 'ゴミ箱', '親タスクと子タスクをまとめて復元する'],
+    ['settings', '設定', '前回の報告を非表示にしてホームを開く'],
+  ]],
+];
+const $ = selector => document.querySelector(selector);
+const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
+const source = file => template.replace('__PLANA_SAMPLE__', () => file.variant);
+const entries = new Map();
+const urls = new Map();
+function downloadable(link, file) {
+  link.title = file.title + 'のHTMLを保存';
+  link.setAttribute('aria-label', link.title);
+  link.download = file.name;
+  // Create a URL only when that file is requested. Edits in the preview stay private.
+  link.href = '#';
+  link.onclick = () => {
+    if (!urls.has(file)) urls.set(file, URL.createObjectURL(new Blob([source(file)], { type:'text/html;charset=utf-8' })));
+    link.href = urls.get(file);
+  };
+}
+for (const [symbol, heading, rows] of groups) {
+  const group = document.createElement('section');
+  group.innerHTML = '<h2><span class="mark">' + icon(symbol) + '</span>' + heading + '</h2><ul></ul>';
+  for (const [variant, title, action] of rows) {
+    const file = files.find(f => f.variant === variant);
+    const row = document.createElement('li');
+    row.innerHTML = '<a class="open" href="#' + variant + '"><span class="number">' + file.name.slice(0,2) +
+      '</span><span><b>' + title + '</b><small>' + action + '</small></span>' + icon('next') +
+      '</a><a class="save">' + icon('download') + '</a>';
+    Object.assign(file, { title, action, link:row.firstElementChild });
+    downloadable(row.lastElementChild, file);
+    group.querySelector('ul').append(row);
+    entries.set(variant, file);
+  }
+  $('#groups').append(group);
+}
+let selected;
+function render() {
+  const last = selected;
+  selected = entries.get(location.hash.slice(1));
+  $('#viewer iframe')?.remove();
+  $('#viewer').hidden = !selected;
+  $('#list').hidden = !!selected;
+  if (!selected) {
+    document.title = 'Plana の操作サンプル';
+    last?.link.focus();
+    return;
+  }
+  document.title = selected.title + ' · Plana';
+  $('#caption').textContent = selected.title;
+  $('#action').textContent = selected.action;
+  downloadable($('#viewer .save'), selected);
+  const frame = document.createElement('iframe');
+  frame.title = selected.title;
+  frame.sandbox = 'allow-scripts allow-forms allow-modals';
+  // Sandboxed frames block native autofocus. Keep it in the stand-alone files.
+  frame.srcdoc = source(selected).replaceAll(' autofocus>', '>');
+  $('#viewer').append(frame);
+  $('#back').focus({ preventScroll:true });
+}
+$('#retry').onclick = render;
+window.addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
