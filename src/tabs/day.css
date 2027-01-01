@@ -105,11 +105,27 @@
 .slot-target:hover{color:inherit;background:transparent}
 .period .adjust,.slot-controls button,.dialog-top button{width:24px;height:24px;flex:none;justify-content:center;border-radius:6px;color:#858c98}
 .slot-controls button:hover,.period .adjust:hover{color:#3f5067}
-.assigned-list{margin-inline:7px 3px;display:flex;flex-direction:column}
-.assigned{min-height:27px;font-size:12px;line-height:1.5;gap:8px;padding:1px 0 1px 3px;border-radius:5px}
+.assigned-list{position:relative;margin-inline:7px 3px;display:flex;flex-direction:column}
+.assigned{min-height:27px;font-size:12px;line-height:1.5;gap:8px;padding:1px 0 1px 3px;border-radius:5px;cursor:grab;user-select:none;touch-action:none}
 .assigned .entry-name{flex:1;min-width:0;overflow-wrap:anywhere}
 .assigned>svg{color:var(--task-color);width:13px;height:13px}
 .assigned:hover,.assigned.related{background:color-mix(in srgb,var(--c) 8%,white)}
+.assigned.order-gap{
+ background:color-mix(in srgb,var(--c) 5%,white);
+ outline:1px dashed color-mix(in srgb,var(--c) 45%,white);outline-offset:-1px
+}
+.assigned.order-gap>*,.lifted-assignment .slot-controls{visibility:hidden}
+.assigned.lifted-assignment{
+ position:fixed;pointer-events:none;z-index:10;color:#2d3542;background:white;
+ box-shadow:0 6px 17px #243b5b20,0 1px 4px #243b5b12,0 0 0 1px #dfe6ef;
+ scale:1.015
+}
+.assigned-list.insert-here:after{
+ content:"";position:absolute;left:0;right:0;top:var(--insert-y);height:2px;
+ transform:translateY(-1px);border-radius:2px;background:var(--c);pointer-events:none
+}
+.assigned-list.insert-here .slot-empty{border-color:var(--c);color:var(--c)}
+.assigned-list.insert-here:has(.slot-empty):after{display:none}
 .slot-controls{flex:none;gap:1px}
 .slot-controls button:disabled{visibility:hidden}
 .assigned:not(:hover):not(:focus-within) .reorder{opacity:0}
@@ -152,6 +168,9 @@
 #link-result{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 .day .source:focus-visible,.day button.slot-target:focus-visible{outline-offset:0}
 @media(prefers-reduced-motion:no-preference){
+ .sorting .assigned{transition:translate .16s cubic-bezier(.18,.76,.24,1)}
+ .lifted-assignment{animation:lift-entry .14s ease-out}
+ @keyframes lift-entry{from{scale:1;box-shadow:0 1px 3px #243b5b0d}}
  .wire{transition:opacity .15s,stroke-width .15s}
  .source :is(.task-icon,.source-text){transition:opacity .16s ease-out,filter .16s ease-out}
  .day .source,.day .period{transition:background-color .16s,box-shadow .16s}

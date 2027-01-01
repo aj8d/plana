@@ -2,6 +2,7 @@ import { $, all, items } from './layout.js';
 import { dateValue, localToday } from './dates.js';
 import { changeDay, data, entry, stash, tones, todoAddPersonal, todoDayRows } from './tasks.js';
 import { openEditor } from './editor.js';
+import { liftAssignment } from './dayOrder.js';
 
 function todoOpenDay(key, button) {
   const t = entry(key);
@@ -35,6 +36,7 @@ function todoOpenDay(key, button) {
   let serial = 3,
     page = 0,
     drag = null,
+    suppressSlotClick = false,
     picked = null,
     peek = null;
   const slot = (id) => groups.find((g) => g.id === id);
@@ -211,7 +213,7 @@ function todoOpenDay(key, button) {
         g = slot(id);
       el.classList.toggle('related', s ? s === id : !!t && g.ids.includes(t));
       el.classList.toggle('chosen', picked?.slot === id);
-      el.classList.toggle('ready', !!drag?.active && drag.over === id);
+      el.classList.toggle('ready', !!drag?.active && drag.over === id && drag.origin !== g);
       const target = el.querySelector('.slot-target');
       target.setAttribute('aria-pressed', String(picked?.slot === id));
       for (const row of el.querySelectorAll('.assigned'))
@@ -334,21 +336,7 @@ function todoOpenDay(key, button) {
       if (b.swallow && e.detail) return;
       pickSource(id);
     };
-    b.onpointerdown = (e) => {
-      if (e.button !== 0 || !e.isPrimary || drag) return;
-      b.swallow = false;
-      drag = {
-        b,
-        id,
-        x: e.clientX,
-        y: e.clientY,
-        x0: e.clientX,
-        y0: e.clientY,
-        ptr: e.pointerId,
-        active: false,
-      };
-      b.setPointerCapture(e.pointerId);
-    };
+    b.onpointerdown = (e) => startDrag(e, b);
     line.append(b, edit);
     sources.insertBefore(line, sources.children[index] || null);
   }
@@ -356,6 +344,21 @@ function todoOpenDay(key, button) {
     if (picked?.slot) connect(id, slot(picked.slot));
     else aim(picked?.task === id ? null : { task: id });
   }
+  function startDrag(e, b, origin) {
+    if (e.button !== 0 || !e.isPrimary || drag) return;
+    if (!origin) b.swallow = false;
+    drag = {
+      b, origin, id: b.dataset.task, ptr: e.pointerId, active: false,
+      x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY,
+    };
+    b.setPointerCapture(e.pointerId);
+  }
+  track.onpointerdown = (e) => {
+    if (e.isPrimary && e.button === 0) suppressSlotClick = false;
+    const row = e.target.closest('.assigned');
+    if (!row || e.target.closest('.slot-controls')) return;
+    startDrag(e, row, slot(row.closest('.period').dataset.slot));
+  };
   function makeSlot(g) {
     const el = document.createElement('section');
     el.className = 'period';
@@ -368,7 +371,8 @@ function todoOpenDay(key, button) {
       '<b></b><time></time></button><button class="adjust" title="時間帯を編集">@Pencil[14]@</button></div><div class="assigned-list"></div>';
     el.querySelector('.adjust').onclick = () => editSlot(g);
     el.onclick = (e) => {
-      if (e.target.closest('.adjust,.slot-controls')) return;
+      // After Escape the click may land on the list instead of the dragged row.
+      if ((suppressSlotClick && e.detail) || e.target.closest('.adjust,.slot-controls')) return;
       if (picked?.task) connect(picked.task, g);
       else aim(picked?.slot === g.id ? null : { slot: g.id });
     };
@@ -484,20 +488,67 @@ function todoOpenDay(key, button) {
     );
     notify(work[id][0] + 'を' + g.name + 'に追加しました。');
   }
+  function destination(d, x, y) {
+    const period = document.elementFromPoint(x, y)?.closest('.period');
+    if (!period) return null;
+    const group = slot(period.dataset.slot);
+    if (d.origin && group !== d.origin && group.ids.includes(d.id)) return null;
+    return period;
+  }
+  function placeAssignment(d, period, e) {
+    const to = d.lift.preview(e?.clientX ?? d.x, e?.clientY ?? d.y, period);
+    const box = d.lift.floating.getBoundingClientRect();
+    d.lift.clear();
+    const target = period && slot(period.dataset.slot);
+    const source = d.origin;
+    const ordered = visibleIds(source);
+    const from = ordered.indexOf(d.id);
+    if (target && from !== -1 && (source !== target || from !== to)) {
+      if (source === target) {
+        ordered.splice(from, 1);
+        ordered.splice(to, 0, d.id);
+        // Leave hidden completed or trashed tasks in their original positions.
+        let i = 0;
+        source.ids = source.ids.map((id) => work[id] ? ordered[i++] : id);
+      } else {
+        source.ids.splice(source.ids.indexOf(d.id), 1);
+        const before = visibleIds(target)[to];
+        target.ids.splice(before ? target.ids.indexOf(before) : target.ids.length, 0, d.id);
+        paint(source);
+      }
+      paint(target);
+      refresh();
+      draw();
+      saveSlots();
+      notify(work[d.id][0] + 'を' + target.name + 'の' + (to + 1) + '番目に移動しました。');
+    }
+    peek = null;
+    accent();
+    const row = dst((target || source).id)?.querySelector('.assigned[data-task="' + d.id + '"]');
+    if (!row) return;
+    const end = row.getBoundingClientRect();
+    anim(row, [
+      { transform: 'translate(' + (box.left - end.left) + 'px,' + (box.top - end.top) + 'px)' },
+      { transform: 'none' },
+    ], 195, 'cubic-bezier(.2,.8,.25,1.12)');
+  }
   function dragTo() {
     const d = drag;
     if (!d?.active) return;
     const r = zone.getBoundingClientRect(),
       list = right.getBoundingClientRect();
-    const node = document.elementFromPoint(d.x, d.y)?.closest('.period');
+    const node = destination(d, d.x, d.y);
     const at = node?.dataset.slot;
     if (d.over !== at) {
       d.over = at;
       accent();
     }
-    const q = node ? dot(node.querySelector('.to-dot')) : { x: d.x, y: d.y };
-    draft.setAttribute('d', curve(dot(d.b.querySelector('.from-dot')), q, r));
-    draft.style.setProperty('--c', node ? getComputedStyle(node).getPropertyValue('--c') : 'var(--sky)');
+    if (d.lift) d.lift.preview(d.x, d.y, node);
+    else {
+      const q = node ? dot(node.querySelector('.to-dot')) : { x: d.x, y: d.y };
+      draft.setAttribute('d', curve(dot(d.b.querySelector('.from-dot')), q, r));
+      draft.style.setProperty('--c', node ? getComputedStyle(node).getPropertyValue('--c') : 'var(--sky)');
+    }
     if (d.x > list.left - 40 && d.x <= list.right) {
       if (d.y < list.top + 28) right.scrollTop -= 8;
       else if (d.y > list.bottom - 28) right.scrollTop += 8;
@@ -511,7 +562,10 @@ function todoOpenDay(key, button) {
     d.y = e.clientY;
     if (!d.active && Math.hypot(d.x - d.x0, d.y - d.y0) > 5) {
       d.active = true;
-      d.b.swallow = true;
+      if (d.origin) {
+        suppressSlotClick = true;
+        d.lift = liftAssignment(d.b, d.x0, d.y0);
+      } else d.b.swallow = true;
       day.classList.add('dragging');
       aim(null);
       dragTo();
@@ -526,7 +580,8 @@ function todoOpenDay(key, button) {
     if (d.b.hasPointerCapture(d.ptr)) d.b.releasePointerCapture(d.ptr);
     draft.removeAttribute('d');
     day.classList.remove('dragging');
-    const over = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest('.period');
+    const over = cancel ? null : destination(d, e.clientX, e.clientY);
+    if (d.lift) return placeAssignment(d, over, e);
     if (over) connect(d.id, slot(over.dataset.slot));
     else {
       peek = null;
@@ -539,7 +594,7 @@ function todoOpenDay(key, button) {
   window.addEventListener('keydown', (e) => {
     if (day.hidden || dialog.open || e.target.closest('dialog')) return;
     if (e.key === 'Escape') {
-      if (!memoPages.hidden) {
+      if (!drag && !memoPages.hidden) {
         setMemo(false);
         memoButton.focus();
         return;
