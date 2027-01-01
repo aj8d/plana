@@ -92,6 +92,18 @@ async function expectPin(page: Page, title: string, listed: boolean) {
   await expect(pin(page, title)).toHaveAttribute('aria-pressed', String(listed));
 }
 
+test('子の有無や階層によらず予定候補のボタンが行の右端に揃う', async ({ page }) => {
+  async function expectAligned() {
+    const parent = (await pin(page, 'ログイン画面').boundingBox())!;
+    const sibling = (await pin(page, '登録画面').boundingBox())!;
+    expect(Math.abs(parent.x - sibling.x)).toBeLessThan(1);
+  }
+  await expectAligned();
+  await button(page, 'ログイン画面の子タスクを開く（1件）').click();
+  await expect(task(page, '入力欄を置く')).toBeVisible();
+  await expectAligned();
+});
+
 test('親と子のリストボタンは完了にせず、予定候補だけを追加・解除する', async ({ page }) => {
   const child = '画面構成を描く';
   await button(page, '設計に子タスクを追加').click();

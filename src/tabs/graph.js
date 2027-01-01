@@ -264,7 +264,7 @@ function nodeHTML(n) {
   const branch = opens ? branchButton(n, title, left) : '';
   return (
     '<div class="node-line' + (n.id === branchId ? ' chosen' : '') + '">' +
-    node + '<div class="node-actions">' + pin + branch + '</div></div>'
+    node + '<div class="node-actions">' + branch + pin + '</div></div>'
   );
 }
 function branchButton(n, title, left) {
