@@ -1,8 +1,13 @@
 # Plana 引き継ぎ
 
-## セットアップから今日の予定・ノード・カレンダーへ（`/`）
+## セットアップからホーム・今日の予定・ノード・カレンダーへ（`/`）
 
-`prototype/main` の入口は `/`。以前の `/prototype/journey` もここを開く。手順は README 冒頭を参照。ホーム案は保留し、報告履歴は各タスクの詳細に置く。
+`prototype/main` の入口は `/`。以前の `/prototype/journey` もここを開く。手順は README 冒頭を参照。初期の起動画面は「今日の予定」。設定から「ホーム」に変更できる。
+
+- `src/tabs/homePlan.ts` は時間帯の順に未完了の候補を集め、重複を除く。ホームで選んだ当日の作業は `currentWork` に保存し、日付が変わると外す。候補の登録や工程順は変えない。作業がなければ前日以前の報告が最も新しい未完了の候補を提示し、本人が時間帯を選んだときだけ配置する。
+- `src/tabs/home.js` とタスク詳細は `reports.js` の下書きと報告保存を共有する。ホームでの一括完了は本人が選んだ子孫だけを含める。直後の取り消しは、今回の操作の対象と直前の作業選択のみを戻す。
+- ホームの進捗確認は明示的にオンにしたときのみ。作業画面から離れたりブラウザのタブを非表示にしたりすると一旦停止し、戻ると設定した間隔で計り直す。OSの通知は使わない。
+- `bun scripts/team-demos/build.ts ../Plana-Demos` で操作例14本と単体で開ける一覧を作る。デモ専用のビルドで保存先をメモリ内のサンプルに、モデルを固定回答に置き換える。通常の `/` にはデモの分岐やサンプルを含めない。
 
 - `src/entry.js` が `src/tabs/session.ts` から現在の保存を読み、初回・目標追加時は React の `src/tabs/Setup.tsx`、登録済みなら `src/tabs/index.js` を開く。各画面のスタイルは分ける。登録後の閲覧や手作業の編集にモデルの再準備は要らない。
 - 初回は `NanoSetup` と `JourneySetup` を使う。`/` と `/?setup` はノードと同じ配色・余白の `src/tabs/layout.css` と `setup.css` を使い、風景画像を読み込まない。旧ホームの `journey.css` は `FocusHome` 側で読み込む。`src/tabs/personal.ts` が `registerGoal` の結果を目標・工程・今日の作業に変換する。目標の「実現したいこと」と、選んだ作業の「今日の到達点」は各レコードの `memo` に保存する。前提は同じ目標内の直前の工程。完了は本人が指定したときだけ。ノードの目標名から「目標を追加」を選ぶと同じセットアップで既存の時間帯を使う。
@@ -19,7 +24,7 @@
 - 期限と作業報告も反対側の1枠を使う。下書きの期限は親の位置に一時表示し、閉じると親が戻る。親の期限や別の子を開いても、同じ親の詳細を開いている間は「＋ 子タスク」で下書きに戻れる。キャンセル時は破棄する。左右の切り替えと保存は `tests/task-creation.spec.ts`、`tests/task-side-panels.spec.ts` で確認する。
 - 詳細右上の吹き出しから `src/tabs/reports.js` が作業報告を開く。期限と同じ `positionBesideTask` で位置を決める。バッジはそのタスクの保存済み報告数。履歴は古い順に並べ、開いたときは最後の報告を表示する。未送信の文はページ内でタスク別に保持し、保存に失敗した場合も消さない。
 - カレンダーの表の横ドラッグは下のバーと同じ `move` で日付と進捗を更新する。日付や予定・実績はクリックしたときだけ詳細を開く。線は実際に登録した予定、完了日、報告から描く。同じタスクに同日複数回報告しても実績は1件にまとめる。日付が変わったら時間帯への配置を外し、候補と前日の記録は残す。
-- `bun run test`、`bun run build`、`bun run test:e2e tests/tabs.spec.ts tests/task-*.spec.ts tests/setup-review.spec.ts tests/journey.spec.ts tests/focus-continuation.spec.ts tests/roadmap-setup.spec.ts` を実行する。ブラウザテストの Prompt API は模擬応答。実機では実際の卒制の入力から得られる工程と現在地を確認する。
+- `bun run test`、`bun run build`、`bun run test:e2e tests/tabs.spec.ts tests/task-*.spec.ts tests/team-demos.spec.ts tests/setup-review.spec.ts tests/journey.spec.ts tests/focus-continuation.spec.ts tests/roadmap-setup.spec.ts` を実行する。ブラウザテストの Prompt API は模擬応答。実機では実際の卒制の入力から得られる工程と現在地を確認する。
 
 ## 旧ホームでの目標設定から翌日の再開まで（`/prototype/focus-home?personal`）
 
