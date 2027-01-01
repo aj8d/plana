@@ -85,13 +85,14 @@ function playShift(move) {
       height: region.height + 'px',
     });
     const shadow = overlay.attachShadow({ mode: 'closed' });
-    const css = document.querySelector('head style').cloneNode(true);
+    // Vite injects style elements in development and links CSS files in a build.
+    const styles = all('head style, head link[rel="stylesheet"]').map((el) => el.cloneNode(true));
     const body = document.createElement('div');
     body.className = 'overview';
     body.style.cssText =
       'position:absolute;inset:0;--muted:#71757c;--line:#e7e8eb;color:#292d34;container-type:inline-size';
     body.append(exit.ghost);
-    shadow.append(css, body);
+    shadow.append(...styles, body);
     document.body.append(overlay);
     run.overlay = overlay;
     const image = exit.ghost;
