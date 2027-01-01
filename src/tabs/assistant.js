@@ -290,6 +290,21 @@ export function createAssistant(show, fail) {
     input.value = value;
     const guard = version();
     dialog.querySelector('button').onclick = () => dialog.close();
+    if (max) {
+      const presets = document.createElement('div');
+      presets.className = 'time-presets';
+      for (const minutes of [15, 30, 45, 60]) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = minutes + '分';
+        option.onclick = () => {
+          input.value = minutes;
+          input.form.requestSubmit();
+        };
+        presets.append(option);
+      }
+      dialog.querySelector('label').after(presets);
+    }
     dialog.querySelector('form').onsubmit = e => {
       e.preventDefault();
       dialog.close();

@@ -131,6 +131,19 @@ test('外出をまたぐ移動は確認を待ち、予定だけを戻しても�
   expect(task(restored).reports?.map(r => r.text)).toEqual([text]);
 });
 
+test('報告中の30分をワンクリックで60分に直し、移動の確認中は直前の予定を保つ', async ({ page }) => {
+  const { time } = await open(page);
+  await send(page);
+  await expect(time).toHaveText(/^11:15/);
+  await button(page, '残り時間を修正').click();
+  await page.getByRole('dialog').getByRole('button', { name: '60分' }).click();
+  await expect(button(page, '14:00に移す')).toBeVisible();
+  await expect(time).toHaveText(/^11:15/);
+  await button(page, '14:00に移す').click();
+  await expect(time).toHaveText(/^14:00/);
+  expect(task(await read(page)).reports?.map(r => r.text)).toEqual([report]);
+});
+
 test('移動を見送り、完了の提案があっても自分で完了を選ぶまでタスクは残る', async ({ page }) => {
   const { data, time } = await open(page);
   await send(page, 'あと60分必要');

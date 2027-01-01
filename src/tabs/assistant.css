@@ -55,6 +55,9 @@
 .assist-edit input{display:block;margin:12px 0;width:100%}
 .assist-edit form>div{display:flex;justify-content:flex-end;gap:10px}
 .assist-edit button{padding:7px 13px;font-size:12px}
+.assist-edit .time-presets{margin-bottom:20px;gap:6px}
+.assist-edit .time-presets button{flex:1;background:#f0f4fa;color:var(--main);padding:7px 4px}
+.assist-edit .time-presets button:hover{background:#e2eaf6}
 .assist-edit [type=submit]{background:var(--main);color:white}
 #plan-note{margin:16px 0 8px}
 #plan-note input{flex:1;font-size:12.5px}
