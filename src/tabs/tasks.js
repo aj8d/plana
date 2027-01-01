@@ -6,6 +6,8 @@ const data = planner.data;
 const states = { active: '進行中', idle: '未着手', done: '完了' };
 const tones = ['#4F6D9F', '#288576', '#5278b4', '#8868aa'];
 const isGoal = (t) => t?.id === 'root';
+// A task keeps its chosen color even after its weight preset is edited or removed.
+const taskColor = (t) => !isGoal(t) && /^#[0-9a-f]{6}$/i.test(t?.color) ? t.color : tones[0];
 const projects = data.tasks.filter(isGoal).map((root) => ({
   get name() { return root.title; },
   ordered: true,
@@ -75,6 +77,7 @@ function todoDayRows() {
         title: t.title,
         pi: t.pi,
         project: projectName(t),
+        color: taskColor(t),
         done: !!t.done,
         trashed: !!t.bin,
         note: last?.text || '',
@@ -147,6 +150,7 @@ export {
   rootTask,
   stash,
   tallies,
+  taskColor,
   taskReports,
   todoAddPersonal,
   todoDayRows,

@@ -13,7 +13,10 @@
 .tree-stage:not(.ordered) .columns{grid-template-columns:repeat(var(--lanes),minmax(0,1fr))}
 .leaf-row,.ordered .leaf-row{padding-left:calc(11px + var(--indent,0px))}
 .tick-task{display:grid;place-items:center;width:23px;height:23px;margin:-4px;flex:none;color:#9ba4b0;border-radius:7px}
-.tick-task:hover{color:var(--main);background:#e6eef9}
+.tick-task:hover{background:color-mix(in srgb,var(--tone) 11%,white)}
+.map-node:not(.done) .tick-task,#detail .task-editor:not(.is-done) .todo-done,#detail .child-done:not(.checked){color:var(--tone)}
+.node-line .map-node :is(.node-title,.leaf-text),.pair-title strong,.child-open span,.saved-label span,
+#detail .task-editor :is(.todo-title,.new-child){color:color-mix(in srgb,var(--tone) 56%,#192330)}
 .done .tick-task,.child-done.checked,#detail .task-editor.is-done .todo-done{color:#268b78}
 .leaf-row .child-percent,.leaf-row .due-tag{margin-left:auto;font-size:10.5px;color:#727d90;flex:none}
 .leaf-row small+svg:last-child{margin-left:0}
@@ -98,7 +101,7 @@
 .child-line{gap:5px;min-height:30px}
 .child-done svg{width:15px;height:15px}
 .child-open{padding:5px;gap:8px;flex:1;min-width:0;text-align:left}
-.child-open small{margin-left:auto;font-size:10.5px}
+.child-open small{margin-left:auto;font-size:10.5px;color:var(--tone)}
 .child-open svg{color:#98a1ad}
 .child-open[aria-expanded=true]{background:#eef3fa;color:var(--main)}
 .child-open[aria-expanded=true] svg{color:inherit}
@@ -194,7 +197,7 @@
 .node-line:has(.open-children:hover) .leaf:not(.current):not([aria-pressed=true]){box-shadow:none}
 .node-line.chosen .open-children .child-count{background:#fff}
 .node-line.chosen .leaf{background:#eff4fb;box-shadow:inset 0 0 0 1px #dee7f5}
-.node-line.chosen .leaf-text{color:var(--main);font-weight:600}
+.node-line.chosen .leaf-text{font-weight:600}
 .tree-stage.drilling{--gap:clamp(68px,8cqw,110px);padding-block:39px}
 .drilling .trunk{position:absolute;top:0;left:0;right:0;justify-content:flex-start}
 .depth-bar,.depth-bar button,.pair-head,.pair-title,.panel-add{display:flex;align-items:center}

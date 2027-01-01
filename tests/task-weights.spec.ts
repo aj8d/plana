@@ -65,6 +65,7 @@ test('重みは縦に並び、追加した設定を既存の工程にも新し�
   await button(page, 'ノード').click();
   await implementation(page).click();
   await expect(page.locator('.weight-readout')).toContainText('集中 75%');
+  await expect(page.locator('.task-editor .todo-done')).toHaveCSS('color', 'rgb(209, 108, 131)');
   await expect(page.locator('.parent-meter')).toContainText('40.0%');
 });
 
@@ -137,4 +138,31 @@ test('候補が増えても開き直した時に選択中の重みが見える',
   await implementation(page).click();
   await expect(last).toHaveAttribute('aria-pressed', 'true');
   await expect(last).toBeInViewport({ ratio: 0.95 });
+});
+
+test('重みだけを変えてもノード・今日の両列・カレンダーのタスク色が揃う', async ({ page }) => {
+  await page.keyboard.press('Escape');
+  const login = page.getByRole('button', { name: /^ログイン画面、進行中/ });
+  const ring = login.locator('.tick-task');
+  const purple = 'rgb(151, 112, 194)';
+  await expect(ring).toHaveCSS('color', 'rgb(82, 120, 180)');
+  const blueName = await login.locator('.leaf-text').evaluate(el => getComputedStyle(el).color);
+  await login.click();
+  await levels(page).getByRole('button', { name: /難しい.*100%/ }).click();
+  await expect(page.locator('.task-editor .todo-done')).toHaveCSS('color', purple);
+  await page.keyboard.press('Escape');
+  await expect(ring).toHaveCSS('color', purple);
+  await expect(login.locator('.leaf-text')).not.toHaveCSS('color', blueName);
+  await expect(login).toHaveAccessibleDescription(/難しい 100%/);
+  await expect(button(page, 'ログイン画面を今日の予定候補から外す')).toHaveCSS('color', 'rgb(79, 109, 159)');
+  await implementation(page).click();
+  await expect(page.locator('.child-done')).toHaveCSS('color', purple);
+  await page.keyboard.press('Escape');
+  await button(page, '今日の予定').click();
+  await expect(page.locator('.source .task-icon')).toHaveCSS('color', purple);
+  await expect(page.locator('.assigned > svg')).toHaveCSS('color', purple);
+  await page.reload();
+  await button(page, 'カレンダー').click();
+  const event = page.locator('.time-block[title*="ログイン画面"]');
+  await expect(event).toHaveCSS('--tone', '#9770c2');
 });

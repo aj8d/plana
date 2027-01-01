@@ -67,10 +67,9 @@
 .source-text small{flex:none;max-width:32%;min-width:25px;font-size:11px;color:#656e7c;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Keep the connection ports and keyboard focus ring at full contrast. */
 .source.linked :is(.task-icon,.source-text){opacity:.69}
-.source.linked .task-icon{filter:saturate(.5)}
+.source-text b,.assigned .entry-name{color:color-mix(in srgb,var(--task-color) 56%,#192330)}
 .source.linked .source-text small{color:#384251}
 .source.linked:is(:hover,:focus-visible) :is(.task-icon,.source-text){opacity:.81}
-.source.linked:is(:hover,:focus-visible,.chosen) .task-icon{filter:none}
 .day .source:is(:hover,:focus-visible,.related){background:#fff;box-shadow:0 1px 2px #1b30430d;color:var(--ink)}
 .day .source.chosen{background:#fff;box-shadow:0 0 0 1px var(--sky),0 1px 4px #1e376110}
 .from-dot,.to-dot{
@@ -172,7 +171,7 @@
  .lifted-assignment{animation:lift-entry .14s ease-out}
  @keyframes lift-entry{from{scale:1;box-shadow:0 1px 3px #243b5b0d}}
  .wire{transition:opacity .15s,stroke-width .15s}
- .source :is(.task-icon,.source-text){transition:opacity .16s ease-out,filter .16s ease-out}
+ .source :is(.task-icon,.source-text){transition:opacity .16s ease-out}
  .day .source,.day .period{transition:background-color .16s,box-shadow .16s}
  .sky-icon{animation:drift 4s ease-in-out infinite alternate;animation-delay:var(--delay,-1s)}
  @keyframes drift{from{transform:translateY(.6px) rotate(-3deg)}to{transform:translateY(-1.2px) rotate(3deg)}}

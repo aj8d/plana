@@ -11,12 +11,12 @@ import {
   newChild,
   notifyDay,
   projectName,
-  projects,
   states,
   reaches,
   rootTask,
   stash,
   tallies,
+  taskColor,
 } from './tasks.js';
 import { stopShift } from './slide.js';
 import { editWeights, showWeights } from './weights.js';
@@ -31,11 +31,9 @@ import {
   model,
   position,
   positionBesideTask,
-  project,
   rebuildTree,
   revealNode,
   selected,
-  shade,
   taskPanelSide,
 } from './graph.js';
 
@@ -124,10 +122,6 @@ function openEditor(t, button) {
   stopShift();
   returnTo = button;
   detail.className = 'editing';
-  detail.style.setProperty(
-    '--tone',
-    t.pi === projects.indexOf(project) && byId(t.id) ? shade(byId(t.id)) : 'var(--main)',
-  );
   setEditor(t);
   detail.showModal();
   fitFields();
@@ -284,7 +278,7 @@ for (const d of [detail, shelf])
 function meterLine(t) {
   const { pct, kids, done, value, total } = tallies(t);
   return (
-    '<div class="live-progress" title="完了した重み ' +
+    '<div class="live-progress" style="--tone:' + taskColor(t) + '" title="完了した重み ' +
     value +
     ' / ' +
     total +
@@ -466,6 +460,7 @@ function updateEditor(pane) {
   const state = statusOf(t),
     completeBtn = ed('.todo-done'),
     pin = ed('.pin-today');
+  root.style.setProperty('--tone', taskColor(t));
   root.classList.toggle('is-done', !!t.done);
   if (completeBtn) {
     completeBtn.setAttribute('aria-pressed', !!t.done);
@@ -502,7 +497,7 @@ function renderChildren(pane) {
     kids
       .map(
         (c) =>
-          '<div class="child-line" data-key="' +
+          '<div class="child-line" style="--tone:' + taskColor(c) + '" data-key="' +
           c.key +
           '">' +
           iconButton(
@@ -515,9 +510,7 @@ function renderChildren(pane) {
           html(c.title) +
           '"><span>' +
           html(c.title) +
-          '</span><small style="color:' +
-          c.color +
-          '">' +
+          '</span><small>' +
           c.weight +
           '%</small>@ChevronRight[13]@</button></div>',
       )
@@ -765,7 +758,7 @@ function openShelf(kind) {
           const t = g.find((c) => entry(c.parent)?.bin !== c.bin) || g[0];
           const full = g.map((c) => c.title).join('、');
           return (
-            '<div class="saved-item"><button class="saved-label" title="' +
+            '<div class="saved-item" style="--tone:' + taskColor(t) + '"><button class="saved-label" title="' +
             html(full) +
             '" ' +
             (trash ? 'disabled' : '') +

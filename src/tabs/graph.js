@@ -1,6 +1,6 @@
 import { $, all, choose, detail, items, menu, overview } from './layout.js';
 import { deadlineLabel } from './dates.js';
-import { down, html, materialize, projects, states, tones } from './tasks.js';
+import { down, html, materialize, projects, states, taskColor, tones } from './tasks.js';
 import { inFlight, playShift, prepareShift, stopShift } from './slide.js';
 import { positionCalendar } from './range.js';
 import { bindDayPin, openChild, openEditor, quickToggle, shelf } from './editor.js';
@@ -20,7 +20,8 @@ let project,
 const byId = (id) => model.nodes.find((n) => n.id === id);
 const card = (n) => n && document.getElementById('n-' + n.id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const shade = (n) => tones[n.lane] || tones[1 + ((n.lane - 1) % 3)];
+// Calendar lanes keep their own color. Individual nodes and events use the task's weight.
+const shade = (n) => n.color ? taskColor(n) : tones[n.lane] || tones[1 + ((n.lane - 1) % 3)];
 const tone = (n) => '--tone:' + shade(n);
 const dot = (s) => '<i class="dot ' + s + '" aria-hidden="true"></i>';
 function pct(n) {
@@ -246,7 +247,8 @@ function nodeHTML(n) {
     (current ? ' current' : '') +
     (opens ? ' has-branch' : '') +
     '"' +
-    (n.depth ? ' aria-keyshortcuts="Space" aria-description="スペースで' + action + '"' : '') +
+    (n.depth ? ' aria-keyshortcuts="Space" aria-description="スペースで' + action +
+      '。重み ' + html(n.weightLabel) + ' ' + html(n.weight) + '%"' : '') +
     ' tabindex="-1" aria-haspopup="dialog" aria-label="' +
     title +
     '、' +

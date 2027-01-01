@@ -1,6 +1,6 @@
 import { $, all, items } from './layout.js';
 import { dateValue, localToday } from './dates.js';
-import { changeDay, data, entry, stash, tones, todoAddPersonal, todoDayRows } from './tasks.js';
+import { changeDay, data, entry, stash, todoAddPersonal, todoDayRows } from './tasks.js';
 import { openEditor } from './editor.js';
 import { liftAssignment } from './dayOrder.js';
 
@@ -290,10 +290,9 @@ function todoOpenDay(key, button) {
       delete work[id];
       changes.add(id);
     }
-    rows.forEach(({ key: id, title, project, pi }, index) => {
-      if (work[id]?.[0] === title && work[id]?.[1] === project) return;
-      const color = tones[pi % tones.length] || '#5e809e',
-        icon = pi < 0 ? '@Notebook[16]@' : '@ListTodo[16]@';
+    rows.forEach(({ key: id, title, project, pi, color }, index) => {
+      if (work[id]?.[0] === title && work[id]?.[1] === project && work[id]?.[2] === color) return;
+      const icon = pi < 0 ? '@Notebook[16]@' : '@ListTodo[16]@';
       if (!work[id]) addSource(id, index);
       work[id] = [title, project, color, icon];
       const b = src(id);

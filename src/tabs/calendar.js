@@ -91,8 +91,10 @@ const calendar = (() => {
     function add(t, start, end, plan, opts = {}) {
       const pi = t.pi;
       if (!every && pi !== calendarScope) return;
-      const lane = every ? (pi < 0 ? projects.length + 1 : pi + 1) : maps[pi].get(t.key)?.lane || 0;
-      const e = { key: t.key, pi, title: t.title, lane, start, end, plan, ...opts };
+      const node = maps[pi]?.get(t.key);
+      const lane = every ? (pi < 0 ? projects.length + 1 : pi + 1) : node?.lane || 0;
+      const color = node?.color ?? t.color ?? (pi < 0 ? entry(t.key)?.color : undefined);
+      const e = { key: t.key, pi, title: t.title, color, lane, start, end, plan, ...opts };
       if (start === end) {
         const id = JSON.stringify([t.key, start, plan]);
         if (seen.has(id)) return seen.get(id);
@@ -235,7 +237,7 @@ const calendar = (() => {
           '" data-lane="' +
           e.lane +
           '" style="' +
-          tone(e) +
+          tone(group.length > 1 ? rows[e.lane] : e) +
           ';left:' +
           (left * 100) / windowDays +
           '%;width:' +
