@@ -21,8 +21,17 @@
 .branch-plus{position:absolute;right:-30px;top:calc(50% - 13px);color:#929baa;opacity:0;border-radius:7px}
 .branch-plus:before{content:"";position:absolute;right:100%;height:100%;width:8px}
 .branch:focus-within .branch-plus,.branch:hover .branch-plus,.branch-plus:focus-visible{opacity:1}
-.branch:not(:has(.leaf)){min-height:46px}
-.branch:not(:has(.leaf)) .branch-plus{position:relative;top:auto;right:auto;opacity:1;width:100%;height:30px}
+/* Only a populated branch needs its own window. */
+.floating-add{width:28px;height:28px;flex:none;justify-content:center;color:#718096;border-radius:50%}
+.floating-add:is(:hover,:focus-visible){background:#e7edf7;color:var(--main)}
+.ordered .group:has(>.floating-add){grid-template-columns:calc((100% - var(--gap))/2) max-content;column-gap:12px}
+.ordered .group:has(>.floating-add)>.tray:after{display:none}
+.tree-stage.ordered:not(:has(.branch)) :is(.trunk,.group),
+.tree-stage.drilling:not(:has(.branch-right)) .columns{
+  width:calc((100% - var(--gap))/2);margin-inline:auto;grid-template-columns:100% max-content;column-gap:12px;justify-content:start
+}
+.drilling .floating-add{position:absolute;transform:translateY(-50%);z-index:3}
+.branch-stack:empty{display:none}
 #detail.editing,#shelf{width:386px;padding:7px;color:#353c46;font-size:12px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;box-shadow:0 12px 41px #162a4714,0 2px 6px #14294b0a;border:var(--frame-edge);border-radius:14px;background:var(--paper)}
 #detail.editing::backdrop,#shelf::backdrop{background:#2336510b}
 #detail.editing .detail-head,#shelf .detail-head{min-height:39px;gap:5px;padding:1px 4px 3px 6px}
@@ -163,11 +172,11 @@
 .node-line.chosen .leaf-text{color:var(--main);font-weight:600}
 .tree-stage.drilling{--gap:clamp(68px,8cqw,110px);padding-block:39px}
 .drilling .trunk{position:absolute;top:0;left:0;right:0;justify-content:flex-start}
-.depth-bar,.depth-bar button,.pair-head,.pair-title,.panel-add,.panel-empty{display:flex;align-items:center}
+.depth-bar,.depth-bar button,.pair-head,.pair-title,.panel-add{display:flex;align-items:center}
 .depth-bar{gap:3px;font-size:12px;color:#727e8e;max-width:100%}
 .depth-bar>svg{color:#a0aaba}
 .depth-bar button{gap:7px;min-width:0;height:26px;padding:0 6px}
-.depth-bar button:hover,.panel-add:hover,.panel-empty:hover{background:#eaf0f8;color:var(--main)}
+.depth-bar button:hover,.panel-add:hover{background:#eaf0f8;color:var(--main)}
 .depth-bar button span,.pair-title strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #branch-back{flex:none;justify-content:center;width:26px;color:#586e8c}
 #branch-home{max-width:300px}
@@ -196,7 +205,6 @@
 .branch-rows .leaf:before{display:none}
 .branch-rows .leaf-row{padding-block:11px}
 .branch-rows .step-index{flex:none;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.panel-empty{justify-content:center;gap:6px;font-size:12px;width:100%;height:41px;color:#72809a}
 .drilling .current .sub{padding:0 13px 9px}
 #tree .drilling path.edge{stroke:color-mix(in srgb,var(--cable) 55%,white);stroke-width:1.2}
 #tree .drilling path.in-path{stroke:var(--cable);stroke-width:1.5}

@@ -46,7 +46,7 @@ let branchId = null,
   overviewPosition = null;
 const branchNode = () => branchId && byId(branchId);
 const rightPanel = (id) => stage.querySelector('.branch-right[data-parent="' + id + '"]');
-const rightGroups = (src) => src.parent.children.filter((n) => n.children.length || n === src);
+const rightGroups = (src) => src.parent.children.filter((n) => n.children.length);
 const ancestors = (n) => {
   const path = [];
   for (let a = n; a?.parent; a = a.parent) path.unshift(a);
@@ -74,17 +74,17 @@ function focusGroup(n) {
     b.setAttribute('aria-pressed', String(current));
     b.closest('.node-line').classList.toggle('chosen', current);
   }
-  const panel = rightPanel(n.id);
-  panel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (n.children.length) {
+    rightPanel(n.id).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     selected = n.children[0];
     focusNode(selected);
   } else {
     selected = n;
     setStop(n);
-    panel.querySelector('.panel-empty').focus();
+    card(n).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   drawTree();
+  if (!n.children.length) stage.querySelector('.floating-add').focus({ preventScroll: true });
 }
 function openBranch(n, focus = n) {
   stopShift();
@@ -281,20 +281,32 @@ function nodeHTML(n) {
     '<span class="expand-arrow">@ChevronRight[14]@</span></button></div>'
   );
 }
+function addButton(parent, className) {
+  return (
+    '<button class="' +
+    className +
+    '" data-parent="' +
+    parent.id +
+    '" title="子タスクを追加" aria-label="' +
+    html(parent.title) +
+    'に子タスクを追加">@Plus[16]@</button>'
+  );
+}
+function phaseHTML(n) {
+  const children = n.children.length
+    ? '<div class="branch window-frame" data-series="' +
+      n.id +
+      '">' +
+      n.children.map(nodeHTML).join('') +
+      addButton(n, 'branch-plus') +
+      '</div>'
+    : addButton(n, 'floating-add');
+  return '<div class="group">' + nodeHTML(n) + children + '</div>';
+}
 function panelHTML(parent, side) {
   const children = parent.children;
   const num = project.ordered ? '<span class="step-index">' + outline(parent) + '</span>' : '';
   const caption = parent.depth === 1 ? mark(parent) : '<span class="mark window-mark">@ListTree[16]@</span>';
-  const add =
-    '<button class="panel-add" data-parent="' +
-    parent.id +
-    '" title="子タスクを追加" aria-label="' +
-    html(parent.title) +
-    'に子タスクを追加">@Plus[16]@</button>';
-  const empty =
-    '<button data-parent="' +
-    parent.id +
-    '" class="panel-empty" aria-label="最初の子タスクを追加">@Plus[15]@子タスク</button>';
   return (
     '<div class="branch-' +
     side +
@@ -313,12 +325,12 @@ function panelHTML(parent, side) {
     '<strong>' +
     html(parent.title) +
     '</strong></button>' +
-    add +
+    addButton(parent, 'panel-add') +
     '</div>' +
     '<div class="branch-rows window-content" data-parent="' +
     parent.id +
     '">' +
-    (children.length ? children.map(nodeHTML).join('') : empty) +
+    children.map(nodeHTML).join('') +
     '</div></div>'
   );
 }
@@ -350,6 +362,7 @@ function renderPair(src, move) {
     '</div>';
   $('.columns').innerHTML =
     panelHTML(src.parent, 'left') +
+    (src.children.length ? '' : addButton(src, 'floating-add')) +
     '<div class="branch-stack">' +
     groups.map((n) => panelHTML(n, 'right')).join('') +
     '</div>';
@@ -400,22 +413,7 @@ function makeTree(move) {
     shown = model.nodes.filter((n) => n.depth <= 2);
     $('.trunk').innerHTML = nodeHTML(model.root);
     stage.style.setProperty('--lanes', Math.max(1, phases.length));
-    $('.columns').innerHTML = phases
-      .map(
-        (n) =>
-          '<div class="group">' +
-          nodeHTML(n) +
-          '<div class="branch window-frame" data-series="' +
-          n.id +
-          '">' +
-          n.children.map(nodeHTML).join('') +
-          '<button class="branch-plus" data-parent="' +
-          n.id +
-          '" aria-label="' +
-          html(n.title) +
-          'に子タスクを追加" title="子タスクを追加">@Plus[14]@</button></div></div>',
-      )
-      .join('');
+    $('.columns').innerHTML = phases.map(phaseHTML).join('');
   }
   if (!shown.includes(selected)) selected = pair ? src : firstVisible(selected) || model.root;
   if (!shown.includes(selected)) selected = pair ? src : model.root;
@@ -619,6 +617,16 @@ function drawPair(b) {
     stack = $('.branch-stack').getBoundingClientRect();
   const x = left.getBoundingClientRect().right - b.x;
   const box = left.querySelector('.branch-rows').getBoundingClientRect();
+  // Keep the empty row's add button outside the scrolling list and out of
+  // the right-hand stack, so populated siblings never shift when it appears.
+  const add = stage.querySelector('.floating-add');
+  if (add) {
+    const row = card(src).getBoundingClientRect();
+    const middle = (row.top + row.bottom) / 2;
+    add.hidden = middle < box.top || middle > box.bottom;
+    add.style.left = x / zoom + 12 + 'px';
+    add.style.top = (middle - b.y) / zoom + 'px';
+  }
   const port = (px, py, cls) =>
     '<circle class="port ' + cls + '" cx="' + px + '" cy="' + py + '" r="' + 4 * zoom + '"/>';
   let svg = '';
