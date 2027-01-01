@@ -7,8 +7,10 @@
 - `src/entry.js` が `src/tabs/session.ts` から現在の保存を読み、初回・目標追加時は React の `src/tabs/Setup.tsx`、登録済みなら `src/tabs/index.js` を開く。各画面のスタイルは分ける。登録後の閲覧や手作業の編集にモデルの再準備は要らない。
 - 初回は `NanoSetup` と `JourneySetup` を使う。`src/tabs/personal.ts` が `registerGoal` の結果を目標・工程・今日の作業に変換する。目標の「実現したいこと」と、選んだ作業の「今日の到達点」は各レコードの `aim`。前提は同じ目標内の直前の工程。完了は本人が指定したときだけ。全体図の目標名から「目標を追加」を選ぶと同じセットアップで既存の時間帯を使う。
 - タスク、重み設定、時間帯、日別記録は localStorage の `plana.tabs.personal.1` にまとめて書き込む。読取不能時と別タブが更新した場合は上書きしない。v17 の `plana.tabs.todo.1`、`plana.tabs.day.1`、`plana.tabs.days.1` と `plana.tabs.calendar.base` はサンプルを含むため読み込まず、消去もしない。旧ホームのデータも別に保つ。
+- 全体図の「完了タスク一覧」と「ゴミ箱」は全目標と個人タスクを検索する。横の件数は表示中の目標の末端タスクだけを集計する。ゴミ箱への移動と復元は一緒に移動した親子単位。完全削除時は時間帯と前提タスクからも参照を外す。
+- 「＋」は親の下に未保存の子タスクを開く。名前を確定するまで ID を発行せず、期限や重みを変えても日別記録に書き込まない。重みの候補は `src/tabs/weights.js` で縦に表示し、最初の3件は編集、追加分は編集と削除ができる。達成率は各タスクに保存した割合から計算する。
 - カレンダーの線は実際に登録した予定、完了日、報告から描く。同じタスクに同日複数回報告しても実績は1件にまとめる。日付が変わったら時間帯への配置を外し、候補と前日の記録は残す。
-- `bun run test`、`bun run build`、`bun run test:e2e tests/tabs.spec.ts tests/journey.spec.ts tests/focus-continuation.spec.ts tests/roadmap-setup.spec.ts` を実行する。ブラウザテストの Prompt API は模擬応答。実機では実際の卒制の入力から得られる工程と現在地を確認する。
+- `bun run test`、`bun run build`、`bun run test:e2e tests/tabs.spec.ts tests/task-*.spec.ts tests/journey.spec.ts tests/focus-continuation.spec.ts tests/roadmap-setup.spec.ts` を実行する。ブラウザテストの Prompt API は模擬応答。実機では実際の卒制の入力から得られる工程と現在地を確認する。
 
 ## 旧ホームでの目標設定から翌日の再開まで（`/prototype/focus-home?personal`）
 
