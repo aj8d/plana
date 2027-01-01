@@ -268,6 +268,8 @@ test('以前のセットアップで確定した工程と現在地も、再入�
   await expect(field(page, '今日の作業')).toHaveValue('コーディング');
   await button(page, 'この予定で始める').click();
   await expect(page).toHaveURL('/');
+  await expect(page.getByRole('region', { name: 'ホーム' })).toContainText('コーディング');
+  await button(page, '今日の予定').click();
   await expect(page.getByRole('group', { name: '予定候補' })).toContainText('コーディング');
   await button(page, 'ノード').click();
   const tree = page.getByRole('region', { name: 'ノード' });
