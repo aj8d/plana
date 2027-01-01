@@ -149,6 +149,7 @@ document.getElementById('root').innerHTML = `
     <h2 id="settings-title">設定</h2>
     <button type="button" aria-label="閉じる" class="mini" autofocus>@X[15]@</button>
   </div>
+  <div id="planner-options"></div>
   <div class="window-content">
     <div id="local-data">
       <div>このブラウザの保存データ<small></small></div>
@@ -156,7 +157,7 @@ document.getElementById('root').innerHTML = `
     </div>
     <section id="reset-prompt" aria-labelledby="reset-question" hidden>
       <h3 id="reset-question">保存データを削除しますか？</h3>
-      <p id="reset-scope">このブラウザの目標、タスク、予定、作業報告、ゴミ箱の中身、重みと時間帯の設定を削除します。<br>元には戻せません。</p>
+      <p id="reset-scope">このブラウザの目標、タスク、予定、作業報告、ゴミ箱の中身、重み、時間帯、ホームの設定を削除します。<br>元には戻せません。</p>
       <p role="alert" hidden></p>
       <div class="reset-actions">
         <button type="button" id="cancel-reset" aria-describedby="reset-scope">キャンセル</button>
