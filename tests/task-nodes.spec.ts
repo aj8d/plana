@@ -5,6 +5,7 @@ const day = '2027-01-05';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const nodes = (page: Page) => page.getByRole('region', { name: 'ノード', exact: true });
 const task = (page: Page, title: string) => nodes(page).getByRole('button', { name: new RegExp('^' + title + '、') });
+const pin = (page: Page, title: string) => nodes(page).locator(`button.node-pin[aria-label^="${title}を今日の予定候補"]`);
 const field = (page: Page) => page.getByRole('textbox', { name: '新しいタスク名', exact: true });
 
 test.use({ timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce' });
@@ -16,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   const implementation = data.tasks.find(t => t.title === '実装')!;
   const login = data.tasks.find(t => t.title === 'ログイン画面')!;
   data.tasks.push(taskRecord(data, draftTask(data, '入力欄を置く', login, day)));
-  data.tasks.push(taskRecord(data, draftTask(data, '登録画面', implementation, day)));
+  data.tasks.push(taskRecord(data, { ...draftTask(data, '登録画面', implementation, day), day: false }));
   let seed = '';
   openPlanner({ getItem: () => null, setItem: (_, value) => { seed = value; } }).save(data);
   await page.clock.setFixedTime(new Date(day + 'T09:00:00+09:00'));
@@ -84,34 +85,59 @@ async function expectCandidate(page: Page, title: string, listed: boolean) {
   await button(page, 'ノード').click();
 }
 
-for (const action of ['丸ボタン', 'Space']) {
-  test(`ノードの＋で追加したタスクを${action}で未選択→候補→完了→未選択に切り替える`, async ({ page }) => {
-    const title = '画面構成を描く';
-    await button(page, '設計に子タスクを追加').click();
-    await expect(button(page, '今日の予定候補に追加')).toHaveAttribute('aria-pressed', 'false');
-    await field(page).fill(title);
-    await field(page).press('Enter');
-    await expectCandidate(page, title, false);
+async function expectPin(page: Page, title: string, listed: boolean) {
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(task(page, title)).not.toHaveAccessibleName(/、完了/);
+  await expect(pin(page, title)).toHaveAccessibleName(title + 'を今日の予定候補' + (listed ? 'から外す' : 'に追加'));
+  await expect(pin(page, title)).toHaveAttribute('aria-pressed', String(listed));
+}
 
+test('親と子のリストボタンは完了にせず、予定候補だけを追加・解除する', async ({ page }) => {
+  const child = '画面構成を描く';
+  await button(page, '設計に子タスクを追加').click();
+  await expect(button(page, '今日の予定候補に追加')).toHaveAttribute('aria-pressed', 'false');
+  await field(page).fill(child);
+  await field(page).press('Enter');
+  for (const title of ['設計', child]) {
     const row = task(page, title);
+    const list = pin(page, title);
+    await expectCandidate(page, title, false);
+    await expectPin(page, title, false);
+    await button(page, 'ノード').focus();
+    await page.mouse.move(5, 5);
+    await expect(list).toHaveCSS('opacity', '0');
+    await row.hover();
+    await expect(list).not.toHaveCSS('opacity', '0');
+    await list.click();
+    await expectPin(page, title, true);
+    await expectCandidate(page, title, true);
+    await list.press('Space');
+    await expectPin(page, title, false);
+    await expectCandidate(page, title, false);
+  }
+});
+
+for (const [action, listed] of [['丸ボタン', false], ['Space', true]] as const) {
+  test(`${action}で直接完了し、取り消すと元の${listed ? '候補' : '候補外'}に戻る`, async ({ page }) => {
+    const title = '登録画面';
+    const row = task(page, title);
+    if (listed) await pin(page, title).press('Enter');
+    await expectPin(page, title, listed);
     const toggle = () => action === 'Space' ? row.press('Space') : row.locator('.tick-task').click();
     await toggle();
-    await expectCandidate(page, title, true);
-    await toggle();
     await expect(row).toHaveAccessibleName(/、完了/);
-    await expect(row.locator('.tick-task')).toHaveAttribute('title', '未選択に戻す');
+    await expect(pin(page, title)).toHaveCount(0);
     await expectCandidate(page, title, false);
-    await toggle();
-    await expect(row).toHaveAccessibleDescription(/今日の予定候補に追加/);
     await page.reload();
-    await expectCandidate(page, title, false);
-    await expect(row).not.toHaveAccessibleName(/、完了/);
+    await button(page, 'ノード').click();
+    await expect(row).toHaveAccessibleName(/、完了/);
     await toggle();
-    await expectCandidate(page, title, true);
+    await expectPin(page, title, listed);
+    await expectCandidate(page, title, listed);
   });
 }
 
-test('親のタイトルから候補を外すと、丸の1回目で候補に戻り2回目で子の完了を確認する', async ({ page }) => {
+test('親のタイトルで詳細を開き、未完了の子がいるときだけ一括完了を確認する', async ({ page }) => {
   const title = 'ログイン画面';
   const parent = task(page, title);
   const detail = page.getByRole('dialog', { name: 'タスクの詳細' });
@@ -121,19 +147,18 @@ test('親のタイトルから候補を外すと、丸の1回目で候補に戻�
   await button(page, '閉じる').click();
   await expectCandidate(page, title, false);
 
-  await parent.locator('.tick-task').click();
-  await expect(detail).toBeHidden();
-  await expectCandidate(page, title, true);
-  await parent.locator('.tick-task').click();
+  await parent.press('Space');
   await expect(detail).toContainText('子タスクも同時に完了しますか？');
-  await expect(detail.getByRole('checkbox', { name: '入力欄を置く' })).not.toBeChecked();
+  await detail.getByRole('checkbox', { name: '入力欄を置く' }).check();
   await button(page, '完了').click();
   await button(page, '閉じる').click();
   await expect(parent).toHaveAccessibleName(/、完了/);
-  await expectCandidate(page, title, false);
+  await expect(pin(page, title)).toHaveCount(0);
   await parent.locator('.tick-task').click();
-  await expect(parent).toHaveAccessibleDescription(/今日の予定候補に追加/);
-  await expectCandidate(page, title, false);
+  await expectPin(page, title, false);
+  await parent.locator('.tick-task').click();
+  await expect(detail).toBeHidden();
+  await expect(parent).toHaveAccessibleName(/、完了/);
 });
 
 test('子を持つ行の完了ボタンでは対象の詳細で一括完了を確認できる', async ({ page }) => {

@@ -1,9 +1,9 @@
 import { $, all, choose, detail, items, menu, overview } from './layout.js';
 import { deadlineLabel } from './dates.js';
-import { html, materialize, projects, states, tones } from './tasks.js';
+import { down, html, materialize, projects, states, tones } from './tasks.js';
 import { inFlight, playShift, prepareShift, stopShift } from './slide.js';
 import { positionCalendar } from './range.js';
-import { openChild, openEditor, quickToggle, shelf } from './editor.js';
+import { bindDayPin, openChild, openEditor, quickToggle, shelf } from './editor.js';
 import { calendar } from './calendar.js';
 
 const view = $('.tree-fit'),
@@ -164,9 +164,8 @@ function nodeHTML(n) {
   const top = n.depth < 2,
     current = n === activeNode(),
     title = html(n.title);
-  const action = n.done ? '未選択に戻す' : n.day ? '完了にする' : '今日の予定候補に追加';
-  const tip = n.day && !n.done ? '今日の予定候補（クリックで完了）' : action;
-  const tick = '<span class="tick-task' + (n.day && !n.done ? ' candidate' : '') + '" title="' + tip + '">' +
+  const action = n.done ? '未完了に戻す' : '完了にする';
+  const tick = '<span class="tick-task" title="' + action + '">' +
     (n.done ? '@CircleCheck[15]@' : '@Circle[15]@') + '</span>';
   let text = '';
   if (top) {
@@ -247,8 +246,7 @@ function nodeHTML(n) {
     (current ? ' current' : '') +
     (opens ? ' has-branch' : '') +
     '"' +
-    (n.depth ? ' aria-keyshortcuts="Space" aria-description="' +
-      (n.day && !n.done ? '今日の予定候補。' : '') + 'スペースで' + action + '"' : '') +
+    (n.depth ? ' aria-keyshortcuts="Space" aria-description="スペースで' + action + '"' : '') +
     ' tabindex="-1" aria-haspopup="dialog" aria-label="' +
     title +
     '、' +
@@ -259,16 +257,20 @@ function nodeHTML(n) {
     'を編集">' +
     text +
     '</button>';
-  if (!opens) return node;
+  if (!n.depth) return node;
+  const pin = n.done ? '' : '<button type="button" class="node-pin">@ListTodo[15]@</button>';
+  const branch = opens ? branchButton(n, title, left) : '';
+  return (
+    '<div class="node-line' + (n.id === branchId ? ' chosen' : '') + '">' +
+    node + '<div class="node-actions">' + pin + branch + '</div></div>'
+  );
+}
+function branchButton(n, title, left) {
   const hint = n.children.length ? '子タスク ' + n.children.length + '件 ・ ' + pct(n) : '子タスクを表示';
   const count = n.children.length
     ? '<span class="child-count">@ListTree[13]@' + n.children.length + '</span>'
     : '';
   return (
-    '<div class="node-line' +
-    (n.id === branchId ? ' chosen' : '') +
-    '">' +
-    node +
     '<button class="open-children" data-node="' +
     n.id +
     '" title="' +
@@ -281,7 +283,7 @@ function nodeHTML(n) {
     (left ? ' aria-pressed="' + (n.id === branchId) + '"' : '') +
     '>' +
     count +
-    '<span class="expand-arrow">@ChevronRight[14]@</span></button></div>'
+    '<span class="expand-arrow">@ChevronRight[14]@</span></button>'
   );
 }
 function addButton(parent, className) {
@@ -442,14 +444,16 @@ function makeTree(move) {
   for (const n of shown) {
     const el = card(n);
     const left = !!pair && n.parent === src.parent;
-    function advance() {
-      if (!n.done && n.day && n.children.length) {
+    const pin = el.parentElement.querySelector('.node-pin');
+    if (pin) bindDayPin(pin, n.rec, true);
+    function toggleCompletion() {
+      if (!n.done && n.children.length && down(n.rec).some((child) => !child.done)) {
         showDetail(n, el);
         detail.querySelector('.todo-done').click();
       } else quickToggle(n.rec);
     }
     el.onclick = (e) => {
-      if (e.target.closest('.tick-task')) advance();
+      if (e.target.closest('.tick-task')) toggleCompletion();
       else showDetail(n, el);
     };
     el.onmouseenter = () => pathFor(n);
@@ -467,7 +471,7 @@ function makeTree(move) {
       }
       if (e.key === ' ' && n.depth) {
         e.preventDefault();
-        if (!e.repeat) advance();
+        if (!e.repeat) toggleCompletion();
         return;
       }
       const group = model.lanes[n.lane];

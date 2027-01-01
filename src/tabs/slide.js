@@ -137,7 +137,7 @@ function playShift(move) {
   }
   const incoming =
     direction === 'leave'
-      ? [...stage.querySelectorAll('.tray,.branch')].filter((b) => b !== dest)
+      ? [...stage.querySelectorAll('.trunk .tray,.group>.node-line,.branch')].filter((b) => b !== dest)
       : forward
         ? [$('.branch-stack')]
         : switching

@@ -94,12 +94,23 @@ function saveTask() {
   saveTimer = setTimeout(() => (msg.hidden = true), 3000);
   return false;
 }
+function bindDayPin(pin, t, onNode = false) {
+  const sync = () => {
+    pin.disabled = !!t.done;
+    pin.setAttribute('aria-pressed', !!t.day && !t.done);
+    pin.title = t.done ? '完了済み' : t.day ? '今日の予定候補から外す' : '今日の予定候補に追加';
+    pin.setAttribute('aria-label', (onNode ? t.title + 'を' : '') + pin.title);
+  };
+  sync();
+  pin.onclick = () => {
+    t.day = !t.day;
+    if (t.key) saveTask();
+    sync();
+    if (onNode) notifyDay();
+  };
+}
 function quickToggle(t) {
-  if (t.done) {
-    t.done = false;
-    t.day = false;
-  } else if (t.day) t.done = true;
-  else t.day = true;
+  t.done = !t.done;
   saveTask();
   rebuildTree(t.id);
   notifyDay();
@@ -373,11 +384,6 @@ function renderEditor(pane) {
   click('.pick-parent', () => pickParent(pane));
   click('.pick-before', () => pickPrior(pane));
   click('.edit-levels', () => customize(pane));
-  click('.pin-today', () => {
-    t.day = !t.day;
-    if (!draft) saveTask();
-    updateEditor(pane);
-  });
   const title = ed(draft ? '.new-child' : '.todo-title');
   if (draft) {
     title.value = t.title;
@@ -466,14 +472,7 @@ function updateEditor(pane) {
     completeBtn.setAttribute('aria-label', (completeBtn.title = t.done ? '未完了に戻す' : '完了にする'));
     completeBtn.innerHTML = circle(t);
   }
-  if (pin) {
-    pin.setAttribute('aria-pressed', !!t.day && !t.done);
-    pin.disabled = !!t.done;
-    pin.setAttribute(
-      'aria-label',
-      (pin.title = t.done ? '完了済み' : t.day ? '今日の予定候補から外す' : '今日の予定候補に追加'),
-    );
-  }
+  if (pin) bindDayPin(pin, t);
   updateDue(pane);
   if (t.key) ed('.progress-label').innerHTML = dot(state) + states[state];
   const prior = ed('.prereqs');
@@ -886,4 +885,4 @@ function recover(batch) {
   notifyDay();
 }
 
-export { openChild, openEditor, quickToggle, shelf };
+export { bindDayPin, openChild, openEditor, quickToggle, shelf };

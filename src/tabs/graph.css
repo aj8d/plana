@@ -57,12 +57,12 @@ main{min-width:0;min-height:0;overflow:hidden;position:relative;container-type:i
  background:var(--inset-paper);border:1px solid var(--hairline);z-index:-1
 }
 .leaf{border-radius:7px}
-.leaf:before,.ordered .group>.tray:after{
+.leaf:before,.ordered .group .tray:after{
  content:"";position:absolute;top:50%;border:1.5px solid color-mix(in srgb,var(--tone) 65%,white);
  width:8px;height:8px;border-radius:50%;background:var(--paper);outline:1px solid var(--paper)
 }
 .leaf:before{left:-8px;transform:translate(-50%,-50%)}
-.ordered .group>.tray:after{right:0;transform:translate(50%,-50%)}
+.ordered .group .tray:after{right:0;transform:translate(50%,-50%)}
 .leaf:hover:before,.leaf.current:before{border-color:var(--tone);background:var(--tone)}
 .leaf-row{padding:10px;gap:9px;font-size:12.5px;line-height:16px}
 .leaf-row>svg:first-child{color:#9ca2aa}
