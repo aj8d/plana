@@ -20,13 +20,40 @@ test('登録時に今日の予定と工程順、子タスクの到達点をま�
   openPlanner(storage).save(data);
   const saved = openPlanner(storage).data!;
   const [goal, design, code, action, check] = saved.tasks;
-  expect(goal.aim).toBe(input.purpose);
+  expect(goal.memo).toBe(input.purpose);
+  expect(saved.tasks.some(task => 'aim' in task)).toBe(false);
   expect(design.done).toBe(false);
   expect(code.before).toEqual([design.key]);
   expect(check.before).toEqual([code.key]);
-  expect(action).toMatchObject({ parent: code.key, active: true, day: true, aim: input.target });
+  expect(action).toMatchObject({ parent: code.key, active: true, day: true, memo: input.target });
   expect(saved.groups.map(g => g.ids)).toEqual([[], [action.key], []]);
   expect(saved.journal.entries[day]).toMatchObject([{ key: action.key, slot: '午後', planned: true, done: false }]);
+});
+
+test('旧版の作業内容とメモを一度だけまとめ、編集するまで保存内容は変えない', () => {
+  const storage = memory();
+  const data = addRoadmap(blankPlanner(day), day, input);
+  openPlanner(storage).save(data);
+  const [goal, design, code, action, check] = data.tasks;
+  Object.assign(goal, { aim: input.purpose, memo: '' });
+  Object.assign(design, { aim: '設計を見直す', memo: '設計を見直す\n' });
+  Object.assign(code, { aim: '', memo: '実装のメモ' });
+  Object.assign(action, { aim: input.target, memo: '次に試すこと\nメールの入力' });
+  Object.assign(check, { aim: 'あ'.repeat(1000), memo: 'い'.repeat(2000), bin: 12 });
+  const legacy = JSON.stringify(data);
+  storage.setItem(personalKey, legacy);
+
+  const store = openPlanner(storage);
+  const merged = store.data!;
+  expect(storage.getItem(personalKey)).toBe(legacy);
+  expect(merged.tasks.map(task => task.memo)).toEqual([
+    input.purpose, '設計を見直す\n', '実装のメモ', input.target + '\n\n次に試すこと\nメールの入力',
+    'あ'.repeat(1000) + '\n\n' + 'い'.repeat(2000),
+  ]);
+  expect(merged.tasks.some(task => 'aim' in task)).toBe(false);
+  merged.tasks[0].memo = '';
+  store.save(merged);
+  expect(openPlanner(storage).data).toEqual(merged);
 });
 
 test('同じ工程名を繰り返さず、同意した場合だけ現在地より前を完了にする', () => {

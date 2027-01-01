@@ -52,8 +52,7 @@
 .draft-text{gap:6px;align-items:flex-start;padding:3px 0;color:#828e9d}
 .draft-text>svg{margin-top:5px}
 #detail .draft-text textarea{flex:1;resize:none;line-height:1.72;min-height:24px;scrollbar-width:thin;display:block;padding-block:2px;overflow-wrap:anywhere}
-#detail #todo-aim{font-size:12.5px}
-#detail #todo-memo{color:#677380}
+#detail #todo-memo{font-size:12.5px}
 #pick-before{font-size:11.5px;color:#78828f;gap:8px;padding:6px 0;width:100%;text-align:left}
 #pick-before span:first-of-type{flex:none;margin-left:3px}
 #pick-before .prereqs{color:#4a5563;margin-left:auto}

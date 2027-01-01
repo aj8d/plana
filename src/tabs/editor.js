@@ -256,12 +256,7 @@ function renderEditor(t) {
     iconButton('clear-due', '期限を外す', '@X[11]@') +
     '</div>' +
     '<div class="edit-body window-content">' +
-    '<div class="draft-text">@AlignLeft[15]@<textarea id="todo-aim" rows="1" maxlength="1000" aria-label="作業内容" placeholder="作業内容">' +
-    html(t.aim) +
-    '</textarea></div>' +
-    '<div class="draft-text">@StickyNote[15]@<textarea id="todo-memo" rows="1" maxlength="2000" aria-label="メモ" placeholder="メモ">' +
-    html(t.memo) +
-    '</textarea></div>' +
+    '<div class="draft-text">@StickyNote[15]@<textarea id="todo-memo" rows="1" maxlength="4000" aria-label="メモ" placeholder="メモ"></textarea></div>' +
     (hasParent && !draft
       ? '<button id="pick-before" title="前提タスクを変更">@GitPullRequest[14]@<span>前提</span><span class="prereqs"></span>@ChevronDown[11]@</button>'
       : '') +
@@ -317,15 +312,13 @@ function renderEditor(t) {
     }
   };
   title.onblur = getTitle;
-  for (const k of ['aim', 'memo']) {
-    const field = ed('#todo-' + k);
-    field.value = t[k] || '';
-    field.oninput = () => {
-      t[k] = field.value;
-      saveTask();
-      fitFields();
-    };
-  }
+  const memo = ed('#todo-memo');
+  memo.value = t.memo;
+  memo.oninput = () => {
+    t.memo = memo.value;
+    saveTask();
+    fitFields();
+  };
   click('#todo-due', () => openCalendar(t));
   click('#clear-due', () => {
     saveDeadline(t, '', '');

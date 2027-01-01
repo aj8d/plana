@@ -93,12 +93,12 @@ test('空白、Escape、外側のクリックではタスクを作らない', as
   expect(await tasks(page)).toEqual(before);
 });
 
-test('入力中の期限・作業内容・候補の設定は子タスクの確定時だけ保存する', async ({ page }) => {
+test('入力中の期限・メモ・候補の設定は子タスクの確定時だけ保存する', async ({ page }) => {
   const snapshot = () => page.evaluate(key => localStorage.getItem(key), personalKey);
   const original = await snapshot();
   await button(page, '設計に子タスクを追加').click();
   await nameField(page).fill('手順を確認');
-  await page.getByRole('textbox', { name: '作業内容' }).fill('提出時の形式を決める');
+  await page.getByRole('textbox', { name: 'メモ' }).fill('提出時の形式を決める');
   await button(page, '今日の予定候補から外す').click();
   await button(page, '期限').click();
   await page.getByRole('button', { name: /^2027年1月6日 / }).click();
@@ -109,6 +109,28 @@ test('入力中の期限・作業内容・候補の設定は子タスクの確�
   await page.reload();
   const saved = (await tasks(page)).find(t => t.title === '手順を確認');
   expect(saved).toMatchObject({
-    day: false, aim: '提出時の形式を決める', startDate: '2027-01-06', due: '2027-01-08',
+    day: false, memo: '提出時の形式を決める', startDate: '2027-01-06', due: '2027-01-08',
   });
+});
+
+test('以前の作業内容とメモを一つの欄で編集し、再読み込みしても重複しない', async ({ page }) => {
+  await page.evaluate(key => {
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const task = data.tasks.find((t: { title: string }) => t.title === 'ログイン画面');
+    task.aim = '外観を整える';
+    task.memo = '次は入力欄をつなぐ';
+    localStorage.setItem(key, JSON.stringify(data));
+  }, personalKey);
+  const openAction = async () => {
+    await page.reload();
+    await button(page, '全体図').click();
+    await page.getByRole('button', { name: /^ログイン画面、進行中/ }).click();
+  };
+  await openAction();
+  await expect(page.getByRole('textbox', { name: '作業内容' })).toHaveCount(0);
+  const memo = page.getByRole('textbox', { name: 'メモ', exact: true });
+  await expect(memo).toHaveValue('外観を整える\n\n次は入力欄をつなぐ');
+  await memo.fill('入力欄をつないだ。次は送信ボタン');
+  await openAction();
+  await expect(memo).toHaveValue('入力欄をつないだ。次は送信ボタン');
 });

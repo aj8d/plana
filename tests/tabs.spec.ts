@@ -90,7 +90,7 @@ test('卒制を登録し、今日の予定・全体図・カレンダーから�
   await expect(tree.getByRole('button', { name: /^発表準備、未着手/ })).toBeVisible();
   await tree.getByRole('button', { name: action + '、進行中' }).click();
   await expect(detail.getByRole('button', { name: 'コーディング', exact: true })).toBeVisible();
-  await expect(field('作業内容')).toHaveValue(target);
+  await expect(field('メモ')).toHaveValue(target);
   await button('作業報告を追加').click();
   await field('作業報告の本文').fill(report);
   await button('報告を保存').click();

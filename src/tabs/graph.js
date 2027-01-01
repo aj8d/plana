@@ -192,7 +192,7 @@ function nodeHTML(n) {
       states[n.state] +
       '</span></span>' +
       '<span class="face window-content">' +
-      (n.aim ? '<span class="node-desc" title="' + html(n.aim) + '">' + html(n.aim) + '</span>' : '') +
+      (n.memo ? '<span class="node-desc" title="' + html(n.memo) + '">' + html(n.memo) + '</span>' : '') +
       '<span class="statline">' +
       meter(n) +
       '<span>' +

@@ -10,7 +10,7 @@ export const defaultLevels = ['簡単', '普通', '難しい'].map((label, i) =>
 
 type Task = {
   key: string; id: string; pi: number; parent: string | null; title: string;
-  aim: string; memo: string; due: string; createdOn: string;
+  memo: string; due: string; createdOn: string;
   level: number; weight: number; weightLabel: string; color: string;
   day: boolean; active?: boolean; done: boolean; doneOn?: string; before: string[];
   plannedOn?: string; startDate?: string; bin?: number;
@@ -41,7 +41,7 @@ export function draftTask(data: Personal, title: string, parent: Task | undefine
   const weight = data.levels[1];
   return {
     pi: parent?.pi ?? -1, parent: parent?.key ?? null, title,
-    aim: '', memo: '', due: '', createdOn: day,
+    memo: '', due: '', createdOn: day,
     level: 1, weight: weight.value, weightLabel: weight.label, color: weight.color,
     day: true, done: false, before: [],
   };
@@ -105,7 +105,7 @@ export function addRoadmap(previous: Personal, day: string, input: FirstDay, slo
   changeDay(data, day);
   const pi = goals.length;
   const root = taskRecord(data, draftTask(data, goal.title, undefined, day));
-  Object.assign(root, { key: 'g' + pi + '-root', id: 'root', pi, day: false, aim: goal.purpose || '' });
+  Object.assign(root, { key: 'g' + pi + '-root', id: 'root', pi, day: false, memo: goal.purpose || '' });
   data.tasks.push(root);
 
   const added = new Map<string, Task>();
@@ -121,13 +121,24 @@ export function addRoadmap(previous: Personal, day: string, input: FirstDay, slo
       prior = next;
     }
     if (next.active) {
-      next.aim = input.target.trim();
+      next.memo = input.target.trim();
       data.groups.find(g => g.id === slotId)?.ids.push(next.key);
     }
     added.set(task.id, next);
     data.tasks.push(next);
   }
   return data;
+}
+
+// Keep the former fields in their original reading order. The combined memo
+// only reaches storage on the next ordinary save, with the same stale-tab guard.
+function mergeLegacyMemo(task: Task & { aim?: string }) {
+  const { aim = '', memo = '' } = task;
+  task.memo = memo;
+  if (aim.trim() && aim.trim() !== memo.trim()) {
+    task.memo = memo.trim() ? aim + '\n\n' + memo : aim;
+  }
+  delete task.aim;
 }
 
 function validPlanner(data: Personal) {
@@ -143,6 +154,7 @@ function validPlanner(data: Personal) {
   if (tasks.size !== data.tasks.length) return false;
   for (const t of data.tasks) {
     if (typeof t.title !== 'string' || !Array.isArray(t.before) ||
+      ('memo' in t && typeof t.memo !== 'string') || ('aim' in t && typeof t.aim !== 'string') ||
       (t.id !== 'root' && (!/^u\d+$/.test(t.key) || t.id !== t.key))) return false;
     let ancestor = t;
     for (let count = 0; ancestor.parent; count++) {
@@ -163,6 +175,7 @@ export function openPlanner(storage: Pick<Storage, 'getItem' | 'setItem'>) {
   let raw = storage.getItem(personalKey);
   const data: Personal | null = raw === null ? null : JSON.parse(raw);
   if (raw !== null && (!data || !validPlanner(data))) throw new Error('保存データを読み取れません。');
+  data?.tasks.forEach(mergeLegacyMemo);
   function save(next: Personal) {
     if (storage.getItem(personalKey) !== raw) {
       throw new Error('別のタブで更新されています。再読み込みしてください。');
