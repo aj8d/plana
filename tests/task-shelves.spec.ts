@@ -38,7 +38,9 @@ test('完了タスク一覧から検索して詳細を開き、未完了に戻�
   await shelf.getByRole('button', { name: new RegExp(action) }).click();
   const detail = page.getByRole('dialog', { name: 'タスクの詳細' });
   await expect(detail.getByRole('textbox', { name: 'タスク名', exact: true })).toHaveValue(action);
-  await expect(detail).toContainText(report);
+  await button(page, '作業報告（1件）').click();
+  await expect(page.getByRole('dialog', { name: '作業報告' })).toContainText(report);
+  await button(page, '作業報告を閉じる').click();
   await button(page, '閉じる').click();
   await button(page, '完了タスク一覧').click();
   await shelf.getByRole('button', { name: '未完了に戻す' }).click();

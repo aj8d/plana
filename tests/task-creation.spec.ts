@@ -27,7 +27,7 @@ async function expectBlankChild(page: Page) {
   await expect(nameField(page)).toBeEmpty();
   await expect(page.getByRole('textbox', { name: /^(目標名|タスク名)$/ })).toHaveCount(0);
   await expect(page.getByRole('button', {
-    name: /^(作業報告を追加|完了にする|未完了に戻す|ゴミ箱へ移動)$/,
+    name: /^(作業報告.*|完了にする|未完了に戻す|ゴミ箱へ移動)$/,
   })).toHaveCount(0);
 }
 

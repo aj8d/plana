@@ -14,7 +14,7 @@ import {
   tones,
 } from './tasks.js';
 import { dueCalendar, jumpCalendar, positionCalendar, weekdays } from './range.js';
-import { ed, openEditor } from './editor.js';
+import { openEditor } from './editor.js';
 import {
   byId,
   calendarScope,
@@ -413,7 +413,6 @@ const calendar = (() => {
       open.onclick = () => {
         detail.close();
         openEditor(task, b);
-        if (taskReports(task).length) ed('#report-toggle').click();
       };
     const link = detail.querySelector('.switch');
     if (link)

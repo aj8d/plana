@@ -20,7 +20,7 @@ import {
 } from './tasks.js';
 import { stopShift } from './slide.js';
 import { editWeights, showWeights } from './weights.js';
-import { renderReports } from './reports.js';
+import { bindReports } from './reports.js';
 import { openCalendar, saveDeadline } from './range.js';
 import {
   byId,
@@ -68,12 +68,13 @@ function isDraft() {
 }
 function saveTask() {
   if (isDraft()) return;
-  if (stash()) return;
+  if (stash()) return true;
   const msg = $('#save-status');
   msg.hidden = false;
   msg.textContent = 'この画面を開いている間だけ変更を保持します。';
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => (msg.hidden = true), 3000);
+  return false;
 }
 function quickToggle(t) {
   t.done = !t.done;
@@ -161,10 +162,6 @@ function escapeEditor() {
     hidePanel();
     return;
   }
-  if (ed('#report-compose:not([hidden])')) {
-    ed('#report-cancel').click();
-    return;
-  }
   closeEditor();
 }
 detail.addEventListener('keydown', (e) => {
@@ -177,7 +174,6 @@ detail.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     if (isDraft()) addChild();
-    else if (e.target.id === 'report-text') ed('#report-save').click();
     else closeEditor();
   }
 });
@@ -237,6 +233,9 @@ function renderEditor(t) {
         '" value="' +
         html(t.title) +
         '" autocomplete="off">') +
+    (draft
+      ? ''
+      : '<button type="button" class="mini" id="report-toggle" aria-haspopup="dialog" aria-controls="report-panel" aria-expanded="false">@MessageCircle[17]@<span aria-hidden="true"></span></button>') +
     (hasParent ? iconButton('pin-today', '今日の予定候補', '@ListTodo[16]@') : '') +
     closeIcon() +
     '</div>' +
@@ -270,7 +269,7 @@ function renderEditor(t) {
       ? '<div class="confirm-line"><button id="cancel-child">キャンセル</button>' +
         '<button id="save-child" disabled>追加@CornerDownLeft[13]@</button></div>'
       : '<div id="extra-panel" class="window-content" hidden></div>' +
-        '<div id="edit-context"><section class="record-note" aria-label="作業報告"></section>' +
+        '<div id="edit-context">' +
         (inTree ? '<div id="child-tasks"></div>' : '') +
         '</div>' +
         '<div class="edit-foot">' +
@@ -325,7 +324,7 @@ function renderEditor(t) {
     ed('#todo-due').focus();
   });
   if (!draft) {
-    renderReports(t);
+    bindReports(t, ed('#report-toggle'), saveTask);
     renderChildren(t);
   }
   updateEditor(t);
@@ -751,16 +750,4 @@ function recover(batch) {
   notifyDay();
 }
 
-export {
-  click,
-  currentEdit,
-  ed,
-  fitFields,
-  iconButton,
-  openChild,
-  openEditor,
-  quickToggle,
-  saveTask,
-  shelf,
-  updateDue,
-};
+export { ed, openChild, openEditor, quickToggle, saveTask, shelf, updateDue };

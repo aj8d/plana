@@ -1,4 +1,4 @@
-import { $, detail } from './layout.js';
+import { $ } from './layout.js';
 import {
   dateValue,
   deadlineLabel,
@@ -11,7 +11,7 @@ import {
 } from './dates.js';
 import { html } from './tasks.js';
 import { ed, saveTask, updateDue } from './editor.js';
-import { clamp } from './graph.js';
+import { clamp, positionBesideTask } from './graph.js';
 
 function saveDeadline(t, start, end) {
   t.startDate = start === end ? '' : start;
@@ -44,31 +44,11 @@ function startPicker(opts) {
 }
 function positionCalendar() {
   if (!dueCalendar.open) return;
-  const w = dueCalendar.offsetWidth,
-    h = dueCalendar.offsetHeight;
-  const gap = 12,
-    pad = 10,
-    editorW = detail.offsetWidth;
-  if (rangeDraft.onPick) {
-    const a = rangeDraft.trigger.getBoundingClientRect();
-    dueCalendar.style.left = clamp(a.left, pad, innerWidth - w - pad) + 'px';
-    dueCalendar.style.top = clamp(a.bottom + 6, pad, innerHeight - h - pad) + 'px';
-    dueCalendar.dataset.side = 'right';
-    return;
-  }
-  let editorX = detail.offsetLeft;
-  const showRight = editorX + editorW / 2 < innerWidth / 2;
-  // Leave both panels visible even if the task was very close to the centre.
-  if (innerWidth >= editorW + w + gap + 2 * pad) {
-    editorX = showRight
-      ? Math.min(editorX, innerWidth - pad - w - gap - editorW)
-      : Math.max(editorX, pad + w + gap);
-    detail.style.left = editorX + 'px';
-  }
-  const x = showRight ? editorX + editorW + gap : editorX - w - gap;
-  dueCalendar.style.left = clamp(x, pad, innerWidth - w - pad) + 'px';
-  dueCalendar.style.top = clamp(detail.offsetTop, pad, innerHeight - h - pad) + 'px';
-  dueCalendar.dataset.side = showRight ? 'right' : 'left';
+  if (!rangeDraft.onPick) return positionBesideTask(dueCalendar);
+  const a = rangeDraft.trigger.getBoundingClientRect();
+  dueCalendar.style.left = clamp(a.left, 10, innerWidth - dueCalendar.offsetWidth - 10) + 'px';
+  dueCalendar.style.top = clamp(a.bottom + 6, 10, innerHeight - dueCalendar.offsetHeight - 10) + 'px';
+  dueCalendar.dataset.side = 'right';
 }
 function closeCalendar() {
   if (!rangeDraft) return;

@@ -1,108 +1,123 @@
 import { localToday, shortDate } from './dates.js';
+import { positionBesideTask } from './graph.js';
+import { $ } from './layout.js';
 import { html, taskReports } from './tasks.js';
-import { click, currentEdit, ed, fitFields, iconButton, saveTask } from './editor.js';
 
-// Drafts are isolated by task and survive switching between a parent and a child.
-// Only an explicit save puts text into the shared task and calendar.
-const reportDrafts = new WeakMap();
-function renderReports(t, expanded = false) {
-  const box = ed('.record-note'),
-    rows = taskReports(t),
-    latest = rows[0];
-  const stamp = (r) => {
-    if (!r.day) return '';
-    const y = r.day.slice(0, 4);
-    return (
-      '<time datetime="' +
-      html(r.day) +
-      '">' +
-      (y === localToday().slice(0, 4) ? '' : html(y) + '/') +
-      shortDate(r.day) +
-      (r.time ? '　' + html(r.time) : '') +
-      '</time>'
-    );
-  };
-  box.innerHTML =
-    '<div class="report-head">' +
-    '<button id="report-toggle" aria-expanded="' +
-    expanded +
-    '" aria-controls="report-list"' +
-    (latest ? '' : ' disabled') +
-    '>' +
-    '@NotebookPen[14]@作業報告' +
-    (latest ? '<span>' + rows.length + '件</span>@ChevronDown[13]@' : '') +
-    '</button>' +
-    iconButton('report-add', '作業報告を追加', '@Plus[15]@') +
-    '</div>' +
-    '<form id="report-compose" hidden><textarea id="report-text" aria-label="作業報告の本文" placeholder="どこまで進んだ？" rows="2" maxlength="2000" required></textarea>' +
-    iconButton('report-cancel', 'キャンセル', '@X[15]@') +
-    iconButton('report-save', '報告を保存', '@ArrowUp[16]@') +
-    '</form>' +
-    '<button id="report-latest" aria-label="過去の報告を開く">' +
-    (latest ? stamp(latest) + '<span>' + html(latest.text) + '</span>' : '') +
-    '</button>' +
-    '<ol id="report-list" aria-label="このタスクの報告" aria-live="polite" hidden></ol>';
-  const add = ed('#report-add'),
-    toggle = ed('#report-toggle'),
-    peek = ed('#report-latest');
-  const list = ed('#report-list'),
-    form = ed('#report-compose'),
-    text = ed('#report-text'),
-    save = ed('#report-save');
-  save.type = 'submit';
-  function reveal(open) {
-    expanded = !!open && !!latest;
-    if (expanded && !list.childElementCount) {
-      list.innerHTML = rows
-        .map((r) => '<li class="report-item">' + stamp(r) + '<p>' + html(r.text) + '</p></li>')
-        .join('');
-    }
-    toggle.setAttribute('aria-expanded', String(expanded));
-    list.hidden = !expanded;
-    peek.hidden = expanded || !latest;
-    if (expanded) list.scrollTop = 0;
-    fitFields();
-  }
-  function compose(show) {
-    form.hidden = !show;
-    add.hidden = show;
-    if (show) text.value = reportDrafts.get(t) || '';
-    save.disabled = !text.value.trim();
-    fitFields();
-    if (show) text.focus();
-  }
-  toggle.onclick = () => reveal(!expanded);
-  peek.onclick = () => {
-    reveal(true);
-    toggle.focus({ preventScroll: true });
-  };
-  add.onclick = () => compose(true);
-  text.oninput = () => {
-    reportDrafts.set(t, text.value);
-    save.disabled = !text.value.trim();
-    fitFields();
-  };
-  click('#report-cancel', () => {
-    reportDrafts.delete(t);
-    text.value = '';
-    compose(false);
-    add.focus({ preventScroll: true });
-  });
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    if (form.hidden || t !== currentEdit || !text.value.trim()) return;
-    const now = new Date(),
-      day = localToday(),
-      time = [now.getHours(), now.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
-    (t.reports ??= []).push({ day, time, text: text.value.trim(), title: t.title });
-    reportDrafts.delete(t);
-    saveTask();
-    renderReports(t, true);
-    ed('#report-toggle').focus({ preventScroll: true });
-    ed('#report-list').scrollIntoView({ block: 'nearest' });
-  };
-  reveal(expanded);
-  if (reportDrafts.get(t)?.trim()) compose(true);
+const panel = $('#report-panel'),
+  list = $('#report-list'),
+  form = $('#report-compose'),
+  field = $('#report-text'),
+  send = $('#report-save'),
+  error = $('#report-error');
+
+// A draft belongs to its task until it is sent or the page is reloaded.
+const drafts = new WeakMap();
+
+// Keep the panel on screen as the first report appears or the input grows.
+new ResizeObserver(() => {
+  if (panel.open) positionBesideTask(panel);
+}).observe(panel);
+
+function renderHistory(task) {
+  const rows = taskReports(task).reverse();
+  const year = localToday().slice(0, 4);
+  list.innerHTML = rows
+    .map((r, i) => {
+      const date =
+        r.day && rows[i - 1]?.day !== r.day
+          ? '<time class="report-date" datetime="' +
+            html(r.day) +
+            '">' +
+            (r.day.startsWith(year) ? '' : html(r.day.slice(0, 4)) + '/') +
+            shortDate(r.day) +
+            '</time>'
+          : '';
+      const time = r.time ? '<time>' + html(r.time) + '</time>' : '';
+      return '<li>' + date + '<div class="report-message">' + time + '<p>' + html(r.text) + '</p></div></li>';
+    })
+    .join('');
+  list.hidden = !rows.length;
+  list.scrollTop = list.scrollHeight;
 }
 
-export { renderReports };
+function fitMessage() {
+  send.disabled = !field.value.trim();
+  field.style.height = 'auto';
+  field.style.height = field.scrollHeight + 'px';
+}
+
+export function bindReports(task, trigger, save) {
+  function countReports() {
+    const count = task.reports?.length ?? 0;
+    trigger.setAttribute('aria-label', (trigger.title = '作業報告（' + count + '件）'));
+    trigger.querySelector('span').textContent = count;
+    trigger.classList.toggle('has-reports', count > 0);
+  }
+  countReports();
+
+  trigger.onclick = () => {
+    trigger.setAttribute('aria-expanded', 'true');
+    field.value = drafts.get(task) ?? '';
+    error.hidden = true;
+    renderHistory(task);
+    panel.showModal();
+    fitMessage();
+    positionBesideTask(panel);
+    list.scrollTop = list.scrollHeight;
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(field.value.length, field.value.length);
+
+    function close() {
+      panel.close();
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.focus({ preventScroll: true });
+    }
+    $('#report-close').onclick = close;
+    panel.oncancel = (event) => {
+      event.preventDefault();
+      close();
+    };
+    panel.onclick = (event) => {
+      if (event.target !== panel) return;
+      const rect = panel.getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+        close();
+    };
+    field.oninput = () => {
+      drafts.set(task, field.value);
+      fitMessage();
+    };
+    field.onkeydown = (event) => {
+      if (event.key !== 'Enter' || event.isComposing || event.shiftKey || event.keyCode === 229) return;
+      event.preventDefault();
+      if (!send.disabled) form.requestSubmit();
+    };
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const text = field.value.trim();
+      if (!panel.open || !text) return;
+      const now = new Date();
+      const time = [now.getHours(), now.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+      const reports = (task.reports ??= []);
+      reports.push({ day: localToday(), time, text, title: task.title });
+      if (!save()) {
+        reports.pop();
+        error.hidden = false;
+        field.focus();
+        return;
+      }
+      drafts.delete(task);
+      field.value = '';
+      error.hidden = true;
+      fitMessage();
+      countReports();
+      renderHistory(task);
+      field.focus({ preventScroll: true });
+    };
+  };
+}

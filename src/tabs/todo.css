@@ -1,5 +1,5 @@
 /* Inline actions share the same paper, inset and type as the daily board. */
-.tree-tools,.panel-head,.child-open,.draft-text,.level-tools,#levels button,.edit-foot,.live-progress,.child-line,.custom-level,.saved-item,.restore-task,.crumbs,.crumbs button,.crumbs>span,.due,.record-note>span,.search,.confirm-line,#pick-before,#progress-label{display:flex;align-items:center}
+.tree-tools,.panel-head,.child-open,.draft-text,.level-tools,#levels button,.edit-foot,.live-progress,.child-line,.custom-level,.saved-item,.restore-task,.crumbs,.crumbs button,.crumbs>span,.due,.search,.confirm-line,#pick-before,#progress-label{display:flex;align-items:center}
 .tree-tools{justify-self:end;gap:7px}
 .tree-tools>button,.mini,.branch-plus{justify-content:center;width:26px;height:26px;color:#7e8794;flex:none}
 .tree-tools>button:hover,.mini:hover,.branch-plus:hover{color:var(--main);background:#f1f4f9}
@@ -86,11 +86,8 @@
 #detail .draft-parent>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #detail #save-child{gap:6px}
 #detail #save-child:disabled{opacity:.5;cursor:default}
-.record-note{font-size:11.5px;color:#596679;line-height:1.7;padding:12px 5px 9px}
-.record-note>span{gap:6px;color:#808a98;font-size:11px}
-.record-note p{margin:5px 0 0;overflow-wrap:anywhere}
 .edit-foot{min-height:33px;padding:5px 4px 0;gap:8px;color:#788290;font-size:11.5px}
-#edit-context:has(.record-note,.child-line)+.edit-foot{border-top:1px solid #f1f2f5}
+#edit-context:has(.child-line)+.edit-foot{border-top:1px solid #f1f2f5}
 #add-child{gap:5px;padding:5px 6px;color:var(--main)}
 #add-child:hover{background:#eef3fa}
 #progress-label{margin-left:auto;gap:6px;font-size:11px}
@@ -143,7 +140,6 @@
 .shelf-check strong{font-size:12px;font-weight:550}
 .shelf-check small{color:#9d4848;font-size:11.5px}
 #levels small{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#detail .record-note{overflow-wrap:anywhere}
 /* Two levels at a time. The right column groups direct children by parent. */
 .node-line{position:relative;min-width:0}
 .node-line .leaf-row,.node-line .leaf .sub{padding-right:76px}
@@ -217,29 +213,20 @@
 .tree-stage.shifting .map-node{transition:none}
 .shift-exit{position:fixed;pointer-events:none;z-index:1;overflow:clip}
 .shift-exit .pair-window{position:absolute;transform-origin:0 0}
-/* Task-scoped reports. A short preview keeps the task editor compact. */
-.record-note{padding:5px 1px 4px;line-height:1.55}
-.report-head,#report-toggle,#report-compose,#report-latest{display:flex;align-items:center}
-.report-head{gap:6px;justify-content:space-between}
-#report-toggle{gap:7px;color:#566479;padding:5px 6px;align-self:stretch;font-weight:500}
-#report-toggle[aria-expanded="true"]{color:var(--main)}
-#report-toggle[aria-expanded="true"] svg:last-child{transform:rotate(180deg)}
-#report-toggle:disabled{background:transparent;color:#798392;cursor:default}
-#report-toggle span,.record-note time{color:#747f90;font-size:11px;font-variant-numeric:tabular-nums;font-weight:400;flex:none}
-#report-latest{width:100%;padding:3px 6px 6px;gap:12px;align-items:baseline;text-align:left;font-size:12px;line-height:1.65}
-#report-latest span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;color:#414d5f}
-.record-note #report-list{padding:1px 6px 4px;margin:0;max-height:min(28vh,218px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;list-style:none}
-.report-item{position:relative;padding:5px 0 7px 17px}
-.report-item:not(:last-child):after{content:'';position:absolute;top:18px;bottom:-9px;width:1px;left:4px;background:#e4e9ef}
-.report-item:before{content:'';position:absolute;top:11px;left:1px;width:7px;height:7px;border-radius:50%;background:#c5cedb}
-.report-item:first-child:before{background:var(--main);box-shadow:0 0 0 3px #edf2f8}
-.report-item:first-child time{color:var(--main)}
-.record-note .report-item p{white-space:pre-wrap;font-size:12px;line-height:1.6;color:#404b5b;margin:2px 0 0}
-#report-compose{gap:4px;align-items:flex-end;margin:4px 2px 8px;padding:5px 6px;border:1px solid #dce5f3;border-radius:8px}
-#detail #report-text{flex:1;min-height:42px;line-height:1.6;resize:none;scrollbar-width:thin;box-shadow:none;overflow-wrap:anywhere;background:white}
-#report-compose:focus-within{border-color:#9fb3d0}
-#detail #report-save{color:#fff;background:var(--main);border-radius:7px}
-#detail #report-add{color:var(--main)}
 #detail.snapshot dd{white-space:pre-wrap;overflow-wrap:anywhere}
 #detail.snapshot h2{overflow-wrap:anywhere}
 .open-report-detail{justify-content:space-between;width:100%;color:var(--main);font-size:12px;padding-block:4px}
+
+/* Task panels share the editor's edge and animate in from the attached side. */
+.task-panel{
+ position:fixed;inset:auto;margin:0;max-width:calc(100vw - 20px);
+ max-height:calc(100dvh - 20px);overflow:auto;font-size:12px;
+ box-shadow:0 10px 34px #1b2d480f,0 2px 6px #14294b0a
+}
+.task-panel::backdrop{background:transparent}
+@media(prefers-reduced-motion:no-preference){
+ .task-panel[open]{animation:show-task-panel .17s cubic-bezier(.18,.8,.22,1.1)}
+ .task-panel[data-side=left]{--from:7px}
+ .task-panel[data-side=right]{--from:-7px}
+ @keyframes show-task-panel{from{opacity:0;translate:var(--from) 0}}
+}

@@ -110,7 +110,19 @@ document.getElementById('root').innerHTML = `
   </section>
 </div>
 <dialog id="detail" aria-label="タスクの詳細"></dialog>
-<dialog id="due-calendar" class="window-frame" aria-label="期限を選択">
+<dialog id="report-panel" class="window-frame task-panel" aria-labelledby="report-title">
+  <div class="report-head">
+    @MessageCircle[15]@<h2 id="report-title">作業報告</h2>
+    <button id="report-close" aria-label="作業報告を閉じる" title="閉じる">@X[15]@</button>
+  </div>
+  <ol id="report-list" aria-label="このタスクの報告" class="window-content" tabindex="0" hidden></ol>
+  <div id="report-error" role="alert" hidden>保存できませんでした。本文は残っています。</div>
+  <form id="report-compose">
+    <textarea id="report-text" aria-label="作業報告の本文" placeholder="どこまで進んだ？" rows="1" maxlength="2000" required autofocus></textarea>
+    <button type="submit" id="report-save" aria-label="作業報告を送信" title="送信（Enter）" disabled>@ArrowUp[16]@</button>
+  </form>
+</dialog>
+<dialog id="due-calendar" class="window-frame task-panel" aria-label="期限を選択">
   <div class="due-head">
     <button id="due-prev" aria-label="前の月">@ChevronLeft[15]@</button>
     <strong id="due-month" aria-live="polite"></strong>

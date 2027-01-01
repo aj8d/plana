@@ -853,6 +853,27 @@ function showDetail(n, button) {
   pathFor(n, true);
   openEditor(n.rec, button);
 }
+// The deadline picker and the report thread share the same space beside the task.
+function positionBesideTask(panel) {
+  const w = panel.offsetWidth,
+    h = panel.offsetHeight,
+    gap = 12,
+    pad = 10,
+    editorW = detail.offsetWidth;
+  let editorX = detail.offsetLeft;
+  const showRight = editorX + editorW / 2 < innerWidth / 2;
+  // Leave both panels visible even if the task was very close to the centre.
+  if (innerWidth >= editorW + w + gap + 2 * pad) {
+    editorX = showRight
+      ? Math.min(editorX, innerWidth - pad - w - gap - editorW)
+      : Math.max(editorX, pad + w + gap);
+    detail.style.left = editorX + 'px';
+  }
+  const x = showRight ? editorX + editorW + gap : editorX - w - gap;
+  panel.style.left = clamp(x, pad, innerWidth - w - pad) + 'px';
+  panel.style.top = clamp(detail.offsetTop, pad, innerHeight - h - pad) + 'px';
+  panel.dataset.side = showRight ? 'right' : 'left';
+}
 function position(button) {
   if (button) anchor = button;
   if (!detail.open) return;
@@ -867,6 +888,8 @@ function position(button) {
   detail.style.left = clamp(x, 8, innerWidth - w - 8) + 'px';
   detail.style.top = clamp(a.top + (a.height - h) / 2, 10, innerHeight - h - 10) + 'px';
   if ($('#due-calendar').open) positionCalendar();
+  const reports = $('#report-panel');
+  if (reports.open) positionBesideTask(reports);
 }
 function setMode(i, refresh = false) {
   stopShift();
@@ -1027,6 +1050,7 @@ export {
   model,
   pathFor,
   position,
+  positionBesideTask,
   project,
   rebuildTree,
   revealNode,

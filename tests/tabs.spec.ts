@@ -91,17 +91,20 @@ test('卒制を登録し、今日の予定・全体図・カレンダーから�
   await tree.getByRole('button', { name: action + '、進行中' }).click();
   await expect(detail.getByRole('button', { name: 'コーディング', exact: true })).toBeVisible();
   await expect(field('メモ')).toHaveValue(target);
-  await button('作業報告を追加').click();
+  const reports = page.getByRole('dialog', { name: '作業報告', exact: true });
+  await button('作業報告（0件）').click();
   await field('作業報告の本文').fill(report);
-  await button('報告を保存').click();
-  await expect(detail.getByRole('listitem').first()).toContainText(report);
+  await button('作業報告を送信').click();
+  await expect(reports.getByRole('listitem').first()).toContainText(report);
+  await button('作業報告を閉じる').click();
   await detail.getByRole('button', { name: '閉じる' }).click();
 
   await page.reload();
   await expect(afternoon).toContainText(action);
   await scheduledAction.press('F2');
-  await button('過去の報告を開く').click();
-  await expect(detail.getByRole('list', { name: 'このタスクの報告' })).toContainText(report);
+  await button('作業報告（1件）').click();
+  await expect(reports.getByRole('list', { name: 'このタスクの報告' })).toContainText(report);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
   await tab('カレンダー').click();
@@ -113,6 +116,9 @@ test('卒制を登録し、今日の予定・全体図・カレンダーから�
   await expect(agenda.filter({ hasText: '午後' })).toBeVisible();
   await agenda.filter({ hasText: '作業記録' }).click();
   await expect(detail).toContainText(report);
+  await button('タスク詳細').click();
+  await button('作業報告（1件）').click();
+  await expect(reports).toContainText(report);
 
   await page.clock.setFixedTime(new Date('2027-01-06T09:30:00+09:00'));
   await page.reload();
