@@ -55,6 +55,7 @@ export function createAssistant(show, fail) {
     setSchedule(plan);
     if (!stash()) {
       setSchedule(previous);
+      data.journal.entries = previous.journal.entries;
       fail();
       return false;
     }
@@ -66,6 +67,7 @@ export function createAssistant(show, fail) {
     const r = result;
     if (!r || !fresh(r.version)) return;
     r.proposal = null;
+    r.otherMoves = [];
     const { minutes, base, task, at } = r;
     const patch = minutes ? reschedule(base, task.key, at, minutes) : null;
     const moved = patch ? changes(base, patch.plan).filter(t => t.task.key !== task.key) : [];
@@ -73,6 +75,7 @@ export function createAssistant(show, fail) {
       r.message = '時間帯に収まりません。予定はそのままです。';
     } else if (patch?.confirm && !confirm) {
       r.proposal = moved[0];
+      r.otherMoves = moved.slice(1);
       r.message = '固定予定か時間帯をまたぎます。';
     } else if (patch) {
       if (!commit(patch.plan, base)) return;
@@ -85,10 +88,10 @@ export function createAssistant(show, fail) {
     show('saved');
   }
 
-  async function analyze(task, report, previous) {
+  async function analyze(task, report) {
     cancel();
     const controller = job = new AbortController();
-    const base = previous || structuredClone(data);
+    const base = structuredClone(data);
     const r = result = { task, report, base, at: minutesOfDay(), version: version(), message: '' };
     show('saved');
     let fields;
@@ -103,7 +106,7 @@ export function createAssistant(show, fail) {
     job = undefined;
     if (!fresh(r.version) || task.reports.at(-1) !== report) return reset();
     Object.assign(r, fields);
-    if (fields.next) {
+    if (fields.next && !report.manualNext) {
       const old = report.next;
       report.next = fields.next;
       if (!stash()) {
@@ -126,6 +129,7 @@ export function createAssistant(show, fail) {
     if (!r) return '';
     const prompt = r.proposal
       ? '<div class="assist-conflict"><p>' + html(r.proposal.task.title) + 'を移しますか？</p>' +
+        r.otherMoves.map(w => '<small>' + clock(w.start) + '　' + html(w.task.title) + ' も移動</small>').join('') +
         action('accept', clock(r.proposal.start) + 'に移す', 'home-primary') + action('keep', 'そのままにする') + '</div>'
       : '';
     return '<div class="home-saved" role="status">@Check[14]@報告を保存しました</div>' +
@@ -133,7 +137,8 @@ export function createAssistant(show, fail) {
        '<div class="assist-tools">' + (undo ? action('undo', '@Undo2[14]@予定を戻す') : '') +
        action('edit', '@Pencil[13]@報告を直す') +
        (!r.evidence ? action('minutes', r.minutes ? '残り' + r.minutes + '分' : '残り時間を入れる') : '') +
-       (r.offline ? '<small title="端末のモデルから回答を得られませんでした">記載された時間のみ使用</small>' : '') +
+       (!stepText(r.task) && !r.complete ? action('step', '次の一手を書く') : '') +
+       (r.offline ? '<small title="端末のモデルから回答を得られませんでした">端末での解析なし</small>' : '') +
        '</div>');
   }
 
@@ -150,7 +155,9 @@ export function createAssistant(show, fail) {
   }
 
   function stepText(task) {
-    return taskReports(task)[0]?.next || data.timing?.[task.key]?.step || '';
+    const latest = taskReports(task)[0];
+    if (latest?.manualNext) return latest.next || '';
+    return latest?.next || data.timing?.[task.key]?.step || '';
   }
   function stepView(task) {
     const last = taskReports(task)[0];
@@ -295,6 +302,15 @@ export function createAssistant(show, fail) {
 
   function click(target, task) {
     const { assist, skip, include, min, timeKey } = target.dataset;
+    // A manual edit takes priority over an outstanding model response.
+    if (job && (timeKey || assist === 'fixed' || assist === 'step')) {
+      cancel();
+      review = undefined;
+      if (result) result.message = '予定はそのままです。';
+      show(result ? 'saved' : 'work');
+      target = timeKey ? home.querySelector('[data-time-key="' + timeKey + '"]') :
+        home.querySelector('[data-assist="' + assist + '"]');
+    }
     if (timeKey) return editTime(timeKey, target);
     if (review && !job) {
       if (skip != null) {
@@ -360,12 +376,25 @@ export function createAssistant(show, fail) {
         });
       case 'step': {
         const last = taskReports(task)[0];
-        const owner = last?.next ? last : data.timing[task.key];
-        const field = last?.next ? 'next' : 'step';
+        const field = last ? 'next' : 'step';
+        const owner = field === 'next' ? last : data.timing[task.key];
+        if (!owner) return;
         const old = owner[field];
-        return smallEdit('次の一手', old, null, value => {
+        return smallEdit('次の一手', stepText(task), null, value => {
+          const manual = owner.manualNext;
           owner[field] = value;
-          if (!stash()) { owner[field] = old; return fail(); }
+          if (field === 'next') owner.manualNext = true;
+          if (!stash()) {
+            owner[field] = old;
+            if (field === 'next') owner.manualNext = manual;
+            return fail();
+          }
+          // Undo concerns time only. Carry a subsequent manual instruction
+          // across any schedule snapshot that still owns this task.
+          for (const snapshot of [result?.base, undo?.plan]) {
+            if (field === 'step' && snapshot?.timing?.[task.key]) snapshot.timing[task.key].step = value;
+          }
+          if (review) review.version = version();
           if (result) result.version = version();
           if (undo) undo.version = version();
           show(result ? 'saved' : 'work');
@@ -386,11 +415,12 @@ export function createAssistant(show, fail) {
     if (!r || !fresh(r.version) || task.reports.at(-1) !== r.report) return reset();
     const old = structuredClone(data);
     const prior = task.reports.pop();
-    const report = { ...prior, text, next: undefined };
+    const report = { ...prior, text, next: prior.manualNext ? prior.next : undefined };
     task.reports.push(report);
     setSchedule(r.base);
     if (!stash()) {
       setSchedule(old);
+      data.journal.entries = old.journal.entries;
       task.reports.splice(-1, 1, prior);
       return fail();
     }

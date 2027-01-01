@@ -181,3 +181,22 @@ test('タブ移動で解析を中止し、遅い回答で予定を書き換え�
   expect(task(saved).reports?.map(r => r.text)).toEqual([report]);
   expect(task(saved).reports?.[0].next).toBeUndefined();
 });
+
+test('次の一手を手で直したら、予定の取消や報告の再解析でもその内容を守る', async ({ page }) => {
+  const { time } = await open(page);
+  await send(page);
+  await button(page, step).click();
+  const manual = '実機で送信ボタンを試す';
+  await page.getByRole('textbox', { name: '次の一手' }).fill(manual);
+  await button(page, '反映する').click();
+  await button(page, '予定を戻す').click();
+  await expect(time).toHaveText('11:00');
+  await button(page, '報告を直す').click();
+  await send(page, '入力値が取れた。あと15分');
+  await expect(button(page, '報告を直す')).toBeVisible();
+  await page.reload();
+  await expect(button(page, manual)).toBeVisible();
+  await button(page, '今日はここまで').click();
+  await expect(page.locator('#home .wrap-next')).toContainText(manual);
+  expect(task(await read(page)).reports).toHaveLength(1);
+});

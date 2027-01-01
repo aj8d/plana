@@ -15,7 +15,7 @@ type Task = {
   level: number; weight: number; weightLabel: string; color: string;
   day: boolean; active?: boolean; done: boolean; doneOn?: string; before: string[];
   plannedOn?: string; startDate?: string; bin?: number;
-  reports?: { day: string; time: string; text: string; title: string; savedAt?: number; next?: string }[];
+  reports?: { day: string; time: string; text: string; title: string; savedAt?: number; next?: string; manualNext?: boolean }[];
 };
 type Group = { id: string; name: string; sky: string; start: string; end: string; ids: string[] };
 type DayRow = Pick<Task, 'key' | 'title' | 'pi' | 'done'> & { slot: string; planned: boolean };
