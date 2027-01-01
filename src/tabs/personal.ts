@@ -1,0 +1,167 @@
+import { registerGoal, sameTitle, type FirstDay } from '../focus/journey';
+import { empty } from '../focus/workspace';
+import { validDay } from '../focus/dates';
+
+export const personalKey = 'plana.tabs.personal.1';
+export const palette = ['#32957e', '#5278b4', '#9770c2', '#cf8752', '#d16c83', '#78808d'];
+export const defaultLevels = ['簡単', '普通', '難しい'].map((label, i) => ({
+  label, value: [25, 50, 100][i], color: palette[i],
+}));
+
+type Task = {
+  key: string; id: string; pi: number; parent: string | null; title: string;
+  aim: string; memo: string; due: string; createdOn: string;
+  level: number; weight: number; weightLabel: string; color: string;
+  day: boolean; active?: boolean; done: boolean; doneOn?: string; before: string[];
+  plannedOn?: string; bin?: string;
+  reports?: { day: string; time: string; text: string; title: string }[];
+};
+type Group = { id: string; name: string; sky: string; start: string; end: string; ids: string[] };
+type DayRow = Pick<Task, 'key' | 'title' | 'pi' | 'done'> & { slot: string; planned: boolean };
+export type Personal = {
+  tasks: Task[]; levels: typeof defaultLevels; serial: number; groups: Group[];
+  journal: { day: string; entries: Record<string, DayRow[]> };
+};
+
+export function blankPlanner(day: string): Personal {
+  return {
+    tasks: [], levels: structuredClone(defaultLevels), serial: 1,
+    groups: [
+      { id: 'am', name: '午前', sky: 'rise', start: '09:00', end: '12:00', ids: [] },
+      { id: 'pm', name: '午後', sky: 'blue', start: '13:00', end: '17:00', ids: [] },
+      { id: 'night', name: '夜', sky: 'moon', start: '19:00', end: '22:00', ids: [] },
+    ],
+    journal: { day, entries: {} },
+  };
+}
+
+export function taskRecord(data: Personal, title: string, parent: Task | undefined, day: string): Task {
+  const key = 'u' + data.serial++;
+  const weight = data.levels[1];
+  return {
+    key, id: key, pi: parent?.pi ?? -1, parent: parent?.key ?? null, title,
+    aim: '', memo: '', due: '', createdOn: day,
+    level: 1, weight: weight.value, weightLabel: weight.label, color: weight.color,
+    day: true, done: false, before: [],
+  };
+}
+
+// Save a snapshot with the placement, even if the tab closes before the board mounts.
+function recordDay(data: Personal) {
+  const { journal, groups, tasks } = data;
+  const byKey = new Map(tasks.map(t => [t.key, t]));
+  const rows = new Map<string, DayRow>();
+  function append(t: Task, slot = '') {
+    if (t.bin || t.id === 'root') return;
+    const done = t.done && t.doneOn === journal.day;
+    const planned = !!slot || t.plannedOn === journal.day;
+    if (!planned && !done) return;
+    const row = rows.get(t.key);
+    if (row) {
+      if (slot) row.slot += '・' + slot;
+      return;
+    }
+    rows.set(t.key, { key: t.key, title: t.title, pi: t.pi, slot, planned, done });
+  }
+  for (const group of groups) {
+    for (const key of group.ids) {
+      const task = byKey.get(key);
+      if (task?.day) append(task, group.name);
+    }
+  }
+  for (const task of tasks) append(task);
+  journal.entries[journal.day] = Array.from(rows.values());
+}
+
+export function changeDay(data: Personal, day: string) {
+  if (data.journal.day === day) return false;
+  data.journal.day = day;
+  for (const group of data.groups) group.ids = [];
+  for (const task of data.tasks) {
+    if (task.plannedOn === day && !task.done && !task.bin) task.day = true;
+  }
+  return true;
+}
+
+export const periodIds = { morning: 'am', afternoon: 'pm', evening: 'night' };
+
+// Reuse JourneySetup's registration rules for separate actions, current step and
+// explicit completions. The board owns the result; there is no second live copy.
+export function addRoadmap(previous: Personal, day: string, input: FirstDay, slotId = periodIds[input.period]) {
+  const goals = previous.tasks.filter(t => t.id === 'root');
+  if (goals.some(g => sameTitle(g.title, input.goal))) throw new Error('同じ目標がすでにあります。');
+  const plan = registerGoal(empty, day, input);
+  const [goal] = plan.goals;
+  if (!goal || !plan.currentId) throw new Error('目標と今日の作業を確認してください。');
+
+  const data = structuredClone(previous);
+  changeDay(data, day);
+  const pi = goals.length;
+  const root = taskRecord(data, goal.title, undefined, day);
+  Object.assign(root, { key: 'g' + pi + '-root', id: 'root', pi, day: false, aim: goal.purpose || '' });
+  data.tasks.push(root);
+
+  const added = new Map<string, Task>();
+  let prior: Task | undefined;
+  for (const task of plan.tasks) {
+    const parent = task.parentId ? added.get(task.parentId) : root;
+    const next = taskRecord(data, task.title, parent, day);
+    next.active = next.day = task.id === plan.currentId;
+    next.done = !!task.doneOn;
+    if (task.doneOn) next.doneOn = task.doneOn;
+    if (parent === root) {
+      if (prior) next.before = [prior.key];
+      prior = next;
+    }
+    if (next.active) {
+      next.aim = input.target.trim();
+      data.groups.find(g => g.id === slotId)?.ids.push(next.key);
+    }
+    added.set(task.id, next);
+    data.tasks.push(next);
+  }
+  return data;
+}
+
+function validPlanner(data: Personal) {
+  if (!Array.isArray(data.tasks) || data.levels?.length !== 3 || !Number.isSafeInteger(data.serial)
+    || !Array.isArray(data.groups) || !validDay(data.journal?.day)
+    || !Array.isArray(data.journal.entries[data.journal.day])) return false;
+  const roots = data.tasks.filter(t => t.id === 'root');
+  if (!roots.length || roots.some((g, i) => g.pi !== i || g.key !== 'g' + i + '-root' || g.parent !== null)) return false;
+  const tasks = new Map(data.tasks.map(t => [t.key, t]));
+  if (tasks.size !== data.tasks.length) return false;
+  for (const t of data.tasks) {
+    if (typeof t.title !== 'string' || !Array.isArray(t.before) ||
+      (t.id !== 'root' && (!/^u\d+$/.test(t.key) || t.id !== t.key))) return false;
+    let ancestor = t;
+    for (let count = 0; ancestor.parent; count++) {
+      const parent = tasks.get(ancestor.parent);
+      if (count >= tasks.size || !parent || parent.pi !== t.pi) return false;
+      ancestor = parent;
+    }
+    if (t.pi !== -1 && ancestor !== roots[t.pi]) return false;
+  }
+  return data.groups.every(g => /^(am|pm|night|new\d+)$/.test(g.id) && typeof g.name === 'string'
+    && ['rise', 'blue', 'moon', 'dusk', 'leaf'].includes(g.sky) && Array.isArray(g.ids)
+    && [g.start, g.end].every(t => /^([0-2]\d:[0-5]\d)?$/.test(t)));
+}
+
+// A single write covers the tree, slots and dated history. Never replace an
+// unreadable save or overwrite another tab's changes with a stale snapshot.
+export function openPlanner(storage: Pick<Storage, 'getItem' | 'setItem'>) {
+  let raw = storage.getItem(personalKey);
+  const data: Personal | null = raw === null ? null : JSON.parse(raw);
+  if (raw !== null && (!data || !validPlanner(data))) throw new Error('保存データを読み取れません。');
+  function save(next: Personal) {
+    if (storage.getItem(personalKey) !== raw) {
+      throw new Error('別のタブで更新されています。再読み込みしてください。');
+    }
+    recordDay(next);
+    const value = JSON.stringify(next);
+    if (raw === value) return;
+    storage.setItem(personalKey, value);
+    raw = value;
+  }
+  return { data, save };
+}

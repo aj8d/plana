@@ -1,0 +1,62 @@
+import { expect, test } from 'bun:test';
+import { addRoadmap, blankPlanner, changeDay, openPlanner, personalKey } from './personal';
+
+const day = '2027-01-05';
+const input = {
+  goal: '卒制', purpose: '展示会で実演する', steps: ['設計', '実装', 'テスト'], current: 1,
+  action: '入力をつなぐ', target: '値を取得する', period: 'afternoon' as const, closeEarlier: false,
+};
+function memory() {
+  const items = new Map<string, string>();
+  return {
+    getItem(key: string) { return items.get(key) ?? null; },
+    setItem(key: string, value: string) { items.set(key, value); },
+  };
+}
+
+test('登録時に今日の予定と工程順、子タスクの到達点をまとめて保存する', () => {
+  const storage = memory();
+  const data = addRoadmap(blankPlanner(day), day, input);
+  openPlanner(storage).save(data);
+  const saved = openPlanner(storage).data!;
+  const [goal, design, code, action, check] = saved.tasks;
+  expect(goal.aim).toBe(input.purpose);
+  expect(design.done).toBe(false);
+  expect(code.before).toEqual([design.key]);
+  expect(check.before).toEqual([code.key]);
+  expect(action).toMatchObject({ parent: code.key, active: true, day: true, aim: input.target });
+  expect(saved.groups.map(g => g.ids)).toEqual([[], [action.key], []]);
+  expect(saved.journal.entries[day]).toMatchObject([{ key: action.key, slot: '午後', planned: true, done: false }]);
+});
+
+test('同じ工程名を繰り返さず、同意した場合だけ現在地より前を完了にする', () => {
+  const plan = addRoadmap(blankPlanner(day), day, { ...input, action: '実装', closeEarlier: true });
+  expect(plan.tasks.map(t => t.title)).toEqual(['卒制', '設計', '実装', 'テスト']);
+  expect(plan.tasks[1].doneOn).toBe(day);
+  expect(plan.tasks[2].active).toBe(true);
+  expect(() => addRoadmap(plan, day, input)).toThrow('同じ目標');
+});
+
+test('翌日の追加は前の予定とカスタム時間帯を保持し、工程なしでも最初の作業を作る', () => {
+  const first = addRoadmap(blankPlanner(day), day, input);
+  first.groups[0].name = '授業前';
+  const store = openPlanner(memory());
+  store.save(first);
+  const tomorrow = '2027-01-06';
+  const next = addRoadmap(first, tomorrow, { ...input, goal: '展示', steps: [], current: -1 }, 'am');
+  store.save(next);
+  expect(next.journal.entries[day]).toEqual(first.journal.entries[day]);
+  expect(next.journal.entries[tomorrow]).toMatchObject([{ pi: 1, slot: '授業前' }]);
+  expect(next.tasks.at(-1)?.parent).toBe('g1-root');
+  expect(next.groups[1].ids).toEqual([]);
+  expect(changeDay(next, tomorrow)).toBe(false);
+});
+
+test('壊れた保存や別タブの編集を上書きしない', () => {
+  const storage = memory();
+  const store = openPlanner(storage);
+  storage.setItem(personalKey, '{"tasks":[]}');
+  expect(() => openPlanner(storage)).toThrow();
+  expect(() => store.save(addRoadmap(blankPlanner(day), day, input))).toThrow('別のタブ');
+  expect(storage.getItem(personalKey)).toBe('{"tasks":[]}');
+});
