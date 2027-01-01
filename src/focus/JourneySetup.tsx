@@ -27,6 +27,24 @@ function fromPlan(plan?: Plan): RoadmapDraft {
   return { goal: plan?.goal ?? '', steps, current: plan?.current ?? null, proposals: [], reviewFailed: false };
 }
 
+// Fast replies never move the input panel. When a result takes longer,
+// reserve its actual place and leave the user's text and cancel button usable.
+function PendingResult({ roadmap }: { roadmap?: boolean }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 150);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  if (!roadmap) return <div className="js-suggestion" data-skeleton="suggestion" aria-hidden="true">
+    <i/><i/><i/>
+  </div>;
+  return <div className="js-map" data-skeleton="roadmap" aria-hidden="true">
+    <div className="sk-heading"><i/><i/></div>
+    <div className="sk-inset"><i/><i/><i/><i/><i/></div>
+  </div>;
+}
+
 function Roadmap({ draft, current, change }: {
   draft: RoadmapDraft; current: number;
   change: (next: RoadmapDraft, index: number) => void;
@@ -286,6 +304,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
             <small>{step && action.trim() && !sameTitle(step, action)
               ? '選んだ工程の子タスクになります。' : '迷ったら、最初の作業と区切りを提案します。'}</small>
           </div>}
+          {busy && slots && <PendingResult/>}
           {idea && <div className="js-suggestion" role="group" aria-label="小さな作業の提案">
             <strong>{idea.action}</strong><p><CornerDownRight size={14}/> {idea.target}</p>
             <button type="button" onClick={() => { setAction(idea.action); setTarget(idea.target); setIdea(undefined); }}>
@@ -311,8 +330,8 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
         </button>}
         <div className="js-actions">
           {busy ? <>
-            <span role="status"><LoaderCircle size={17}/>{stage ? '小さな作業を考えています…' : '工程と提案を整理しています…'}</span>
-            <button type="button" onClick={stop}>中止する</button>
+            <span role="status">{!slots && <LoaderCircle size={17}/>}{stage ? '小さな作業を考えています…' : '工程と提案を整理しています…'}</span>
+            <button type="button" key="cancel-request" onClick={stop}>中止する</button>
           </> : <>
             {!slots && stage === 0 && !input.trim() && <button type="button" className="js-example" onClick={() => {
               setInput(example); text.current?.focus();
@@ -323,6 +342,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
           </>}
         </div>
       </section>
+      {busy && slots && stage === 0 && <PendingResult roadmap/>}
       {stage === 1 && <Roadmap draft={draft} current={current} change={(next, index) => {
         if ((next.steps[index]?.trim() ?? '') !== step) { setAction(''); setTarget(''); }
         if (index !== current || next.steps.slice(0, index).some((s, i) => s !== draft.steps[i])) setCloseEarlier(false);

@@ -55,7 +55,7 @@
   width: min(100%, 454px);
   align-items: start;
 }
-.js-setup[data-stage="1"] .js-body {
+.js-setup:is([data-stage="1"], :has([data-skeleton="roadmap"])) .js-body {
   width: min(100%, 914px);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
 }
@@ -227,14 +227,28 @@
 .fk-sheet a { font-size: 12px; color: var(--main); }
 .fk-sheet progress { width: 100%; }
 .fk-sheet button { margin: 12px 0 0 auto; }
+.js-actions [role=status] {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.js-map[data-skeleton] .sk-inset {
+  position: relative; padding: 18px 14px 27px 43px; gap: 34px;
+}
+.js-map[data-skeleton] .sk-inset::before {
+  content: ""; position: absolute; top: 23px; bottom: 32px; left: 21px; border-left: 1px dashed #d6dce5;
+}
+.js-map[data-skeleton] .sk-inset i { position: relative; }
+.js-map[data-skeleton] .sk-inset i::before {
+  content: ""; position: absolute; top: -2px; left: -29px; width: 14px; height: 14px;
+  border-radius: 50%; background: inherit; box-shadow: 0 0 0 3px var(--inset-paper);
+}
+.js-suggestion[data-skeleton] { display: grid; gap: 11px; padding-block: 6px; border-color: #d8e0eb; }
+.js-suggestion[data-skeleton] i:last-child { width: 32%; height: 18px; }
 @media (max-width: 810px) {
-  .js-setup[data-stage="1"] .js-body { grid-template-columns: minmax(0, 1fr); max-width: 454px; }
+  .js-setup:is([data-stage="1"], :has([data-skeleton="roadmap"])) .js-body { grid-template-columns: minmax(0, 1fr); max-width: 454px; }
   .fk-header { flex-direction: column; }
   .fk-header .js-cancel { position: static; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .js-main, .js-map { animation: setup-entry .23s ease-out; }
-  .js-actions span svg { animation: setup-spin 1s linear infinite; }
   @keyframes setup-entry { from { opacity: 0; transform: translateY(5px); } }
-  @keyframes setup-spin { to { transform: rotate(360deg); } }
 }
