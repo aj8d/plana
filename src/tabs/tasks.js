@@ -1,5 +1,5 @@
 import { localToday } from './dates.js';
-import { changeDay, defaultLevels, palette, taskRecord } from './personal.ts';
+import { changeDay, defaultLevels, draftTask, palette, taskRecord } from './personal.ts';
 import { planner } from './session.ts';
 
 const data = planner.data;
@@ -48,13 +48,20 @@ function stash() {
     return false;
   }
 }
+function newChild(parent) {
+  return draftTask(data, '', parent, localToday());
+}
+function insertTask(draft) {
+  const task = taskRecord(data, draft);
+  data.tasks.push(task);
+  return task;
+}
 function makeTask(title, parent, plannedOn) {
-  const t = taskRecord(data, title, parent, localToday());
+  const t = insertTask(draftTask(data, title, parent, localToday()));
   if (plannedOn) {
     t.plannedOn = plannedOn;
     t.day = plannedOn === localToday();
   }
-  data.tasks.push(t);
   stash();
   return t;
 }
@@ -131,7 +138,9 @@ export {
   entry,
   html,
   isGoal,
+  insertTask,
   makeTask,
+  newChild,
   materialize,
   notifyDay,
   palette,

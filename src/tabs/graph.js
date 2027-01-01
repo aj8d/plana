@@ -3,7 +3,7 @@ import { deadlineLabel } from './dates.js';
 import { html, materialize, projects, states, tones } from './tasks.js';
 import { inFlight, playShift, prepareShift, stopShift } from './slide.js';
 import { positionCalendar } from './range.js';
-import { openEditor, quickToggle, shelf } from './editor.js';
+import { openChild, openEditor, quickToggle, shelf } from './editor.js';
 import { calendar } from './calendar.js';
 
 const view = $('.tree-fit'),
@@ -419,10 +419,9 @@ function makeTree(move) {
   }
   if (!shown.includes(selected)) selected = pair ? src : firstVisible(selected) || model.root;
   if (!shown.includes(selected)) selected = pair ? src : model.root;
-  all('button[data-parent]').forEach(
-    (b) =>
-      (b.onclick = () => openEditor(byId(b.dataset.parent).rec, card(byId(b.dataset.parent)) || b, true)),
-  );
+  for (const b of stage.querySelectorAll('button[data-parent]')) {
+    b.onclick = () => openChild(byId(b.dataset.parent).rec, b);
+  }
   stage.querySelectorAll('.open-children').forEach((b) => {
     const n = byId(b.dataset.node);
     b.onclick = () => openBranch(n);

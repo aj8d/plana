@@ -13,7 +13,7 @@ type Task = {
   aim: string; memo: string; due: string; createdOn: string;
   level: number; weight: number; weightLabel: string; color: string;
   day: boolean; active?: boolean; done: boolean; doneOn?: string; before: string[];
-  plannedOn?: string; bin?: number;
+  plannedOn?: string; startDate?: string; bin?: number;
   reports?: { day: string; time: string; text: string; title: string }[];
 };
 type Group = { id: string; name: string; sky: string; start: string; end: string; ids: string[] };
@@ -35,15 +35,22 @@ export function blankPlanner(day: string): Personal {
   };
 }
 
-export function taskRecord(data: Personal, title: string, parent: Task | undefined, day: string): Task {
-  const key = 'u' + data.serial++;
+type Draft = Omit<Task, 'id' | 'key'>;
+
+export function draftTask(data: Personal, title: string, parent: Task | undefined, day: string): Draft {
   const weight = data.levels[1];
   return {
-    key, id: key, pi: parent?.pi ?? -1, parent: parent?.key ?? null, title,
+    pi: parent?.pi ?? -1, parent: parent?.key ?? null, title,
     aim: '', memo: '', due: '', createdOn: day,
     level: 1, weight: weight.value, weightLabel: weight.label, color: weight.color,
     day: true, done: false, before: [],
   };
+}
+
+// A cancelled draft must never claim an ID or appear in a day snapshot.
+export function taskRecord(data: Personal, draft: Draft): Task {
+  const key = 'u' + data.serial++;
+  return { ...draft, key, id: key };
 }
 
 // Save a snapshot with the placement, even if the tab closes before the board mounts.
@@ -97,7 +104,7 @@ export function addRoadmap(previous: Personal, day: string, input: FirstDay, slo
   const data = structuredClone(previous);
   changeDay(data, day);
   const pi = goals.length;
-  const root = taskRecord(data, goal.title, undefined, day);
+  const root = taskRecord(data, draftTask(data, goal.title, undefined, day));
   Object.assign(root, { key: 'g' + pi + '-root', id: 'root', pi, day: false, aim: goal.purpose || '' });
   data.tasks.push(root);
 
@@ -105,7 +112,7 @@ export function addRoadmap(previous: Personal, day: string, input: FirstDay, slo
   let prior: Task | undefined;
   for (const task of plan.tasks) {
     const parent = task.parentId ? added.get(task.parentId) : root;
-    const next = taskRecord(data, task.title, parent, day);
+    const next = taskRecord(data, draftTask(data, task.title, parent, day));
     next.active = next.day = task.id === plan.currentId;
     next.done = !!task.doneOn;
     if (task.doneOn) next.doneOn = task.doneOn;
