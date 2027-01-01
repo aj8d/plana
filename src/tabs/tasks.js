@@ -1,3 +1,4 @@
+import { reportCount } from './reportCount.js';
 import { localToday } from './dates.js';
 import { changeDay, draftTask, taskRecord } from './personal.ts';
 import { homePlan } from './homePlan.ts';
@@ -85,6 +86,7 @@ function todoDayRows() {
         color: taskColor(t),
         done: !!t.done,
         trashed: !!t.bin,
+        reportCount: reportCount(t),
         note: last?.text || '',
         reportDay: last?.day,
       };

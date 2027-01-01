@@ -1,3 +1,4 @@
+import { reportBadge, reportCount } from './reportCount.js';
 import { $, detail, overview } from './layout.js';
 import { deadlineLabel } from './dates.js';
 import {
@@ -514,7 +515,7 @@ function renderChildren(pane) {
           html(c.title) +
           '"><span>' +
           html(c.title) +
-          '</span><small>' +
+          '</span>' + reportBadge(reportCount(c)) + '<small>' +
           c.weight +
           '%</small>@ChevronRight[13]@</button></div>',
       )

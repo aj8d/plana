@@ -1,3 +1,4 @@
+import { reportBadge, reportCount, reportLabel } from './reportCount.js';
 import { $, all, choose, detail, items, menu, overview } from './layout.js';
 import { deadlineLabel } from './dates.js';
 import { down, html, materialize, projects, states, taskColor, tones } from './tasks.js';
@@ -165,7 +166,12 @@ function nodeHTML(n) {
   const top = n.depth < 2,
     current = n === activeNode(),
     title = html(n.title);
+  const count = reportCount(n);
+  const badge = reportBadge(count);
+  const hints = [];
+  if (count) hints.push(reportLabel(count));
   const action = n.done ? '未完了に戻す' : '完了にする';
+  if (n.depth) hints.push('スペースで' + action, '重み ' + n.weightLabel + ' ' + n.weight + '%');
   const tick = '<span class="tick-task" title="' + action + '">' +
     (n.done ? '@CircleCheck[15]@' : '@Circle[15]@') + '</span>';
   let text = '';
@@ -191,7 +197,7 @@ function nodeHTML(n) {
       (n.depth ? '<span class="mark window-mark">' + tick + '</span>' : mark(n)) +
       '<span class="node-title">' +
       label +
-      '</span><span class="state">' +
+      '</span>' + badge + '<span class="state">' +
       dot(n.state) +
       states[n.state] +
       '</span></span>' +
@@ -227,7 +233,7 @@ function nodeHTML(n) {
       '<span class="leaf-text">' +
       title +
       '</span>' +
-      tag +
+      badge + tag +
       ending +
       '</span>';
     const note = n.memo || n.reports?.at(-1)?.text || '';
@@ -247,8 +253,8 @@ function nodeHTML(n) {
     (current ? ' current' : '') +
     (opens ? ' has-branch' : '') +
     '"' +
-    (n.depth ? ' aria-keyshortcuts="Space" aria-description="スペースで' + action +
-      '。重み ' + html(n.weightLabel) + ' ' + html(n.weight) + '%"' : '') +
+    (n.depth ? ' aria-keyshortcuts="Space"' : '') +
+    (hints.length ? ' aria-description="' + html(hints.join('。')) + '"' : '') +
     ' tabindex="-1" aria-haspopup="dialog" aria-label="' +
     title +
     '、' +
@@ -331,7 +337,7 @@ function panelHTML(parent, side) {
     num +
     '<strong>' +
     html(parent.title) +
-    '</strong></button>' +
+    '</strong>' + reportBadge(reportCount(parent)) + '</button>' +
     addButton(parent, 'panel-add') +
     '</div>' +
     '<div class="branch-rows window-content" data-parent="' +

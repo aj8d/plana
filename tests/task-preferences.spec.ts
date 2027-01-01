@@ -67,6 +67,7 @@ test('起動時の画面を記憶し、設定を閉じるだけでは今の画�
   await page.keyboard.press('Escape');
   await expect(home).toBeVisible();
   await expect(home).not.toContainText('入力欄を実装した');
+  await expect(home.locator('#home-last .report-count')).toHaveCount(0);
   await page.reload();
   await expect(button(page, '今日の予定')).toHaveAttribute('aria-current', 'page');
   await button(page, '設定').click();

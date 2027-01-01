@@ -1,3 +1,4 @@
+import { reportCount, reportLabel } from './reportCount.js';
 import { localToday, shortDate } from './dates.js';
 import { positionBesideTask } from './graph.js';
 import { $ } from './layout.js';
@@ -62,8 +63,8 @@ function fitMessage() {
 
 export function bindReports(task, trigger, save, beforeOpen) {
   function countReports() {
-    const count = task.reports?.length ?? 0;
-    trigger.setAttribute('aria-label', (trigger.title = '作業報告（' + count + '件）'));
+    const count = reportCount(task);
+    trigger.setAttribute('aria-label', (trigger.title = reportLabel(count)));
     trigger.querySelector('span').textContent = count;
     trigger.classList.toggle('has-reports', count > 0);
   }

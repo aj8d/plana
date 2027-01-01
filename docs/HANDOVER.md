@@ -24,6 +24,7 @@
 - `src/tabs/editor.js` の `#detail` は親子で共有するモーダル。詳細の「＋ 子タスク」は既存の子と同じく親の隣で開き、確定後はその位置で子の編集を続ける。孫を開くときは子をその場に残す。ノード上の「＋」は単独で開く。
 - 期限と作業報告も反対側の1枠を使う。下書きの期限は親の位置に一時表示し、閉じると親が戻る。親の期限や別の子を開いても、同じ親の詳細を開いている間は「＋ 子タスク」で下書きに戻れる。キャンセル時は破棄する。左右の切り替えと保存は `tests/task-creation.spec.ts`、`tests/task-side-panels.spec.ts` で確認する。
 - 詳細右上の吹き出しから `src/tabs/reports.js` が作業報告を開く。期限と同じ `positionBesideTask` で位置を決める。バッジはそのタスクの保存済み報告数。履歴は古い順に並べ、開いたときは最後の報告を表示する。未送信の文はページ内でタスク別に保持し、保存に失敗した場合も消さない。
+- `src/tabs/reportCount.js` はタスク自身に保存された報告だけを数える。ノード、詳細の子タスク欄、今日の予定候補、ホームの報告欄と予定一覧では0件なら表示しない。同日分は合算し、親への集計や達成率への加算はしない。
 - カレンダーの表の横ドラッグは下のバーと同じ `move` で日付と進捗を更新する。日付や予定・実績はクリックしたときだけ詳細を開く。線は実際に登録した予定、完了日、報告から描く。同じタスクに同日複数回報告しても実績は1件にまとめる。日付が変わったら時間帯への配置を外し、候補と前日の記録は残す。
 - `bun run test`、`bun run build`、`bun run test:e2e tests/tabs.spec.ts tests/task-*.spec.ts tests/team-demos.spec.ts tests/setup-loading.spec.ts tests/setup-review.spec.ts tests/journey.spec.ts tests/focus-continuation.spec.ts tests/roadmap-setup.spec.ts` を実行する。ブラウザテストの Prompt API は模擬応答。実機では実際の卒制の入力から得られる工程と現在地を確認する。
 

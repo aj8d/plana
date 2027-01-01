@@ -1,3 +1,4 @@
+import { reportBadge, reportLabel } from './reportCount.js';
 import { $, all, items } from './layout.js';
 import { dateValue, localToday } from './dates.js';
 import { changeDay, data, entry, stash, todoAddPersonal, todoDayRows } from './tasks.js';
@@ -290,16 +291,19 @@ function todoOpenDay(key, button) {
       delete work[id];
       changes.add(id);
     }
-    rows.forEach(({ key: id, title, project, pi, color }, index) => {
-      if (work[id]?.[0] === title && work[id]?.[1] === project && work[id]?.[2] === color) return;
+    rows.forEach(({ key: id, title, project, pi, color, reportCount }, index) => {
+      const prior = work[id];
+      if (prior && prior[0] === title && prior[1] === project && prior[2] === color && prior[4] === reportCount) return;
       const icon = pi < 0 ? '@Notebook[16]@' : '@ListTodo[16]@';
       if (!work[id]) addSource(id, index);
-      work[id] = [title, project, color, icon];
+      work[id] = [title, project, color, icon, reportCount];
       const b = src(id);
       b.style.setProperty('--task-color', color);
       b.querySelector('.task-icon').innerHTML = icon;
-      b.querySelector('b').textContent = title;
-      b.querySelector('small').textContent = project;
+      b.querySelector('.source-text').innerHTML =
+        '<b>' + esc(title) + '</b>' + reportBadge(reportCount) + '<small>' + esc(project) + '</small>';
+      if (reportCount) b.setAttribute('aria-description', reportLabel(reportCount));
+      else b.removeAttribute('aria-description');
       b.title = title;
       b.nextElementSibling.setAttribute('aria-label', title + 'を編集');
       changes.add(id);
@@ -318,7 +322,7 @@ function todoOpenDay(key, button) {
     b.className = 'source';
     b.dataset.task = id;
     b.innerHTML =
-      '<span class="task-icon"></span><span class="source-text"><b></b><small></small></span><i class="from-dot" aria-hidden="true"></i>';
+      '<span class="task-icon"></span><span class="source-text"></span><i class="from-dot" aria-hidden="true"></i>';
     const edit = document.createElement('button');
     edit.className = 'source-edit';
     edit.title = 'タスクを編集 (F2)';

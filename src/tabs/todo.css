@@ -15,7 +15,7 @@
 .tick-task{display:grid;place-items:center;width:23px;height:23px;margin:-4px;flex:none;color:#9ba4b0;border-radius:7px}
 .tick-task:hover{background:color-mix(in srgb,var(--tone) 11%,white)}
 .map-node:not(.done) .tick-task,#detail .task-editor:not(.is-done) .todo-done,#detail .child-done:not(.checked){color:var(--tone)}
-.node-line .map-node :is(.node-title,.leaf-text),.pair-title strong,.child-open span,.saved-label span,
+.node-line .map-node :is(.node-title,.leaf-text),.pair-title strong,.child-open span:first-child,.saved-label span,
 #detail .task-editor :is(.todo-title,.new-child){color:color-mix(in srgb,var(--tone) 56%,#192330)}
 .done .tick-task,.child-done.checked,#detail .task-editor.is-done .todo-done{color:#268b78}
 .leaf-row .child-percent,.leaf-row .due-tag{margin-left:auto;font-size:10.5px;color:#727d90;flex:none}
@@ -102,10 +102,10 @@
 .child-done svg{width:15px;height:15px}
 .child-open{padding:5px;gap:8px;flex:1;min-width:0;text-align:left}
 .child-open small{margin-left:auto;font-size:10.5px;color:var(--tone)}
-.child-open svg{color:#98a1ad}
+.child-open>svg{color:#98a1ad}
 .child-open[aria-expanded=true]{background:#eef3fa;color:var(--main)}
-.child-open[aria-expanded=true] svg{color:inherit}
-#detail[data-beside=left] .child-open[aria-expanded=true] svg{transform:scaleX(-1)}
+.child-open[aria-expanded=true]>svg{color:inherit}
+#detail[data-beside=left] .child-open[aria-expanded=true]>svg{transform:scaleX(-1)}
 #detail .draft-parent>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #detail .save-child{gap:6px}
 #detail .save-child:disabled{opacity:.5;cursor:default}

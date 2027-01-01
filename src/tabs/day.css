@@ -64,7 +64,7 @@
 .task-icon svg{width:15px;height:15px}
 .source-text{display:flex;align-items:center;gap:8px;min-width:0;justify-content:space-between;flex:1}
 .source-text b{font-size:12.5px;font-weight:500;line-height:1.55;overflow-wrap:anywhere;padding:1px 4px;border-radius:4px}
-.source-text small{flex:none;max-width:32%;min-width:25px;font-size:11px;color:#656e7c;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-text small{margin-left:auto;flex:none;max-width:32%;min-width:25px;font-size:11px;color:#656e7c;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Keep the connection ports and keyboard focus ring at full contrast. */
 .source.linked :is(.task-icon,.source-text){opacity:.69}
 .source-text b,.assigned .entry-name{color:color-mix(in srgb,var(--task-color) 56%,#192330)}

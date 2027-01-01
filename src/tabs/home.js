@@ -1,3 +1,4 @@
+import { reportBadge, reportCount } from './reportCount.js';
 import './home.css';
 import { $, items } from './layout.js';
 import { shortDate } from './dates.js';
@@ -45,11 +46,13 @@ function context(task) {
 }
 
 function lastNote(task) {
-  const report = taskReports(task)[0];
+  const reports = taskReports(task);
+  const report = reports[0];
   if (report && data.preferences?.showLastReport === false) return '';
   if (!report && !task.memo) return '';
   const label = !report ? 'メモ' : report.day === data.journal.day ? '直近の報告' : '前回 ' + shortDate(report.day);
-  return '<p id="home-last"><span>' + label + '</span>' + html(report?.text ?? task.memo) + '</p>';
+  return '<p id="home-last"><span>' + label + '</span>' + reportBadge(reports.length) +
+    html(report?.text ?? task.memo) + '</p>';
 }
 
 function planList(queue, selected) {
@@ -57,7 +60,7 @@ function planList(queue, selected) {
     queue.map(({ task, slot }, i) =>
       '<button type="button" data-pick="' + i + '" aria-pressed="' + (task === selected) + '">' +
       '<small>' + html(slot.name) + '</small><span>' + html(task.title) + '</span>' +
-      (task === selected ? '@CircleDot[15]@' : '@ChevronRight[14]@') + '</button>').join('') +
+      reportBadge(reportCount(task)) + (task === selected ? '@CircleDot[15]@' : '@ChevronRight[14]@') + '</button>').join('') +
     '</div>' + button('day', '@ListTodo[15]@予定を編集');
 }
 

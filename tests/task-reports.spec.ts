@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addRoadmap, blankPlanner, openPlanner, personalKey } from '../src/tabs/personal';
 
 const day = '2027-01-05';
@@ -9,6 +9,14 @@ const badge = (page: Page, count: number) => button(page, '作業報告（' + co
 const panel = (page: Page) => page.getByRole('dialog', { name: '作業報告', exact: true });
 const body = (page: Page) => panel(page).getByRole('textbox', { name: '作業報告の本文' });
 const task = (page: Page, title: string) => page.getByRole('button', { name: new RegExp('^' + title + '、進行中') });
+
+async function expectCount(row: Locator, count: number) {
+  const mark = row.locator('.report-count');
+  await expect(row).toBeVisible();
+  if (!count) return expect(mark).toHaveCount(0);
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveText(String(count));
+}
 
 test.use({ timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } });
 test.beforeEach(async ({ page }) => {
@@ -52,6 +60,8 @@ test('変換確定と改行では送信せず、同じ分の報告も送信順�
   await expect(field).toBeEmpty();
   await button(page, '作業報告を閉じる').click();
   await expect(badge(page, 4)).toContainText('4');
+  await page.keyboard.press('Escape');
+  await expectCount(task(page, parent), 4);
 
   await page.reload();
   await button(page, 'ノード').click();
@@ -59,6 +69,38 @@ test('変換確定と改行では送信せず、同じ分の報告も送信順�
   await badge(page, 4).click();
   await expect(panel(page)).toContainText(/設計書を確認した.*フォームを置いた.*入力欄を接続した\s*次はボタン.*送信処理を確認した/s);
   await expect(body(page)).toBeEmpty();
+});
+
+test('タスクごとの報告数をノード、子タスク欄、予定候補に表示し、完了と取り消しでも保つ', async ({ page }) => {
+  const phase = task(page, parent);
+  const row = button(page, child + '、進行中');
+  const candidate = button(page, child + '、卒制、午前');
+  await expectCount(phase, 2);
+  await expectCount(row, 0);
+  await button(page, '今日の予定').click();
+  await expectCount(candidate, 0);
+  await button(page, 'ノード').click();
+
+  await row.click();
+  await badge(page, 0).click();
+  await body(page).fill('入力した値を確認した');
+  await button(page, '作業報告を送信').click();
+  await button(page, '作業報告を閉じる').click();
+  await page.keyboard.press('Escape');
+  await expectCount(row, 1);
+  await expectCount(phase, 2);
+  await phase.click();
+  await expectCount(page.locator('.child-open', { hasText: child }), 1);
+  await page.keyboard.press('Escape');
+  await button(page, '今日の予定').click();
+  await expectCount(candidate, 1);
+  await button(page, 'ノード').click();
+
+  await row.press('Space');
+  const done = button(page, child + '、完了');
+  await expectCount(done, 1);
+  await done.press('Space');
+  await expectCount(row, 1);
 });
 
 test('Esc と外側クリックで詳細に戻り、未送信の本文を親子で混ぜない', async ({ page }) => {
@@ -72,6 +114,7 @@ test('Esc と外側クリックで詳細に戻り、未送信の本文を親子�
   await page.keyboard.press('Escape');
 
   await task(page, parent).click();
+  await expectCount(page.locator('.child-open', { hasText: child }), 0);
   await badge(page, 2).click();
   await expect(body(page)).toBeEmpty();
   await body(page).fill('親の下書き');
@@ -81,6 +124,8 @@ test('Esc と外側クリックで詳細に戻り、未送信の本文を親子�
   await expect(body(page)).toHaveValue('親の下書き');
   await button(page, '作業報告を閉じる').click();
   await page.keyboard.press('Escape');
+  await expectCount(task(page, parent), 2);
+  await expectCount(task(page, child), 0);
 
   await task(page, child).click();
   await badge(page, 0).click();
@@ -121,5 +166,7 @@ test('他のタブが更新した場合は本文を残し、送信済みの件�
   await expect(body(page)).toHaveValue('フォームから送信できた');
   await button(page, '作業報告を閉じる').click();
   await expect(badge(page, 0)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expectCount(task(page, child), 0);
   expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toContain('別のタブで更新したメモ');
 });

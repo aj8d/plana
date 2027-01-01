@@ -49,6 +49,7 @@ test('ホームの下書きと報告を詳細で共有し、中断後も前日�
   await field.fill('メール欄は完成。次は送信ボタン。');
   await field.press('Enter');
   await expect(home(page)).toContainText('報告を保存しました');
+  await expect(home(page).locator('#home-last .report-count')).toHaveText('1');
   await button(page, action).click();
   await button(page, '作業報告（1件）').click();
   await expect(page.locator('#report-list')).toContainText('次は送信ボタン');
@@ -58,6 +59,7 @@ test('ホームの下書きと報告を詳細で共有し、中断後も前日�
   await page.clock.setSystemTime(new Date('2027-01-08T10:00:00+09:00'));
   await page.reload();
   await expect(home(page)).toContainText('次は送信ボタン');
+  await expect(home(page).locator('#home-last .report-count')).toHaveText('1');
   await button(page, '続きから始める').click();
   await button(page, '戻る').click();
   expect((await read(page)).groups.every(g => !g.ids.length)).toBe(true);
