@@ -51,7 +51,7 @@ async function open(page: Page, failOnce = false) {
       availability: async () => 'available', create: async () => session,
     } });
   }, { failOnce, input, goal, purpose, action, target });
-  await page.goto('/prototype/journey');
+  await page.goto('/prototype/focus-home?personal');
   await field(page, '目標と今の状況').fill(input);
   await button(page, 'ロードマップを作る').click();
 }
@@ -186,7 +186,7 @@ test('入力後にモデルが使えなくなっても、卒制の例文を失�
     } });
     window.addEventListener('storage-ready', () => { status = 'downloadable'; });
   });
-  await page.goto('/prototype/journey');
+  await page.goto('/prototype/focus-home?personal');
   await button(page, '卒制の例を使う').click();
   const text = field(page, '目標と今の状況');
   const example = await text.inputValue();
@@ -245,11 +245,11 @@ test('以前のブックマークからも同じ入口を開き、検索条件�
     Object.defineProperty(window, 'LanguageModel', { value: { availability: async () => 'available' } });
   });
   await page.goto('/prototype/journey/?from=bookmark#setup');
-  await expect(page).toHaveURL('/prototype/journey?from=bookmark#setup');
+  await expect(page).toHaveURL('/?from=bookmark#setup');
   await expect(field(page, '目標と今の状況')).toBeVisible();
 });
 
-test('以前のセットアップで確定した工程と現在地も、再入力せずにホームへ渡せる', async ({ page }) => {
+test('以前のセットアップで確定した工程と現在地も、再入力せずに今日の予定と全体図へ渡せる', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'LanguageModel', { value: {
       availability: async () => 'available',
@@ -262,11 +262,16 @@ test('以前のセットアップで確定した工程と現在地も、再入�
   await button(page, '追加する').click();
   await button(page, 'ここを現在地にして完成').click();
   await button(page, '今日の作業を決める').click();
-  await expect(page).toHaveURL('/prototype/journey');
+  await expect(page).toHaveURL('/?setup');
   await expect(field(page, '目標名')).toHaveValue('卒業制作でタスク管理アプリを作りたい');
   await button(page, '今日の作業を決める').click();
   await expect(field(page, '今日の作業')).toHaveValue('コーディング');
   await button(page, 'この予定で始める').click();
-  await expect(page.getByRole('heading', { name: 'コーディング' })).toBeVisible();
-  expect((await saved(page)).tasks.map(t => t.title)).toEqual(['設計書', 'コーディング', 'テスト']);
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('group', { name: '予定候補' })).toContainText('コーディング');
+  await button(page, '全体図').click();
+  const tree = page.getByRole('region', { name: 'タスクツリー' });
+  await expect(tree.getByRole('button', { name: /^設計書、未着手/ })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /^コーディング、進行中/ })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /^テスト、未着手/ })).toBeVisible();
 });

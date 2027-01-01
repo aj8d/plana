@@ -3,7 +3,6 @@ import {
   ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, History, House,
   CalendarRange, Settings2, Undo2, Waypoints, X,
 } from 'lucide-react';
-import type { Plan } from '../roadmap/plan';
 import { JourneySetup } from './JourneySetup';
 import { registerGoal, startToday } from './journey';
 import { dayLabel } from './dates';
@@ -51,11 +50,11 @@ function Modal({ name, close, children }: { name: string; close: () => void; chi
   </dialog>;
 }
 
-type Mode = { journey?: boolean; initialPlan?: Plan };
+type Mode = { journey?: boolean };
 
-export default function FocusHome({ journey, initialPlan }: Mode) {
+export default function FocusHome({ journey }: Mode) {
   return <NanoSetup>{journey
-    ? <Desk journey space="personal" initialPlan={initialPlan}/>
+    ? <Desk journey space="personal"/>
     : <Spaces/>}</NanoSetup>;
 }
 
@@ -64,11 +63,10 @@ function Spaces() {
   return <Desk key={space} space={space} switchSpace={switchSpace}/>;
 }
 
-function Desk({ space, switchSpace, journey, initialPlan }: Mode & { space: Space; switchSpace?: (next: Space) => void }) {
+function Desk({ space, switchSpace, journey }: Mode & { space: Space; switchSpace?: (next: Space) => void }) {
   const { today, time } = useLocalClock();
   const { data, commit, undo, error, blocked } = useWorkspace(space, today);
-  const [settingUp, setSettingUp] = useState(() => !!journey && (!!initialPlan || !data.goals.length));
-  const [seed, setSeed] = useState(initialPlan);
+  const [settingUp, setSettingUp] = useState(() => !!journey && !data.goals.length);
   const [view, setView] = useState(0);
   const [panel, setPanel] = useState<Panel>(null);
   const [removing, setRemoving] = useState(false);
@@ -127,17 +125,15 @@ function Desk({ space, switchSpace, journey, initialPlan }: Mode & { space: Spac
   const title = isEditor ? (panel.kind === 'task' ? 'タスク' : '目標') + (panel.id ? 'を編集' : 'を追加') : '';
 
   if (settingUp && !blocked) return <JourneySetup
-    goals={data.goals} today={today} time={time} initialPlan={seed} warning={error}
+    goals={data.goals} today={today} time={time} warning={error}
     cancel={data.goals.length || data.reports.length ? () => {
       setSettingUp(false);
-      setSeed(undefined);
     } : undefined}
     start={plan => {
       const next = registerGoal(data, today, plan);
       if (next === data) return;
       apply(next, '今日の予定に加えました');
       setSettingUp(false);
-      setSeed(undefined);
       setView(0);
     }}/>;
 
@@ -203,7 +199,7 @@ function Desk({ space, switchSpace, journey, initialPlan }: Mode & { space: Spac
         move={(id, by) => { commit(moveTask(data, id, by)); setNotice('順番を変更しました'); }}/>
     </Modal>)}
     {panel === 'space' && switchSpace && <Modal name="作業スペース" close={close}>
-      <a className="fk-link" href="/prototype/journey">セットアップとホームを開く<ArrowRight size={16}/></a>
+      <a className="fk-link" href="/prototype/focus-home?personal">セットアップとホームを開く<ArrowRight size={16}/></a>
       <p>サンプルと自分用のデータは、このブラウザに分けて保存します。いつでも左上から戻れます。</p>
       {!!draft && <p>切り替えると未送信の下書きは消えます。</p>}
       <div className="fk-row"><button className="fk-link" onClick={close}>キャンセル</button>
