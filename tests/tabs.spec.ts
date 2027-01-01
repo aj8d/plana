@@ -136,3 +136,56 @@ test('日本語のモデルが使えないときはサンプルを作成せず�
   await expect(page.getByRole('group', { name: '予定候補' })).toHaveCount(0);
   expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toBeNull();
 });
+
+test('時間帯名を変えた後も全体図から別の目標を登録し、前の予定と一緒に使える', async ({ page }) => {
+  await page.addInitScript(() => {
+    const session = {
+      destroy() {},
+      async clone() { return session; },
+      async prompt(raw: string, { responseConstraint }: { responseConstraint: { required: string[] } }) {
+        if (responseConstraint.required.includes('proposals')) return JSON.stringify({ proposals: [] });
+        const goal = raw.includes('発表会') ? '発表会を開く' : '卒制を提出する';
+        const current = goal === '発表会を開く' ? '会場を予約する' : '実装する';
+        return JSON.stringify({ goal, steps: [current], current });
+      },
+    };
+    Object.defineProperty(window, 'LanguageModel', { value: {
+      availability: async () => 'available', create: async () => session,
+    } });
+  });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByRole('textbox', { name, exact: true });
+  async function register(text: string, group: string) {
+    await field('目標と今の状況').fill(text);
+    await button('ロードマップを作る').click();
+    await button('今日の作業を決める').click();
+    await page.getByRole('radio', { name: group }).check();
+    await button('この予定で始める').click();
+    await expect(button('全体図')).toBeVisible();
+  }
+  await page.goto('/');
+  await expect(field('目標と今の状況')).toBeEmpty();
+  await expect(button('卒制の例を使う')).toHaveCount(0);
+  await register('卒制を提出する。今は実装するところ。', '午前');
+  await button('午前を編集').click();
+  await field('時間帯の名前').fill('授業前');
+  await button('保存').click();
+  await button('全体図').click();
+  await button('卒制を提出する').click();
+  await page.getByRole('option', { name: '目標を追加' }).click();
+  await register('発表会を開く。今は会場を予約するところ。', '授業前');
+  const group = page.getByRole('region', { name: '授業前' });
+  await expect(group).toContainText('実装する');
+  await expect(group).toContainText('会場を予約する');
+  await button('全体図').click();
+  await button('発表会を開く').click();
+  await page.getByRole('option', { name: '卒制を提出する' }).click();
+  await expect(page.getByRole('region', { name: 'タスクツリー' })).toContainText('実装する');
+});
+
+test('保存内容を読み取れない場合はセットアップで上書きしない', async ({ page }) => {
+  await page.addInitScript(key => localStorage.setItem(key, '{'), personalKey);
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('上書きを停止');
+  expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toBe('{');
+});

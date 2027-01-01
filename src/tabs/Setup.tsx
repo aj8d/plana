@@ -23,11 +23,11 @@ export default function Setup({ initialPlan }: { initialPlan?: Plan }) {
   const goals = data.tasks.filter(t => t.id === 'root');
   const board = () => location.replace('/');
   return <NanoSetup>
-    <JourneySetup goals={goals} today={today} time={time} warning={warning}
+    <JourneySetup goals={goals} today={today} time={time} warning={warning} slots={data.groups}
       initialPlan={initialPlan} cancel={goals.length ? board : undefined}
-      start={input => {
+      start={(input, slot) => {
         try {
-          save(addRoadmap(data, today, input));
+          save(addRoadmap(data, today, input, slot));
           board();
         } catch (error) {
           setWarning(error instanceof Error && !(error instanceof DOMException) ? error.message

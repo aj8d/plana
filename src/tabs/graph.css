@@ -10,7 +10,8 @@ main{min-width:0;min-height:0;overflow:hidden;position:relative;container-type:i
 #project svg:last-child{color:#8d939e}
 #projects{position:absolute;top:calc(100% + 4px);left:-8px;z-index:3;min-width:188px;width:max-content;max-width:min(330px,33cqw);max-height:70vh;overflow:auto;padding:4px;background:white;border-radius:10px;border:1px solid var(--line);box-shadow:0 5px 25px #242e4212,0 2px 5px #10172209}
 #projects button{overflow-wrap:anywhere;width:100%;padding:7px 8px;gap:8px;text-align:left;font-size:12px}
-#projects button svg{margin-left:auto}
+#projects [aria-selected=true] svg{margin-left:auto}
+#projects [aria-selected=false]:has(svg){color:var(--main);border-top:1px solid var(--line);margin-top:3px}
 #projects [aria-selected=true]{color:var(--main)}
 .summary,.legend,.scale,.legend>span,.progress-title,.record-steps{display:flex;align-items:center}
 .summary{justify-self:end;gap:14px;color:#6e747c;font-size:12px}

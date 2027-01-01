@@ -905,6 +905,7 @@ function renderProjectMenu() {
   const current = mode ? calendarScope : projects.indexOf(project);
   const options = projects.map((p, i) => ({ i, label: p.name }));
   if (mode) options.unshift({ i: -1, label: 'すべての目標' });
+  else options.push({ i: null, label: '目標を追加' });
   choose.title = options.find((v) => v.i === current).label;
   choose.querySelector('span').textContent = choose.title;
   menu.innerHTML = options
@@ -913,6 +914,7 @@ function renderProjectMenu() {
         '<button role="option" aria-selected="' +
         (i === current) +
         '">' +
+        (i === null ? '@Plus[14]@' : '') +
         html(label) +
         (i === current ? '@Check[14]@' : '') +
         '</button>',
@@ -925,6 +927,10 @@ function renderProjectMenu() {
         closeChoice();
         choose.focus();
         if (i === current) return;
+        if (i === null) {
+          location.assign('/?setup');
+          return;
+        }
         if (mode) {
           calendarScope = i;
           renderProjectMenu();

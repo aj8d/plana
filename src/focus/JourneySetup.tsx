@@ -17,7 +17,8 @@ import './journey.css';
 type Props = {
   goals: Pick<Goal, 'title'>[]; today: string; time: string; initialPlan?: Plan; warning: string;
   cancel?: () => void;
-  start: (plan: FirstDay) => void;
+  slots?: { id: string; name: string; start: string; end: string }[];
+  start: (plan: FirstDay, slot?: string) => void;
 };
 const example = '卒業制作でPlanaというタスク管理アプリを作りたい。設計書は大体できた。今はコーディング中で、ログイン画面の見た目までできている。次は入力欄と送信ボタンをつなぎたい。';
 const stages = ['目標', 'ロードマップ', '今日の作業'];
@@ -80,7 +81,7 @@ function Roadmap({ draft, current, change }: {
   </section>;
 }
 
-export function JourneySetup({ goals, initialPlan, today, time, warning, cancel, start }: Props) {
+export function JourneySetup({ goals, initialPlan, today, time, warning, cancel, slots, start }: Props) {
   const [stage, setStage] = useState(initialPlan ? 1 : 0);
   const [input, setInput] = useState(() => {
     if (!initialPlan) return '';
@@ -92,6 +93,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
   const [purpose, setPurpose] = useState('');
   const [closeEarlier, setCloseEarlier] = useState(false);
   const [period, setPeriod] = useState<Period>();
+  const [slot, setSlot] = useState<string>();
   const [action, setAction] = useState('');
   const [target, setTarget] = useState('');
   const [idea, setIdea] = useState<{action: string; target: string}>();
@@ -103,6 +105,8 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
   const text = useRef<HTMLTextAreaElement>(null);
   const step = draft.steps[current]?.trim() ?? '';
   const chosen = period ?? periodAt(time);
+  const selectedSlot = slot ?? slots?.find(s => s.start && s.start <= time && time < s.end)?.id
+    ?? slots?.find(s => s.name === periodLabel[chosen])?.id ?? slots?.[0]?.id;
   const duplicate = goals.some(g => sameTitle(g.title, draft.goal));
   const repeated = draft.steps.some((s, i) => draft.steps.slice(0, i).some(t => sameTitle(s, t)));
   const invalid = !draft.goal.trim() || duplicate || repeated ||
@@ -188,7 +192,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
       go(2);
     }
     if (stage === 2 && action.trim() && !matchesOther && !invalid) {
-      start({ goal: draft.goal, purpose, steps: draft.steps, current, action, target, period: chosen, closeEarlier });
+      start({ goal: draft.goal, purpose, steps: draft.steps, current, action, target, period: chosen, closeEarlier }, selectedSlot);
     }
   }
 
@@ -263,10 +267,13 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
               placeholder="どこまでできたら、今日は一区切りですか？"
               onChange={e => { setTarget(e.target.value); setIdea(undefined); }}/>
           </label>
-          <fieldset className="js-periods"><legend>{dayLabel(today)}</legend>
-            {periods.map(p => <label key={p}><input type="radio" name="period" checked={chosen === p}
-              onChange={() => setPeriod(p)}/>{periodLabel[p]}</label>)}
-          </fieldset>
+          {slots?.length !== 0 && <fieldset className="js-periods"><legend>{dayLabel(today)}</legend>
+            {slots ? slots.map(s => <label key={s.id}>
+              <input type="radio" name="period" checked={selectedSlot === s.id}
+                onChange={() => setSlot(s.id)}/>{s.name}</label>)
+              : periods.map(p => <label key={p}><input type="radio" name="period" checked={chosen === p}
+                onChange={() => setPeriod(p)}/>{periodLabel[p]}</label>)}
+          </fieldset>}
         </>}
         {problem && <p role="alert">{problem}</p>}
         {recovery === 'offer' && <button type="button" onClick={() => setRecovery('checking')}>
@@ -277,7 +284,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
             <span role="status"><LoaderCircle size={17}/>{stage ? '小さな作業を考えています…' : '工程と提案を整理しています…'}</span>
             <button type="button" onClick={stop}>中止する</button>
           </> : <>
-            {stage === 0 && !input.trim() && <button type="button" className="js-example" onClick={() => {
+            {!slots && stage === 0 && !input.trim() && <button type="button" className="js-example" onClick={() => {
               setInput(example); text.current?.focus();
             }}><GraduationCap size={18}/>卒制の例を使う</button>}
             <button type="submit" className="fk-action" disabled={stage === 0 ? !input.trim() : stage === 1 ? invalid : !action.trim() || matchesOther}>
