@@ -17,7 +17,8 @@
 #blocks .time-block{pointer-events:auto}
 #forks{overflow:hidden}
 .lane-text .nowrap{display:block}
-#plot{cursor:crosshair}
+#plot,#lanes{touch-action:pan-y pinch-zoom;user-select:none}
+#plot,.timeline.scrubbing,.timeline.scrubbing *{cursor:ew-resize}
 #scrub{width:calc(95.833333% + 13px);margin-inline:calc(2.083333% - 6.5px)}
 #date{width:fit-content;padding:4px 3px;margin-left:3px}
 .time-block.single span{display:flex;align-items:center}

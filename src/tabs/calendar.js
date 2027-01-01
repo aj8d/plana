@@ -34,6 +34,7 @@ import {
 // The timeline and the day inspector use the same selected local date.
 const calendar = (() => {
   const scrub = $('#scrub'),
+    timeline = $('.timeline'),
     forks = $('#forks'),
     axis = $('#axis'),
     plot = $('#plot'),
@@ -604,13 +605,56 @@ const calendar = (() => {
       step(delta);
     }
   };
+  // Date columns and the range input share the same day centres. A label has
+  // no date of its own, so a drag starting there moves from the selected day.
+  let drag = null;
+  timeline.onpointerdown = (e) => {
+    if (drag || !e.isPrimary || e.button !== 0 || e.target.closest('.slider')) return;
+    const rect = plot.getBoundingClientRect();
+    const unit = rect.width / windowDays;
+    drag = {
+      id: e.pointerId,
+      start: e.clientX,
+      origin: e.clientX < rect.left ? e.clientX - Number(scrub.value) * unit : rect.left + unit / 2,
+      unit,
+      active: false,
+    };
+    // Keep the original click target until the pointer actually starts dragging.
+    (e.target.closest('button') || e.target).setPointerCapture(e.pointerId);
+  };
+  timeline.onpointermove = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    if (!drag.active) {
+      if (Math.abs(e.clientX - drag.start) < 4) return;
+      drag.active = true;
+      // The release now belongs to the timeline, not a date or task button.
+      timeline.setPointerCapture(e.pointerId);
+      timeline.classList.add('scrubbing');
+      scrub.focus({ preventScroll: true });
+    }
+    move((e.clientX - drag.origin) / drag.unit);
+  };
+  function finishDrag(e) {
+    if (drag?.id !== e.pointerId) return;
+    if (drag.active) {
+      timeline.classList.remove('scrubbing');
+      move(Math.round(Number(scrub.value)));
+    }
+    drag = null;
+  }
+  timeline.onpointerup = timeline.onpointercancel = finishDrag;
+  timeline.onlostpointercapture = (e) => {
+    // Ignore the handoff from the pressed button to the timeline itself.
+    if (!timeline.hasPointerCapture(e.pointerId)) finishDrag(e);
+  };
   let distance = 0,
     lastWheel = 0;
-  $('.timeline').addEventListener(
+  timeline.addEventListener(
     'wheel',
     (e) => {
       if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
+      if (drag) return;
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (e.timeStamp - lastWheel > 200 || distance * delta < 0) distance = 0;
       lastWheel = e.timeStamp;
