@@ -1,5 +1,5 @@
 import { localToday } from './dates.js';
-import { changeDay, defaultLevels, draftTask, palette, taskRecord } from './personal.ts';
+import { changeDay, draftTask, taskRecord } from './personal.ts';
 import { planner } from './session.ts';
 
 const data = planner.data;
@@ -133,7 +133,6 @@ export {
   tones,
   childrenOf,
   data,
-  defaultLevels,
   down,
   entry,
   html,
@@ -143,7 +142,6 @@ export {
   newChild,
   materialize,
   notifyDay,
-  palette,
   projectName,
   reaches,
   rootTask,

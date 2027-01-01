@@ -3,7 +3,6 @@ import { deadlineLabel } from './dates.js';
 import {
   childrenOf,
   data,
-  defaultLevels,
   down,
   entry,
   html,
@@ -11,7 +10,6 @@ import {
   insertTask,
   newChild,
   notifyDay,
-  palette,
   projectName,
   projects,
   states,
@@ -21,6 +19,7 @@ import {
   tallies,
 } from './tasks.js';
 import { stopShift } from './slide.js';
+import { editWeights, showWeights } from './weights.js';
 import { renderReports } from './reports.js';
 import { openCalendar, saveDeadline } from './range.js';
 import {
@@ -212,39 +211,6 @@ function meterLine(t) {
     '</small></div>'
   );
 }
-function levelButtons(t) {
-  return data.levels
-    .map((level, i) => {
-      const checked =
-        t.level === i && t.weight === level.value && t.weightLabel === level.label && t.color === level.color;
-      const scale =
-        '<span class="strength" aria-hidden="true">' +
-        [0, 1, 2].map((j) => '<i class="' + (j <= i ? 'lit-bar' : '') + '"></i>').join('') +
-        '</span>';
-      return (
-        '<button data-weight="' +
-        level.value +
-        '" data-index="' +
-        i +
-        '" style="--level:' +
-        level.color +
-        '" title="' +
-        html(level.label) +
-        ' ' +
-        level.value +
-        '%" aria-pressed="' +
-        checked +
-        '">' +
-        scale +
-        '<span>' +
-        html(level.label) +
-        '</span><small>' +
-        level.value +
-        '%</small></button>'
-      );
-    })
-    .join('');
-}
 function renderEditor(t) {
   currentEdit = t;
   const draft = isDraft(),
@@ -301,9 +267,9 @@ function renderEditor(t) {
       : '') +
     (goal
       ? ''
-      : '<div class="level-area"><div class="level-tools"><div id="levels" role="group" aria-label="重み"></div>' +
+      : '<div class="level-area"><div class="level-tools">重み' +
         (draft ? '' : iconButton('edit-levels', '重みの設定', '@SlidersHorizontal[14]@')) +
-        '</div><div id="weight-readout"></div></div>') +
+        '</div><div id="levels" role="group" aria-label="重み"></div><div id="weight-readout"></div></div>') +
     '<div id="parent-meter"></div></div>' +
     (draft
       ? '<div class="confirm-line"><button id="cancel-child">キャンセル</button>' +
@@ -409,21 +375,10 @@ function updateEditor(t) {
     prior.title = prior.textContent;
   }
   if (ed('#levels')) {
-    ed('#levels').innerHTML = levelButtons(t);
-    ed('#weight-readout').textContent = ed('#levels [aria-pressed=true]')
-      ? ''
-      : '設定中　' + t.weightLabel + ' ' + t.weight + '%';
-    detail.querySelectorAll('#levels button').forEach(
-      (b) =>
-        (b.onclick = () => {
-          const i = Number(b.dataset.index),
-            w = data.levels[i];
-          Object.assign(t, { level: i, weight: w.value, weightLabel: w.label, color: w.color });
-          saveTask();
-          updateEditor(t);
-          ed('[data-index="' + i + '"]').focus({ preventScroll: true });
-        }),
-    );
+    showWeights(ed('#levels'), t, () => {
+      saveTask();
+      updateEditor(t);
+    });
   }
   ed('#parent-meter').innerHTML = !isDraft() && t.parent ? meterLine(entry(t.parent)) : '';
 }
@@ -488,11 +443,13 @@ function addChild() {
 function hidePanel() {
   const panel = ed('#extra-panel');
   if (!panel) return;
+  const weights = panel.dataset.kind === 'weights';
   panel.hidden = true;
   panel.textContent = '';
   panel.dataset.kind = '';
   ed('#edit-context').hidden = false;
   ed('.edit-foot').hidden = false;
+  if (weights) ed('#edit-levels').focus({ preventScroll: true });
   fitFields();
 }
 function showPanel(kind, title, content) {
@@ -634,77 +591,19 @@ function pickPrior(t) {
   };
 }
 function customize(t) {
-  if (
-    !showPanel(
-      'weights',
-      '重みの設定',
-      '<div class="custom-list">' +
-        data.levels
-          .map(
-            (w, i) =>
-              '<div class="custom-level">' +
-              '<button title="色を変更" aria-label="' +
-              (i + 1) +
-              '番目の色を変更" style="--level:' +
-              w.color +
-              '"><i></i></button>' +
-              '<input type="text" aria-label="' +
-              (i + 1) +
-              '番目の名称" maxlength="20" value="' +
-              html(w.label) +
-              '"><input type="number" required aria-label="' +
-              (i + 1) +
-              '番目の重み" min="0" step="any" value="' +
-              w.value +
-              '">%</div>',
-          )
-          .join('') +
-        '</div><div class="confirm-line"><button id="weights-reset">初期値</button><button id="apply-weights">設定を保存</button></div>',
-    )
-  )
-    return;
-  const lines = [...detail.querySelectorAll('.custom-level')];
-  for (const row of lines) {
-    const chip = row.querySelector('button');
-    chip.onclick = () =>
-      chip.style.setProperty(
-        '--level',
-        palette[(palette.indexOf(chip.style.getPropertyValue('--level').trim()) + 1) % palette.length],
-      );
-  }
-  click('#weights-reset', () =>
-    lines.forEach((row, i) => {
-      const w = defaultLevels[i];
-      row.querySelector('button').style.setProperty('--level', w.color);
-      row.querySelector('[type=text]').value = w.label;
-      row.querySelector('[type=number]').value = w.value;
-    }),
-  );
-  click('#apply-weights', () => {
-    const next = [];
-    for (const row of lines) {
-      const label = row.querySelector('[type=text]'),
-        number = row.querySelector('[type=number]');
-      if (!label.value.trim()) {
-        label.focus();
-        return;
-      }
-      if (!number.reportValidity() || !Number.isFinite(+number.value)) {
-        number.focus();
-        return;
-      }
-      next.push({
-        label: label.value.trim(),
-        value: +number.value,
-        color: row.querySelector('button').style.getPropertyValue('--level').trim(),
-      });
-    }
-    data.levels = next;
+  const content =
+    '<div class="custom-list"></div><div class="confirm-line">' +
+    iconButton('add-weight', '重みを追加', '@Plus[16]@') +
+    '<button id="weights-reset">初期値</button><button id="apply-weights">設定を保存</button></div>';
+  if (!showPanel('weights', '重みの設定', content)) return;
+  editWeights(ed('#extra-panel'), (levels) => {
+    data.levels = levels;
     saveTask();
     hidePanel();
     updateEditor(t);
     ed('#edit-levels').focus();
   });
+  fitFields();
 }
 function openShelf(kind) {
   const trash = kind === 'trash';

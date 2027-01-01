@@ -1,5 +1,5 @@
 /* Inline actions share the same paper, inset and type as the daily board. */
-.tree-tools,.panel-head,.child-open,.draft-text,.level-tools,.level-tools button,.strength,.edit-foot,.live-progress,.child-line,.custom-level,.saved-item,.restore-task,.crumbs,.crumbs button,.crumbs>span,.due,.record-note>span,.search,.confirm-line,#pick-before,#progress-label{display:flex;align-items:center}
+.tree-tools,.panel-head,.child-open,.draft-text,.level-tools,#levels button,.edit-foot,.live-progress,.child-line,.custom-level,.saved-item,.restore-task,.crumbs,.crumbs button,.crumbs>span,.due,.record-note>span,.search,.confirm-line,#pick-before,#progress-label{display:flex;align-items:center}
 .tree-tools{justify-self:end;gap:7px}
 .tree-tools>button,.mini,.branch-plus{justify-content:center;width:26px;height:26px;color:#7e8794;flex:none}
 .tree-tools>button:hover,.mini:hover,.branch-plus:hover{color:var(--main);background:#f1f4f9}
@@ -40,7 +40,7 @@
 #detail input::placeholder,#detail textarea::placeholder,#shelf input::placeholder{color:#9299a5}
 .crumbs{font-size:11.5px;color:#717c89;margin:0 5px 7px;gap:4px}
 .crumbs button,.crumbs>span,.due{gap:6px;border-radius:6px;min-width:0;height:24px;padding:0 6px}
-.crumbs button span,#pick-before .prereqs,.live-progress>span:first-child,.child-open>span,.level-tools button>span:nth-child(2),.saved-label span,.saved-label small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbs button span,#pick-before .prereqs,.live-progress>span:first-child,.child-open>span,#levels button>span,.saved-label span,.saved-label small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crumbs svg{color:#8591a4}
 .due{position:relative;margin-left:auto;cursor:pointer;flex:none}
 .due[aria-expanded=true],.due:hover{background:#eff3fa;color:var(--main)}
@@ -58,18 +58,18 @@
 #pick-before span:first-of-type{flex:none;margin-left:3px}
 #pick-before .prereqs{color:#4a5563;margin-left:auto}
 #pick-before svg:last-child{margin-right:4px}
-.level-area{border-top:1px solid #ebecf0;margin-top:6px;padding-top:9px}
-.level-tools{gap:5px}
-#levels{display:flex;gap:3px;flex:1;min-width:0}
-#levels button{position:relative;flex:1;min-width:0;justify-content:center;gap:5px;font-size:11.5px;line-height:1.5;height:31px;color:#666f7b;border:1px solid transparent;border-radius:7px}
-#levels button small{font-size:10px;color:#87909d}
-#levels button:hover,#levels button[aria-pressed=true]{border-color:color-mix(in srgb,var(--level) 28%,white);background:color-mix(in srgb,var(--level) 8%,white);color:color-mix(in srgb,var(--level) 92%,#111);font-weight:500}
+.level-area{border-top:1px solid #ebecf0;margin-top:6px;padding-top:4px}
+.level-tools{height:25px;padding-left:2px;justify-content:space-between;color:#78828f;font-size:11.5px}
+#levels,.custom-list{max-height:min(30vh,155px);overflow-y:auto;scrollbar-width:thin;scroll-padding-block:2px}
+#levels{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+#levels button{gap:9px;padding:0 8px;height:29px;color:#555e6b;text-align:left;font-size:12px;border:1px solid transparent;border-radius:6px}
+#levels button i,.custom-level i{flex:none;display:block;width:8px;height:8px;border-radius:50%;background:var(--level)}
+#levels button small{margin-left:auto;font-size:11px;color:#707d8f;font-variant-numeric:tabular-nums}
+#levels button svg{visibility:hidden}
+#levels button:hover,#levels button[aria-pressed=true]{background:color-mix(in srgb,var(--level) 7%,white);color:color-mix(in srgb,var(--level) 75%,#111)}
+#levels button[aria-pressed=true]{font-weight:550;border-color:color-mix(in srgb,var(--level) 25%,white)}
 #levels button[aria-pressed=true] small{color:inherit}
-.strength{align-items:flex-end;gap:1.5px;height:12px}
-.strength i{width:3px;border-radius:1.5px;height:5px;background:#dfe3ea}
-.strength i:nth-child(2){height:8px}
-.strength i:nth-child(3){height:11px}
-.strength i.lit-bar{background:var(--level)}
+#levels button[aria-pressed=true] svg{visibility:visible}
 #weight-readout:not(:empty){color:#727d8b;font-size:11px;margin:5px 5px 0}
 .live-progress{color:#637082;gap:9px;font-size:11px;line-height:17px;padding:8px 4px 0}
 .live-progress .meter{height:4px;min-width:48px}
@@ -107,11 +107,16 @@
 .confirm-line button{font-size:11.5px;padding:6px 12px}
 .confirm-line button:last-child{background:var(--main);color:#fff}
 .confirm-line button.danger{background:#b55653}
-.custom-level{gap:6px;color:#758092;margin-top:3px}
-.custom-level button{height:25px;width:25px;justify-content:center}
-.custom-level i{width:11px;height:11px;border-radius:50%;background:var(--level)}
+#detail:has([data-kind=weights]) :is(.level-area,#parent-meter){display:none}
+.custom-list{margin-top:5px;padding-right:4px;max-height:min(36vh,234px)}
+.custom-level{gap:6px;min-height:32px;color:#758092}
+.custom-level button{height:25px;width:25px;justify-content:center;flex:none}
+.custom-level .level-color i{width:11px;height:11px}
 .custom-level input[type=text]{flex:1}
-.custom-level input[type=number]{width:78px;text-align:right}
+.custom-level input[type=number]{width:75px;text-align:right;font-variant-numeric:tabular-nums}
+.custom-level:not(:has(.remove-level)){padding-right:31px}
+.custom-level .remove-level:hover{color:#b35251}
+#add-weight{margin-right:auto;color:var(--main);padding:4px}
 #shelf{width:416px;padding:8px}
 #shelf .close{margin-left:auto}
 #shelf .detail-head{padding-bottom:7px;gap:9px}

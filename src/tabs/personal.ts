@@ -131,7 +131,10 @@ export function addRoadmap(previous: Personal, day: string, input: FirstDay, slo
 }
 
 function validPlanner(data: Personal) {
-  if (!Array.isArray(data.tasks) || data.levels?.length !== 3 || !Number.isSafeInteger(data.serial)
+  if (!Array.isArray(data.levels) || data.levels.length < defaultLevels.length
+    || !data.levels.every(w => typeof w.label === 'string' && w.label.trim()
+      && Number.isFinite(w.value) && w.value >= 0 && /^#[a-f0-9]{6}$/i.test(w.color))) return false;
+  if (!Array.isArray(data.tasks) || !Number.isSafeInteger(data.serial)
     || !Array.isArray(data.groups) || !validDay(data.journal?.day)
     || !Array.isArray(data.journal.entries[data.journal.day])) return false;
   const roots = data.tasks.filter(t => t.id === 'root');
