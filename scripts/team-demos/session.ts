@@ -43,8 +43,11 @@ function example() {
   done(login, 'ログイン画面の見た目を整える', 0, -2, 'メールの入力欄と送信ボタンを配置した。');
   const current = add(login, taskTitle, 2, { day: true, active: true, memo: '送信ボタンを押したときに、入力したメールアドレスを取得できる。' });
   report(current, -2, '16:25', '画面の見た目ができた。次はメール入力欄の値を読み取る。');
-  report(current, -1, '17:05', 'メール欄から入力値を取得できた。次は送信ボタンの処理に渡す。');
-  const warn = add(login, '未入力時にメッセージを出す', 1, { day: true, before: [current.key] });
+  report(current, -1, '17:05', window.demo.ai
+    ? 'メール欄を用意した。次は入力値を取り出して、送信ボタンの処理に渡す。'
+    : 'メール欄から入力値を取得できた。次は送信ボタンの処理に渡す。');
+  const next = add(login, window.demo.ai ? 'ログインの動作確認' : '未入力時にメッセージを出す', 1,
+    { day: true, before: [current.key] });
   const preview = add(code, 'ホームに前回の報告を表示する', 1, { day: true, due: date(2) });
   const change = add(code, 'ノードの矢印を調整する', 0, { day: true });
   report(change, -1, '11:40', '矢印の向きを揃えた。子タスクが増えたときの間隔を確認する。');
@@ -56,9 +59,18 @@ function example() {
   data.tasks.forEach(task => task.createdOn = date(-8));
   if (window.demo.variant !== 'resume') {
     const [morning, afternoon, night] = data.groups;
-    morning.ids = [current.key, warn.key];
-    afternoon.ids = [preview.key];
-    night.ids = [checks.key];
+    morning.ids = [current.key, next.key];
+    if (window.demo.ai) {
+      data.preferences = { startPage: 'home', checkInMinutes: 0, showLastReport: true };
+      data.timing = {
+        [current.key]: { start: 630, minutes: 30 },
+        [next.key]: { start: 660, minutes: 30 },
+      };
+      data.fixed = [{ id: 'out', title: '外出', start: 720, end: 840 }];
+    } else {
+      afternoon.ids = [preview.key];
+      night.ids = [checks.key];
+    }
     data.currentWork = { day: today, key: current.key };
   }
   data.journal.entries[date(-1)] = [current, change].map(task => ({

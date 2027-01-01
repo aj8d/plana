@@ -27,6 +27,7 @@ function demoOnly(): Plugin {
     resolveId(id, importer) {
       if (importer?.endsWith('/src/focus/JourneySetup.tsx') &&
           ['../roadmap/nano', './NanoSetup', './setupNano'].includes(id)) return resolve(here, 'suggestions.ts');
+      if (importer?.endsWith('/src/tabs/assistant.js') && id === './assistantNano.ts') return resolve(here, 'assistant.ts');
       if (importer?.includes('/src/tabs/') && /^\.\/session(\.ts)?$/.test(id)) return resolve(here, 'session.ts');
     },
     transform(code, id) {
@@ -40,6 +41,10 @@ function demoOnly(): Plugin {
       }
       if (id.endsWith('/src/tabs/settings.js')) {
         return substitute(code, "location.replace('/')", "window.demo.open('setup')");
+      }
+      if (id.endsWith('/src/tabs/timePlan.ts') || id.endsWith('/src/tabs/reports.js')) {
+        return substitute(code, 'const now = new Date();',
+          'const now = new Date(); if (window.demo.ai) now.setHours(10, 45, 0, 0);');
       }
     },
   };
@@ -78,6 +83,7 @@ function html(initial: string) {
   // User input stays in JS objects and never goes through the HTML parser.
   const script = `
   (() => {
+    const initial = ${JSON.stringify(initial)};
     function page(view, data) {
       const setup = view === 'setup';
       const style = document.createElement('style');
@@ -87,8 +93,10 @@ function html(initial: string) {
       app.id = 'root';
       document.body.append(app);
       const observers = [];
-      const scene = window.demo = { variant: view, data, open(next, saved) {
+      const intervals = [];
+      const scene = window.demo = { variant: view, ai: initial === 'ai', data, open(next, saved) {
         for (const observer of observers) observer.disconnect();
+        for (const id of intervals) window.clearInterval(id);
         document.open();
         document.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Plana デモ</title></head><body></body></html>');
         document.close();
@@ -105,11 +113,16 @@ function html(initial: string) {
           if (scene === window.demo) callback(...args);
         };
         const setTimeout = (fn, ...args) => window.setTimeout(active(fn), ...args);
+        const setInterval = (fn, ...args) => {
+          const id = window.setInterval(active(fn), ...args);
+          intervals.push(id);
+          return id;
+        };
         const requestAnimationFrame = fn => window.requestAnimationFrame(active(fn));
         ${board.code}
       }
     }
-    page(${JSON.stringify(initial)});
+    page(initial);
   })();`;
   return `<!doctype html>
 <html lang="ja"><head>
@@ -135,3 +148,6 @@ for (const { name, variant } of files) {
 }
 await writeFile(resolve(output, 'index.html'), index);
 console.log('index.html');
+// The standalone walkthrough is separate from the fourteen feature examples.
+await writeFile(resolve(output, 'Plana-AI.html'), substitute(template, '__PLANA_SAMPLE__', 'ai'));
+console.log('Plana-AI.html');

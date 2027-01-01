@@ -16,7 +16,7 @@ const board = (next = data) => {
 };
 function Setup() {
   const [warning, setWarning] = useState('');
-  return <JourneySetup today={today} time="09:30" slots={data.groups} warning={warning}
+  return <JourneySetup today={today} time={window.demo.ai ? '10:45' : '09:30'} slots={data.groups} warning={warning}
     goals={data.tasks.filter(t => t.id === 'root')}
     cancel={data.tasks.length ? () => board() : undefined}
     start={(input, slot) => {
