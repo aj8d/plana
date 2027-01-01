@@ -81,7 +81,7 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
   await expect(nav.getByRole('button')).toHaveCount(5);
   await expect(tab('報告履歴')).toHaveCount(0);
   await expect(tab('ホーム')).toBeDisabled();
-  await expect(tab('設定')).toBeDisabled();
+  await expect(tab('設定')).toHaveAttribute('aria-haspopup', 'dialog');
   await tab('ホーム').press('Enter');
   await expect(tab('今日の予定')).toHaveAttribute('aria-current', 'page');
   const candidates = page.getByRole('group', { name: '予定候補' });

@@ -6,7 +6,7 @@ document.getElementById('root').innerHTML = `
     <button type="button" class="item" aria-label="今日の予定" aria-current="page">@ListTodo[17]@</button>
     <button type="button" class="item" aria-label="ノード">@Waypoints[17]@</button>
     <button type="button" class="item" aria-label="カレンダー">@CalendarDays[17]@</button>
-    <button type="button" class="item" aria-label="設定" aria-disabled="true">@Settings2[17]@</button>
+    <button type="button" class="item" aria-label="設定" aria-haspopup="dialog" aria-controls="settings">@Settings2[17]@</button>
   </nav>
   <main>
 <section class="day" aria-label="今日の予定">
@@ -139,6 +139,28 @@ document.getElementById('root').innerHTML = `
   </div>
 </dialog>
 <dialog id="shelf" class="window-frame" aria-labelledby="shelf-title"></dialog>
+<dialog id="settings" class="window-frame" aria-labelledby="settings-title">
+  <div class="settings-head">
+    <span class="window-mark">@Settings2[16]@</span>
+    <h2 id="settings-title">設定</h2>
+    <button type="button" aria-label="閉じる" class="mini" autofocus>@X[15]@</button>
+  </div>
+  <div class="window-content">
+    <div id="local-data">
+      <div>このブラウザの保存データ<small></small></div>
+      <button type="button" id="request-reset">データをリセット</button>
+    </div>
+    <section id="reset-prompt" aria-labelledby="reset-question" hidden>
+      <h3 id="reset-question">保存データを削除しますか？</h3>
+      <p id="reset-scope">このブラウザの目標、タスク、予定、作業報告、ゴミ箱の中身、重みと時間帯の設定を削除します。<br>元には戻せません。</p>
+      <p role="alert" hidden></p>
+      <div class="reset-actions">
+        <button type="button" id="cancel-reset" aria-describedby="reset-scope">キャンセル</button>
+        <button type="button" id="confirm-reset">削除して最初から始める</button>
+      </div>
+    </section>
+  </div>
+</dialog>
 <div id="sync-warning" role="alert" hidden></div>
 <div id="save-status" role="status" hidden></div>
 </main>
@@ -153,8 +175,9 @@ const overview = $('.overview'),
   menu = $('#projects');
 
 const nav = document.querySelector('nav');
-const items = [...nav.querySelectorAll('.item')];
-// The two undecided screens keep their positions but never hide the working view.
+const controls = [...nav.querySelectorAll('.item')];
+// A dialog participates in keyboard navigation but never switches the page behind it.
+const items = controls.filter(button => !button.hasAttribute('aria-haspopup'));
 nav.addEventListener(
   'click',
   (event) => {
@@ -167,10 +190,10 @@ function select(button) {
   button.setAttribute('aria-current', 'page');
   document.title = button.getAttribute('aria-label');
 }
-items.forEach((item, i) => {
+controls.forEach((item, i) => {
   item.addEventListener('click', () => {
     item.classList.add('quiet');
-    select(item);
+    if (items.includes(item)) select(item);
   });
   for (const event of ['pointerleave', 'blur'])
     item.addEventListener(event, () => item.classList.remove('quiet'));
@@ -178,14 +201,14 @@ items.forEach((item, i) => {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
     if (event.key === 'Escape') item.classList.add('quiet');
     const index = {
-      ArrowRight: (i + 1) % items.length,
-      ArrowLeft: (i + items.length - 1) % items.length,
+      ArrowRight: (i + 1) % controls.length,
+      ArrowLeft: (i + controls.length - 1) % controls.length,
       Home: 0,
-      End: items.length - 1,
+      End: controls.length - 1,
     }[event.key];
     if (typeof index !== 'number') return;
     event.preventDefault();
-    items[index].focus();
+    controls[index].focus();
   });
 });
 

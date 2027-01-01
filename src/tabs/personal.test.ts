@@ -9,6 +9,7 @@ const input = {
 function memory() {
   const items = new Map<string, string>();
   return {
+    removeItem(key: string) { items.delete(key); },
     getItem(key: string) { return items.get(key) ?? null; },
     setItem(key: string, value: string) { items.set(key, value); },
   };
@@ -86,4 +87,33 @@ test('壊れた保存や別タブの編集を上書きしない', () => {
   expect(() => openPlanner(storage)).toThrow();
   expect(() => store.save(addRoadmap(blankPlanner(day), day, input))).toThrow('別のタブ');
   expect(storage.getItem(personalKey)).toBe('{"tasks":[]}');
+});
+
+test('初期化は現在の保存だけを消し、開いたままの画面から古い内容を復活させない', () => {
+  const storage = memory();
+  storage.setItem('other', 'keep');
+  const data = addRoadmap(blankPlanner(day), day, input);
+  const current = openPlanner(storage);
+  current.save(data);
+  const other = openPlanner(storage);
+  current.reset();
+  expect(openPlanner(storage).data).toBeNull();
+  expect(storage.getItem('other')).toBe('keep');
+  expect(() => current.save(data)).toThrow('別のタブ');
+  expect(() => other.save(data)).toThrow('別のタブ');
+  expect(storage.getItem(personalKey)).toBeNull();
+});
+
+test('削除できなかったときは同じ保存内容で初期化をやり直せる', () => {
+  const storage = memory();
+  const original = storage.removeItem;
+  const current = openPlanner(storage);
+  const data = addRoadmap(blankPlanner(day), day, input);
+  current.save(data);
+  storage.removeItem = () => { throw new Error('denied'); };
+  expect(() => current.reset()).toThrow('denied');
+  expect(openPlanner(storage).data).toEqual(data);
+  storage.removeItem = original;
+  current.reset();
+  expect(openPlanner(storage).data).toBeNull();
 });

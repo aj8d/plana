@@ -169,22 +169,33 @@ function validPlanner(data: Personal) {
     && [g.start, g.end].every(t => /^([0-2]\d:[0-5]\d)?$/.test(t)));
 }
 
+type PlannerStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
+
 // A single write covers the tree, slots and dated history. Never replace an
 // unreadable save or overwrite another tab's changes with a stale snapshot.
-export function openPlanner(storage: Pick<Storage, 'getItem' | 'setItem'>) {
+export function openPlanner(storage: PlannerStorage) {
   let raw = storage.getItem(personalKey);
   const data: Personal | null = raw === null ? null : JSON.parse(raw);
   if (raw !== null && (!data || !validPlanner(data))) throw new Error('保存データを読み取れません。');
   data?.tasks.forEach(mergeLegacyMemo);
-  function save(next: Personal) {
+  function checkCurrent() {
     if (storage.getItem(personalKey) !== raw) {
       throw new Error('別のタブで更新されています。再読み込みしてください。');
     }
+  }
+  function save(next: Personal) {
+    checkCurrent();
     recordDay(next);
     const value = JSON.stringify(next);
     if (raw === value) return;
     storage.setItem(personalKey, value);
     raw = value;
   }
-  return { data, save };
+  function reset() {
+    checkCurrent();
+    if (raw === null || !storage.removeItem) throw new Error('保存データを削除できません。');
+    storage.removeItem(personalKey);
+    // Keep raw so pending callbacks from this page fail checkCurrent after removal.
+  }
+  return { data, save, reset };
 }

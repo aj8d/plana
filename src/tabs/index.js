@@ -7,5 +7,6 @@ import './reports.css';
 import './calendar.css';
 
 import './layout.js';
+import './settings.js';
 import './graph.js';
 import './day.js';
