@@ -95,7 +95,8 @@ function saveTask() {
   return false;
 }
 function quickToggle(t) {
-  t.done = !t.done;
+  if (!t.done && !t.day) t.day = true;
+  else t.done = !t.done;
   saveTask();
   rebuildTree(t.id);
   notifyDay();
@@ -363,7 +364,7 @@ function renderEditor(pane) {
   click('.todo-remove', () => removePrompt(pane));
   click('.add-child', (event) => {
     // Keep the draft on this parent while another child or panel uses its side.
-    pane.draft ??= newChild(t);
+    pane.draft ??= newChild(t, overview.hidden || !!mode);
     showChild(pane, pane.draft, event.currentTarget);
   });
   click('.pick-parent', () => pickParent(pane));

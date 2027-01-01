@@ -48,8 +48,8 @@ function stash() {
     return false;
   }
 }
-function newChild(parent) {
-  return draftTask(data, '', parent, localToday());
+function newChild(parent, forToday = false) {
+  return { ...draftTask(data, '', parent, localToday()), day: forToday };
 }
 function insertTask(draft) {
   const task = taskRecord(data, draft);

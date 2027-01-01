@@ -76,6 +76,59 @@ test('子のない行の右に＋を浮かべ、隣の行の子タスクを表�
   await expect(right.filter({ hasText: 'ログイン画面' })).toContainText('入力欄を置く');
 });
 
+async function expectCandidate(page: Page, title: string, listed: boolean) {
+  await button(page, '今日の予定').click();
+  const candidates = page.getByRole('group', { name: '予定候補' });
+  await expect(candidates).toBeVisible();
+  await expect(candidates.getByText(title, { exact: true })).toHaveCount(listed ? 1 : 0);
+  await button(page, 'ノード').click();
+}
+
+for (const action of ['丸ボタン', 'Space']) {
+  test(`ノードの＋で追加した予定候補外のタスクを${action}で候補→完了→候補に切り替える`, async ({ page }) => {
+    const title = '画面構成を描く';
+    await button(page, '設計に子タスクを追加').click();
+    await expect(button(page, '今日の予定候補に追加')).toHaveAttribute('aria-pressed', 'false');
+    await field(page).fill(title);
+    await field(page).press('Enter');
+    await expectCandidate(page, title, false);
+
+    const row = task(page, title);
+    const toggle = () => action === 'Space' ? row.press('Space') : row.locator('.tick-task').click();
+    await toggle();
+    await expectCandidate(page, title, true);
+    await toggle();
+    await expect(row).toHaveAccessibleName(/、完了/);
+    await expectCandidate(page, title, false);
+    await toggle();
+    await page.reload();
+    await expectCandidate(page, title, true);
+    await expect(row).not.toHaveAccessibleName(/、完了/);
+  });
+}
+
+test('親のタイトルから候補を外すと、丸の1回目で候補に戻り2回目で子の完了を確認する', async ({ page }) => {
+  const title = 'ログイン画面';
+  const parent = task(page, title);
+  const detail = page.getByRole('dialog', { name: 'タスクの詳細' });
+  await parent.locator('.leaf-text').click();
+  await expect(detail.getByRole('textbox', { name: 'タスク名', exact: true })).toHaveValue(title);
+  await button(page, '今日の予定候補から外す').click();
+  await button(page, '閉じる').click();
+  await expectCandidate(page, title, false);
+
+  await parent.locator('.tick-task').click();
+  await expect(detail).toBeHidden();
+  await expectCandidate(page, title, true);
+  await parent.locator('.tick-task').click();
+  await expect(detail).toContainText('子タスクも同時に完了しますか？');
+  await expect(detail.getByRole('checkbox', { name: '入力欄を置く' })).not.toBeChecked();
+  await button(page, '完了').click();
+  await button(page, '閉じる').click();
+  await expect(parent).toHaveAccessibleName(/、完了/);
+  await expectCandidate(page, title, false);
+});
+
 test('子を持つ行の完了ボタンでは対象の詳細で一括完了を確認できる', async ({ page }) => {
   await task(page, 'ログイン画面').locator('.tick-task').click();
   const detail = page.getByRole('dialog', { name: 'タスクの詳細' });

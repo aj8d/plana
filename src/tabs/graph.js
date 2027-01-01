@@ -164,6 +164,10 @@ function nodeHTML(n) {
   const top = n.depth < 2,
     current = n === activeNode(),
     title = html(n.title);
+  const action = n.done ? '未完了に戻す' : n.day ? '完了にする' : '今日の予定候補に追加';
+  const tip = n.day && !n.done ? '今日の予定候補（クリックで完了）' : action;
+  const tick = '<span class="tick-task' + (n.day && !n.done ? ' candidate' : '') + '" title="' + tip + '">' +
+    (n.done ? '@CircleCheck[15]@' : '@Circle[15]@') + '</span>';
   let text = '';
   if (top) {
     const focus = activeNode();
@@ -184,7 +188,7 @@ function nodeHTML(n) {
     const label = project.ordered && n.depth ? String(n.lane).padStart(2, '0') + '　' + title : title;
     text =
       '<span class="node-head">' +
-      mark(n) +
+      (n.depth ? '<span class="mark window-mark">' + tick + '</span>' : mark(n)) +
       '<span class="node-title">' +
       label +
       '</span><span class="state">' +
@@ -215,14 +219,10 @@ function nodeHTML(n) {
         html(deadlineLabel(n, true)) +
         '</small>'
       : '';
-    const tip = n.done ? '未完了に戻す' : '完了にする';
     const ending = current ? '<span class="here">現在地</span>' : '';
     text =
-      '<span class="leaf-row"><span class="tick-task" title="' +
-      tip +
-      '">' +
-      (n.done ? '@CircleCheck[15]@' : current ? '@CircleDot[15]@' : '@Circle[15]@') +
-      '</span>' +
+      '<span class="leaf-row">' +
+      tick +
       order +
       '<span class="leaf-text">' +
       title +
@@ -246,7 +246,10 @@ function nodeHTML(n) {
     n.state +
     (current ? ' current' : '') +
     (opens ? ' has-branch' : '') +
-    '" tabindex="-1" aria-haspopup="dialog" aria-label="' +
+    '"' +
+    (n.depth ? ' aria-keyshortcuts="Space" aria-description="' +
+      (n.day && !n.done ? '今日の予定候補。' : '') + 'スペースで' + action + '"' : '') +
+    ' tabindex="-1" aria-haspopup="dialog" aria-label="' +
     title +
     '、' +
     states[n.state] +
@@ -439,14 +442,15 @@ function makeTree(move) {
   for (const n of shown) {
     const el = card(n);
     const left = !!pair && n.parent === src.parent;
+    function advance() {
+      if (!n.done && n.day && n.children.length) {
+        showDetail(n, el);
+        detail.querySelector('.todo-done').click();
+      } else quickToggle(n.rec);
+    }
     el.onclick = (e) => {
-      if (e.target.closest('.tick-task')) {
-        if (!n.children.length) quickToggle(n.rec);
-        else {
-          showDetail(n, el);
-          detail.querySelector('.todo-done').click();
-        }
-      } else showDetail(n, el);
+      if (e.target.closest('.tick-task')) advance();
+      else showDetail(n, el);
     };
     el.onmouseenter = () => pathFor(n);
     el.onmouseleave = () => pathFor(selected);
@@ -461,9 +465,9 @@ function makeTree(move) {
         showDetail(n, el);
         return;
       }
-      if (e.key === ' ' && n.depth && !n.children.length) {
+      if (e.key === ' ' && n.depth) {
         e.preventDefault();
-        quickToggle(n.rec);
+        if (!e.repeat) advance();
         return;
       }
       const group = model.lanes[n.lane];

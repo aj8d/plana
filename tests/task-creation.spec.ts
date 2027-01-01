@@ -157,7 +157,7 @@ test('入力中の期限・メモ・候補の設定は子タスクの確定時�
   await button(page, '設計に子タスクを追加').click();
   await nameField(page).fill('手順を確認');
   await page.getByRole('textbox', { name: 'メモ' }).fill('提出時の形式を決める');
-  await button(page, '今日の予定候補から外す').click();
+  await button(page, '今日の予定候補に追加').click();
   await button(page, '期限').click();
   await page.getByRole('button', { name: /^2027年1月6日 / }).click();
   await page.getByRole('button', { name: /^2027年1月8日 / }).click();
@@ -167,7 +167,7 @@ test('入力中の期限・メモ・候補の設定は子タスクの確定時�
   await page.reload();
   const saved = (await tasks(page)).find(t => t.title === '手順を確認');
   expect(saved).toMatchObject({
-    day: false, memo: '提出時の形式を決める', startDate: '2027-01-06', due: '2027-01-08',
+    day: true, memo: '提出時の形式を決める', startDate: '2027-01-06', due: '2027-01-08',
   });
 });
 

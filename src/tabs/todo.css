@@ -15,7 +15,8 @@
 .tick-task{display:grid;place-items:center;width:23px;height:23px;margin:-4px;flex:none;color:#9ba4b0;border-radius:7px}
 .tick-task:hover{color:var(--main);background:#e6eef9}
 .done .tick-task,.child-done.checked,#detail .task-editor.is-done .todo-done{color:#268b78}
-.active .tick-task{color:var(--main)}
+.tick-task.candidate{color:var(--main);background:#e7eef9}
+.tick-task.candidate svg{fill:currentColor}
 .leaf-row .child-percent,.leaf-row .due-tag{margin-left:auto;font-size:10.5px;color:#727d90;flex:none}
 .leaf-row small+svg:last-child{margin-left:0}
 .branch-plus{position:absolute;right:-30px;top:calc(50% - 13px);color:#929baa;opacity:0;border-radius:7px}
