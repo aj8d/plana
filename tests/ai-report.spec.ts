@@ -99,6 +99,7 @@ test('モデルのない環境では経過時間を無視し、明記した残�
   await send(page, '入力の確認に30分かかった');
   await expect(button(page, '報告を直す')).toBeVisible();
   expect((await read(page)).timing).toEqual(data.timing);
+  await button(page, '作業を報告').click();
   await send(page);
   await expect(time).toHaveText(/^11:15/);
   const saved = await read(page);
@@ -136,6 +137,7 @@ test('移動を見送り、完了の提案があっても自分で完了を選�
   await button(page, 'そのままにする').click();
   await expect(time).toHaveText('11:00');
   expect((await read(page)).timing).toEqual(data.timing);
+  await button(page, '作業を報告').click();
   await send(page, '全部終わった');
   await expect(page.locator('#home')).toContainText('この作業を完了にしますか？');
   expect(task(await read(page)).done).toBe(false);
