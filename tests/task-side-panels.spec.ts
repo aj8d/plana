@@ -142,6 +142,61 @@ test('開いた子の名前・重み・完了は親にも反映され、親を�
   await expect(button(task, '未完了に戻す')).toBeVisible();
 });
 
+test('追加途中に親の期限を開いても下書きは残り、子の期限は追加時だけ保存する', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const phase = editor(page, parent);
+  const add = button(phase, '子タスク');
+  const draft = editor(page, '新しいタスク');
+  const title = draft.getByRole('textbox', { name: '新しいタスク名' });
+  const snapshot = () => page.evaluate(key => localStorage.getItem(key), personalKey);
+  const before = await snapshot();
+  await add.click();
+  await expect(draft).toHaveCSS('animation-name', 'show-task-panel');
+  await title.fill('表示崩れを確認');
+  await memo(draft).fill('表の右端を確認する');
+  await button(phase, '期限').click();
+  await expect(draft).toBeHidden();
+  await button(page, 'カレンダーを閉じる').click();
+  await add.click();
+  await expect(title).toHaveValue('表示崩れを確認');
+  await expect(memo(draft)).toHaveValue('表の右端を確認する');
+  await button(draft, '期限').click();
+  await expect(phase).toBeHidden();
+  const calendar = page.getByRole('dialog', { name: '期限を選択' });
+  const left = (await draft.boundingBox())!.x < (await calendar.boundingBox())!.x;
+  await expectSideBySide(left ? draft : calendar, left ? calendar : draft);
+  await page.getByRole('button', { name: /^2027年1月6日 / }).click();
+  await button(page, 'カレンダーを閉じる').click();
+  await expect(phase).toBeVisible();
+  expect(await snapshot()).toBe(before);
+  await title.press('Control+Enter');
+  await expect(openChild(page, '表示崩れを確認')).toHaveAttribute('aria-expanded', 'true');
+  await expect(editors(page)).toHaveCount(2);
+  await page.reload();
+  await openParent(page);
+  await openChild(page, '表示崩れを確認').click();
+  await expect(editor(page, '表示崩れを確認').getByRole('button', { name: /^期限\s+2027\/1\/6$/ })).toBeVisible();
+  await expect(button(phase, '期限')).toBeVisible();
+});
+
+test('親の操作で子を確定せず、子の追加後は削除対象を再確認する', async ({ page }) => {
+  const owner = editor(page, parent);
+  await button(owner, '子タスク').click();
+  const draft = editor(page, '新しいタスク');
+  const title = draft.getByRole('textbox', { name: '新しいタスク名' });
+  await title.fill('再確認');
+  await memo(owner).press('Control+Enter');
+  await expect(title).toBeFocused();
+  await expect(openChild(page, '再確認')).toHaveCount(0);
+  await button(owner, 'ゴミ箱へ移動').click();
+  await expect(button(owner, '4件を移動')).toBeVisible();
+  await button(draft, '追加').click();
+  await expect(button(owner, '4件を移動')).toBeHidden();
+  await button(owner, 'ゴミ箱へ移動').click();
+  await expect(button(owner, '5件を移動')).toBeVisible();
+  await expect(owner.locator('.multi-list')).toContainText('再確認');
+});
+
 test('親の設定を開いたまま子を閉じても、キーボードで設定から親子の詳細に戻れる', async ({ page }) => {
   await openChild(page, child).click();
   const phase = editor(page, parent);

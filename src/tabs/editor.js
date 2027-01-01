@@ -59,13 +59,11 @@ const circle = (t) => (t.done ? '@CircleCheck[17]@' : '@Circle[17]@');
 let primary = null,
   secondary = null,
   returnTo = null,
-  saveTimer,
-  returnParent = null;
+  saveTimer;
 
 function createEditor(task) {
   const root = document.createElement('section');
   root.className = 'task-editor';
-  root.setAttribute('aria-label', task.title || '新しいタスク');
   const ed = (selector) => root.querySelector(selector);
   const click = (selector, handler) => {
     const el = ed(selector);
@@ -110,7 +108,6 @@ function statusOf(t) {
 function openEditor(t, button) {
   stopShift();
   returnTo = button;
-  returnParent = null;
   detail.className = 'editing';
   detail.style.setProperty(
     '--tone',
@@ -133,6 +130,8 @@ function fitFields() {
   if (secondary) positionBesideTask(secondary.root);
 }
 
+const childTrigger = () => primary.ed(':is(.child-open,.add-child)[aria-expanded=true]');
+
 function keepOnly(pane) {
   if (!secondary) return;
   if (pane === secondary) {
@@ -143,28 +142,37 @@ function keepOnly(pane) {
     detail.dataset.beside = root.dataset.side === 'right' ? 'left' : 'right';
     primary.root.remove();
     primary = pane;
+    if (!pane.task.key) {
+      const parent = entry(pane.task.parent);
+      detail.setAttribute('aria-label', isGoal(parent) ? 'タスクを追加' : '子タスクを追加');
+      pane.closedParent = parent;
+    }
     root.style.removeProperty('left');
     root.style.removeProperty('top');
     delete root.dataset.side;
   } else {
     secondary.root.remove();
-    primary.ed('.child-open[aria-expanded=true]')?.setAttribute('aria-expanded', 'false');
+    childTrigger()?.setAttribute('aria-expanded', 'false');
   }
   secondary = null;
 }
 
 function closePane(pane) {
   if (!secondary) return closeEditor();
-  const trigger = primary.ed('.child-open[aria-expanded=true]');
+  const trigger = childTrigger();
   const closingChild = pane === secondary;
+  if (closingChild && !pane.task.key) delete primary.draft;
   keepOnly(closingChild ? primary : secondary);
   const target = primary.ed('.extra-panel:not([hidden]) .back-panel') ||
-    (closingChild && trigger ? trigger : primary.ed('.todo-title'));
+    (closingChild && trigger ? trigger : primary.ed('.todo-title,.new-child'));
   target.focus({ preventScroll: true });
 }
 
 function showChild(pane, child, trigger) {
-  if (secondary?.task === child) return closePane(secondary);
+  if (secondary?.task === child) {
+    if (!child.key) return secondary.ed('.new-child').focus();
+    return closePane(secondary);
+  }
   keepOnly(pane);
   const before = primary.root.getBoundingClientRect();
   detail.dataset.beside = taskPanelSide();
@@ -180,7 +188,7 @@ function showChild(pane, child, trigger) {
       duration: 220, easing: 'cubic-bezier(.18,.8,.22,1)',
     });
   }
-  secondary.ed('.todo-title').focus({ preventScroll: true });
+  secondary.ed('.todo-title,.new-child').focus({ preventScroll: true });
 }
 
 function refreshPair() {
@@ -193,14 +201,8 @@ function refreshPair() {
 }
 
 function closeEditor() {
-  if (primary && !primary.task.key) {
+  if (primary && !primary.task.key && !primary.closedParent) {
     detail.setAttribute('aria-label', 'タスクの詳細');
-    if (returnParent) {
-      setEditor(returnParent);
-      returnParent = null;
-      primary.ed('.add-child').focus();
-      return;
-    }
     primary = null;
     detail.close();
     returnTo?.focus({ preventScroll: true });
@@ -210,7 +212,8 @@ function closeEditor() {
     detail.close();
     return;
   }
-  const t = primary.task,
+  // A parent closed before its pending child can still have edits to reflect.
+  const t = primary.task.key ? primary.task : primary.closedParent,
     from = returnTo;
   secondary = null;
   primary = null;
@@ -239,7 +242,7 @@ function escapeEditor() {
   else closeEditor();
 }
 detail.addEventListener('keydown', (e) => {
-  if (e.isComposing) return;
+  if (e.isComposing || e.defaultPrevented) return;
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
@@ -247,8 +250,11 @@ detail.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
-    if (primary && !primary.task.key) addChild();
-    else closeEditor();
+    const pane = secondary || primary;
+    if (pane && !pane.task.key) {
+      if (pane.root.contains(e.target)) addChild(pane);
+      else pane.ed('.new-child').focus();
+    } else closeEditor();
   }
 });
 for (const d of [detail, shelf])
@@ -288,6 +294,7 @@ function renderEditor(pane) {
     inTree = t.pi >= 0,
     hasParent = !!t.parent,
     parent = entry(t.parent);
+  root.setAttribute('aria-label', draft ? '新しいタスク' : t.title);
   const heading = draft
     ? '<span class="window-mark">@ListPlus[16]@</span>'
     : goal
@@ -350,32 +357,38 @@ function renderEditor(pane) {
         (goal ? '' : iconButton('todo-remove', 'ゴミ箱へ移動', '@Trash2[15]@')) +
         '</div>');
   click('.close', () => closePane(pane));
-  click('.cancel-child', closeEditor);
-  click('.save-child', addChild);
+  click('.cancel-child', () => closePane(pane));
+  click('.save-child', () => addChild(pane));
   click('.todo-done', () => complete(pane, t));
   click('.todo-remove', () => removePrompt(pane));
-  click('.add-child', () => {
-    keepOnly(pane);
-    openChild(t);
+  click('.add-child', (event) => {
+    // Keep the draft on this parent while another child or panel uses its side.
+    pane.draft ??= newChild(t);
+    showChild(pane, pane.draft, event.currentTarget);
   });
   click('.pick-parent', () => pickParent(pane));
   click('.pick-before', () => pickPrior(pane));
   click('.edit-levels', () => customize(pane));
   click('.pin-today', () => {
     t.day = !t.day;
-    saveTask();
+    if (!draft) saveTask();
     updateEditor(pane);
   });
   const title = ed(draft ? '.new-child' : '.todo-title');
+  if (draft) {
+    title.value = t.title;
+    ed('.save-child').disabled = !t.title.trim();
+  }
   title.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      if (draft) return addChild();
+      if (draft) return addChild(pane);
       title.blur();
     }
   };
   title.oninput = () => {
     if (draft) {
+      t.title = title.value;
       ed('.save-child').disabled = !title.value.trim();
       return;
     }
@@ -389,8 +402,10 @@ function renderEditor(pane) {
           row.title = t.title;
           row.querySelector('span').textContent = t.title;
         } else if (pane === primary) {
-          secondary.ed('.pick-parent span').textContent = t.title;
-          secondary.ed('.parent-meter').innerHTML = meterLine(t);
+          const parentLabel = secondary.ed('.pick-parent,.draft-parent');
+          parentLabel.querySelector('span').textContent = t.title;
+          if (secondary.task.key) secondary.ed('.parent-meter').innerHTML = meterLine(t);
+          else parentLabel.title = t.title;
         }
       }
       const caption = ed('.child-tasks > .live-progress > span');
@@ -404,17 +419,18 @@ function renderEditor(pane) {
   memo.value = t.memo;
   memo.oninput = () => {
     t.memo = memo.value;
-    saveTask();
+    if (!draft) saveTask();
     fitFields();
   };
   function saveDeadline(start, end) {
     t.startDate = start === end ? '' : start;
     t.due = end;
-    saveTask();
+    if (!draft) saveTask();
     updateDue(pane);
   }
   click('.todo-due', (event) => {
-    keepOnly(pane);
+    // A draft still needs its parent when the user returns to confirm or cancel.
+    if (!draft) keepOnly(pane);
     openCalendar(t, event.currentTarget, saveDeadline);
   });
   click('.clear-due', () => {
@@ -466,7 +482,7 @@ function updateEditor(pane) {
   }
   if (ed('.levels')) {
     showWeights(ed('.levels'), t, () => {
-      saveTask();
+      if (t.key) saveTask();
       refreshPair();
     });
   }
@@ -476,6 +492,7 @@ function renderChildren(pane) {
   const { task: t, ed } = pane;
   const section = ed('.child-tasks');
   if (!section) return;
+  ed('.add-child').setAttribute('aria-expanded', String(!!secondary && secondary.task === pane.draft));
   const kids = childrenOf(t);
   section.innerHTML =
     (kids.length ? meterLine(t) : '') +
@@ -510,25 +527,25 @@ function renderChildren(pane) {
   });
 }
 function openChild(parent, trigger) {
-  const draft = newChild(parent);
-  if (!detail.open) {
-    openEditor(draft, trigger);
-    return;
-  }
-  // The parent stays available on cancel, without sharing any editable fields.
-  returnParent = parent;
-  setEditor(draft);
-  primary.ed('.new-child').focus();
+  openEditor(newChild(parent), trigger);
 }
-function addChild() {
-  if (!primary || primary.task.key) return;
-  const field = primary.ed('.new-child');
+function addChild(pane) {
+  if (pane.task.key) return;
+  const field = pane.ed('.new-child');
   if (!field.value.trim()) return field.focus();
-  primary.task.title = field.value.trim();
-  primary.task = insertTask(primary.task);
-  returnParent = null;
-  detail.setAttribute('aria-label', 'タスクの詳細');
-  closeEditor();
+  pane.task.title = field.value.trim();
+  pane.task = insertTask(pane.task);
+  if (pane === primary) return closeEditor();
+  delete primary.draft;
+  // A pending confirmation was calculated for a different set of children.
+  if (primary.ed('.extra-panel:is([data-kind=remove],[data-kind=complete])')) hidePanel(primary);
+  saveTask();
+  // The same pane becomes the saved child's editor, without replaying the slide.
+  renderEditor(pane);
+  renderChildren(primary);
+  updateEditor(primary);
+  fitFields();
+  pane.ed('.todo-title').focus({ preventScroll: true });
 }
 function hidePanel({ ed }) {
   const panel = ed('.extra-panel');

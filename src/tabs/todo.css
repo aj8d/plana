@@ -38,6 +38,8 @@
  background:transparent;border:0;box-shadow:none
 }
 .task-editor[data-side]{position:fixed;inset:auto}
+/* Borrow the parent's space while the adjacent draft's calendar is open. */
+#detail:has(.task-editor[data-side] .todo-due[aria-expanded=true]) .task-editor:not([data-side]){visibility:hidden}
 .task-editor,#shelf{width:386px;padding:7px;color:#353c46;font-size:12px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;box-shadow:0 12px 41px #162a4714,0 2px 6px #14294b0a;border:var(--frame-edge);border-radius:14px;background:var(--paper)}
 #detail.editing[data-beside] .task-editor{width:clamp(278px,50vw - 17px,386px)}
 #detail.editing::backdrop,#shelf::backdrop{background:#2336510b}
@@ -108,7 +110,7 @@
 .edit-foot{min-height:33px;padding:5px 4px 0;gap:8px;color:#788290;font-size:11.5px}
 .edit-context:has(.child-line)+.edit-foot{border-top:1px solid #f1f2f5}
 .add-child{gap:5px;padding:5px 6px;color:var(--main)}
-.add-child:hover{background:#eef3fa}
+.add-child:hover,.add-child[aria-expanded=true]{background:#eef3fa}
 .progress-label{margin-left:auto;gap:6px;font-size:11px}
 .todo-remove:hover,.purge:hover{color:#b35251;background:#fff0ef}
 .extra-panel{margin-top:6px;padding:7px 10px}

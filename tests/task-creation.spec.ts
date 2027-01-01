@@ -1,9 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addRoadmap, blankPlanner, personalKey, type Personal } from '../src/tabs/personal';
 
 const day = '2027-01-05';
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true });
 const nameField = (page: Page) => page.getByRole('textbox', { name: '新しいタスク名', exact: true });
+const panes = (page: Page) => page.locator('.task-editor:visible');
+const editor = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+const draft = (page: Page) => panes(page).filter({ has: nameField(page) });
+const memo = (pane: Locator) => pane.getByRole('textbox', { name: 'メモ', exact: true });
 const tasks = (page: Page): Promise<Personal['tasks']> => page.evaluate(key =>
   JSON.parse(localStorage.getItem(key)!).tasks, personalKey);
 
@@ -56,10 +60,19 @@ test('詳細と右パネルの＋で同じ子タスクの下に追加し、元�
   const parent = (await tasks(page)).find(t => t.title === 'ログイン画面')!;
   await page.getByRole('button', { name: /^ログイン画面、進行中/ }).click();
   await button(page, '子タスク').click();
-  await expectBlankChild(page);
+  await expect(nameField(page)).toBeFocused();
+  await expect(nameField(page)).toBeEmpty();
+  await expect(panes(page)).toHaveCount(2);
+  const owner = editor(page, parent.title);
+  const a = (await owner.boundingBox())!;
+  const b = (await draft(page).boundingBox())!;
+  expect(a.x + a.width < b.x || b.x + b.width < a.x).toBe(true);
   await nameField(page).fill('入力欄を置く');
   await nameField(page).press('Enter');
   await expect(nameField(page)).toBeHidden();
+  await expect(panes(page)).toHaveCount(2);
+  await expect(owner.locator('.child-open')).toContainText('入力欄を置く');
+  await expect(editor(page, '入力欄を置く')).toBeVisible();
 
   await page.reload();
   await button(page, 'ノード').click();
@@ -72,6 +85,51 @@ test('詳細と右パネルの＋で同じ子タスクの下に追加し、元�
   const saved = await tasks(page);
   expect(saved.find(t => t.key === parent.key)).toEqual(parent);
   expect(saved.filter(t => t.parent === parent.key).map(t => t.title)).toEqual(['入力欄を置く', '送信ボタンを置く']);
+});
+
+test('隣の下書きをEscかキャンセルで閉じると、保存せず親の＋に戻る', async ({ page }) => {
+  const before = await tasks(page);
+  await page.getByRole('button', { name: /^実装、進行中/ }).click();
+  const add = button(editor(page, '実装'), '子タスク');
+  for (const escape of [true, false]) {
+    await add.press('Enter');
+    await expect(nameField(page)).toBeFocused();
+    await expect(nameField(page)).toBeEmpty();
+    await nameField(page).fill('取りやめる作業');
+    if (escape) await nameField(page).press('Escape');
+    else await button(draft(page), 'キャンセル').click();
+    await expect(panes(page)).toHaveCount(1);
+    await expect(add).toBeFocused();
+    expect(await tasks(page)).toEqual(before);
+  }
+});
+
+test('子の詳細から孫を追加し、親の編集と孫の下書きを別々に保存する', async ({ page }) => {
+  await page.getByRole('button', { name: /^実装、進行中/ }).click();
+  const phase = editor(page, '実装');
+  await phase.locator('.child-open', { hasText: 'ログイン画面' }).click();
+  const login = editor(page, 'ログイン画面');
+  await button(login, '子タスク').click();
+  await expect(phase).toBeHidden();
+  await expect(panes(page)).toHaveCount(2);
+  await expect(nameField(page)).toBeFocused();
+  await nameField(page).fill('メール入力欄');
+  await memo(draft(page)).fill('入力形式を確認する');
+  await draft(page).getByRole('button', { name: /簡単.*25%/ }).click();
+  await memo(login).fill('画面全体を確認する');
+  await login.getByRole('button', { name: /難しい.*100%/ }).click();
+  const pending = await tasks(page);
+  expect(pending.some(t => t.title === 'メール入力欄')).toBe(false);
+  expect(pending.find(t => t.title === 'ログイン画面')).toMatchObject({ memo: '画面全体を確認する', weight: 100 });
+  await button(draft(page), '追加').click();
+  await expect(memo(login)).toHaveValue('画面全体を確認する');
+  await expect(memo(editor(page, 'メール入力欄'))).toHaveValue('入力形式を確認する');
+  await page.reload();
+  const saved = await tasks(page);
+  const owner = saved.find(t => t.title === 'ログイン画面')!;
+  expect(saved.filter(t => t.parent === owner.key)).toMatchObject([
+    { title: 'メール入力欄', memo: '入力形式を確認する', weight: 25 },
+  ]);
 });
 
 test('空白、Escape、外側のクリックではタスクを作らない', async ({ page }) => {

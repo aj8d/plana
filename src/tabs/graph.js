@@ -865,24 +865,24 @@ function showDetail(n, button) {
 function taskPanelSide() {
   return detail.dataset.beside || (detail.offsetLeft + detail.offsetWidth / 2 < innerWidth / 2 ? 'right' : 'left');
 }
-function positionBesideTask(panel) {
+function positionBesideTask(panel, owner = detail) {
   const w = panel.offsetWidth,
     h = panel.offsetHeight,
     gap = 12,
     pad = 10,
-    editorW = detail.offsetWidth;
-  let editorX = detail.offsetLeft;
-  const showRight = taskPanelSide() === 'right';
+    editorW = owner.offsetWidth;
+  let editorX = owner.offsetLeft;
+  const showRight = owner === detail ? taskPanelSide() === 'right' : owner.dataset.side === 'left';
   // Leave both panels visible even if the task was very close to the centre.
   if (innerWidth >= editorW + w + gap + 2 * pad) {
     editorX = showRight
       ? Math.min(editorX, innerWidth - pad - w - gap - editorW)
       : Math.max(editorX, pad + w + gap);
-    detail.style.left = editorX + 'px';
+    owner.style.left = editorX + 'px';
   }
   const x = showRight ? editorX + editorW + gap : editorX - w - gap;
   panel.style.left = clamp(x, pad, innerWidth - w - pad) + 'px';
-  panel.style.top = clamp(detail.offsetTop, pad, innerHeight - h - pad) + 'px';
+  panel.style.top = clamp(owner.offsetTop, pad, innerHeight - h - pad) + 'px';
   panel.dataset.side = showRight ? 'right' : 'left';
 }
 function position(button) {

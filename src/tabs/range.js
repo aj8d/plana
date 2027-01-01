@@ -37,7 +37,10 @@ function startPicker(opts) {
 }
 function positionCalendar() {
   if (!dueCalendar.open) return;
-  if (!rangeDraft.onPick) return positionBesideTask(dueCalendar);
+  if (!rangeDraft.onPick) {
+    const side = rangeDraft.trigger.closest('.task-editor[data-side]');
+    return positionBesideTask(dueCalendar, side ?? undefined);
+  }
   const a = rangeDraft.trigger.getBoundingClientRect();
   dueCalendar.style.left = clamp(a.left, 10, innerWidth - dueCalendar.offsetWidth - 10) + 'px';
   dueCalendar.style.top = clamp(a.bottom + 6, 10, innerHeight - dueCalendar.offsetHeight - 10) + 'px';
