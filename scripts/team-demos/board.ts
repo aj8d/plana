@@ -30,6 +30,11 @@ function setupScene() {
       return click('nav [aria-label="ホーム"]');
     case 'resume':
     case 'home': return click('nav [aria-label="ホーム"]');
+    case 'plan':
+      click('nav [aria-label="今日の予定"]');
+      click('#compose-day');
+      document.querySelector<HTMLInputElement>('#day-conditions input')!.value = '10時から。14時に外出、夜は休み';
+      return;
     case 'day': return click('nav [aria-label="今日の予定"]');
     case 'calendar': return click('nav [aria-label="カレンダー"]');
     case 'settings': return click('nav [aria-label="設定"]');

@@ -27,7 +27,7 @@ function demoOnly(): Plugin {
     resolveId(id, importer) {
       if (importer && /\/src\/focus\/(JourneySetup|BackwardSetup)\.tsx$/.test(importer) &&
           ['../roadmap/nano', './NanoSetup', './setupNano'].includes(id)) return resolve(here, 'suggestions.ts');
-      if (importer?.endsWith('/src/tabs/assistant.js') && id === './assistantNano.ts') return resolve(here, 'assistant.ts');
+      if (importer?.includes('/src/tabs/') && id === './assistantNano.ts') return resolve(here, 'assistant.ts');
       if (importer?.includes('/src/tabs/') && /^\.\/session(\.ts)?$/.test(id)) return resolve(here, 'session.ts');
     },
     transform(code, id) {
@@ -39,7 +39,7 @@ function demoOnly(): Plugin {
       }
       if (id.endsWith('/src/tabs/timePlan.ts') || id.endsWith('/src/tabs/reports.js')) {
         return substitute(code, 'const now = new Date();',
-          'const now = new Date(); if (window.demo.ai) now.setHours(10, 45, 0, 0);');
+          'const now = new Date(); if (window.demo.ai) now.setHours(10, 45, 0, 0); else if (window.demo.variant === "plan") now.setHours(9, 0, 0, 0);');
       }
     },
   };
@@ -146,3 +146,5 @@ console.log('index.html');
 // The standalone walkthrough is separate from the fourteen feature examples.
 await writeFile(resolve(output, 'Plana-AI.html'), substitute(template, '__PLANA_SAMPLE__', 'ai'));
 console.log('Plana-AI.html');
+await writeFile(resolve(output, 'Plana-Day.html'), substitute(template, '__PLANA_SAMPLE__', 'plan'));
+console.log('Plana-Day.html');

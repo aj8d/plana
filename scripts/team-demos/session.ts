@@ -57,7 +57,10 @@ function example() {
   add(old, '配置を比較する', 0, { bin: 2 });
   add(test, '古い検証手順を整理する', 0, { bin: 1 });
   data.tasks.forEach(task => task.createdOn = date(-8));
-  if (window.demo.variant !== 'resume') {
+  if (window.demo.variant === 'plan') {
+    for (const group of data.groups) group.ids = [];
+    data.fixed = [{ id: 'out', title: '外出', start: 840, end: 1020 }];
+  } else if (window.demo.variant !== 'resume') {
     const [morning, afternoon, night] = data.groups;
     morning.ids = [current.key, next.key];
     if (window.demo.ai) {

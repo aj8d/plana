@@ -39,3 +39,36 @@ export const suggestPlan: Adapter['suggestPlan'] = async ({ note, items }, signa
   const available = picks.length ? picks : items.map(({ key }) => ({ key, minutes: 30, step: '' }));
   return available.slice(0, /少なめ|短め|忙しい|午前だけ/.test(note) ? 1 : 3);
 };
+
+// The offline example offers two work windows before a 14:00 outing.
+// When replayed on a board with assignments, use other free sample windows.
+export const suggestDay: Adapter['suggestDay'] = async ({ note, now, items, groups, fixed }, signal) => {
+  await pause(signal);
+  if (/今日は休む|一日休み|終日休み/.test(note)) return { slots: [], items: [] };
+  const locked = groups.filter(g => g.ids.length);
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const slots = [
+    { name: '午前の集中', start: '10:00', end: '11:30' },
+    { name: '外出前', start: '13:00', end: '14:00' },
+    { name: '午後の集中', start: '14:30', end: '15:30' },
+    { name: '夕方', start: '17:15', end: '18:00' },
+    { name: '仕上げ', start: '18:15', end: '19:00' },
+  ].filter(slot => {
+    if (/午前だけ|午後は休/.test(note) && slot.start >= '12:00') return false;
+    if (/午後から|午前は休/.test(note) && slot.start < '12:00') return false;
+    if (/14時に外出|14時まで/.test(note) && slot.end > '14:00') return false;
+    if (locked.some(g => g.name === slot.name || (g.start < slot.end && slot.start < g.end))) return false;
+    const start = minutes(slot.start), end = minutes(slot.end);
+    return start >= now && !fixed.some(f => f.start < end && start < f.end);
+  }).slice(0, 2);
+  const limit = slots.length < 2 || /少なめ|短め|忙しい/.test(note) ? 1 : 3;
+  const picks = items.flatMap(({ key, title }) => {
+    const sample = title === taskTitle
+      ? { minutes: 30, step: '入力した値を送信ボタンの処理に渡す' } : examples.get(title);
+    return sample ? [{ key, ...sample }] : [];
+  }).slice(0, limit);
+  return {
+    slots,
+    items: slots.length ? picks.map((pick, i) => ({ ...pick, slot: slots[i ? 1 : 0].name })) : [],
+  };
+};
