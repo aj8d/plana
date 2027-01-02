@@ -50,11 +50,49 @@ test('完了タスク一覧から検索して詳細を開き、未完了に戻�
   expect((await saved(page)).tasks.find(t => t.title === action)?.done).toBe(false);
 });
 
+test('単独タスクのゴミ箱はEscと再クリックで閉じ、詳細と保存内容を保つ', async ({ page }) => {
+  await button(page, action + '、進行中').click();
+  const before = await saved(page);
+  const bin = button(page, 'ゴミ箱へ移動');
+  const confirm = button(page, '1件を移動');
+  await bin.hover();
+  const position = await bin.boundingBox();
+  await bin.press('Enter');
+  await expect(bin).toHaveAttribute('aria-expanded', 'true');
+  await expect(button(page, 'キャンセル')).toBeFocused();
+  await expect(confirm).toBeVisible();
+  expect(await bin.boundingBox()).toEqual(position);
+  expect(await saved(page)).toEqual(before);
+  await page.keyboard.press('Escape');
+  await expect(bin).toBeFocused();
+  await expect(confirm).toBeHidden();
+  await bin.click();
+  await expect(confirm).toBeVisible();
+  await bin.click();
+  await expect(bin).toHaveAttribute('aria-expanded', 'false');
+  await expect(bin).toBeFocused();
+  await expect(confirm).toBeHidden();
+  expect(await saved(page)).toEqual(before);
+});
+
+test('親タスクの移動をキャンセルすると子も残り、ゴミ箱ボタンに戻る', async ({ page }) => {
+  await page.getByRole('button', { name: /^実装、進行中/ }).click();
+  const before = await saved(page);
+  const bin = button(page, 'ゴミ箱へ移動');
+  await bin.click();
+  await expect(button(page, '2件を移動')).toBeVisible();
+  await button(page, 'キャンセル').click();
+  await expect(bin).toBeFocused();
+  await expect(bin).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('dialog', { name: 'タスクの詳細' })).toContainText(action);
+  expect(await saved(page)).toEqual(before);
+});
+
 async function trashPhase(page: Page) {
   await page.getByRole('button', { name: /^実装、進行中/ }).click();
   await button(page, 'ゴミ箱へ移動').click();
   const detail = page.getByRole('dialog', { name: 'タスクの詳細' });
-  await expect(detail).toContainText(action);
+  await expect(detail.locator('.trash-summary .multi-list > div')).toHaveText([phase, action]);
   await button(page, '2件を移動').click();
   await expect(detail).toBeHidden();
   await page.reload();
@@ -83,11 +121,19 @@ test('ゴミ箱で子タスクを検索し、親子・前提・報告・時間�
 test('完全削除は確認をキャンセルでき、確定すると時間帯や後続工程の参照も外れる', async ({ page }) => {
   const shelf = await trashPhase(page);
   const before = await saved(page);
-  await button(page, '完全に削除').click();
+  const purge = button(page, '完全に削除');
+  await purge.click();
   await expect(shelf).toContainText('この操作は取り消せません');
+  await expect(button(page, 'キャンセル')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(purge).toBeFocused();
+  await expect(purge).toHaveAttribute('aria-expanded', 'false');
+  await expect(button(page, '2件を削除')).toBeHidden();
+  await purge.click();
   await button(page, 'キャンセル').click();
+  await expect(purge).toBeFocused();
   expect(await saved(page)).toEqual(before);
-  await button(page, '完全に削除').click();
+  await purge.click();
   await button(page, '2件を削除').click();
   await expect(shelf).toContainText('ゴミ箱は空です');
   await page.reload();

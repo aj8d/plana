@@ -114,7 +114,6 @@
 .add-child{gap:5px;padding:5px 6px;color:var(--main)}
 .add-child:hover,.add-child[aria-expanded=true]{background:#eef3fa}
 .progress-label{margin-left:auto;gap:6px;font-size:11px}
-.todo-remove:hover,.purge:hover{color:#b35251;background:#fff0ef}
 .extra-panel{margin-top:6px;padding:7px 10px}
 .panel-head{font-weight:550;justify-content:space-between;font-size:12px;color:#495362}
 .multi-list{max-height:151px;overflow:auto;scrollbar-width:thin;padding:4px 0}
@@ -125,7 +124,6 @@
 .confirm-line{justify-content:flex-end;gap:10px;margin:6px 0 1px}
 .confirm-line button{font-size:11.5px;padding:6px 12px}
 .confirm-line button:last-child{background:var(--main);color:#fff}
-.confirm-line button.danger{background:#b55653}
 .task-editor:has([data-kind=weights]) :is(.level-area,.parent-meter){display:none}
 .custom-list{margin-top:5px;padding-right:4px;max-height:min(36vh,234px)}
 .custom-level{gap:6px;min-height:32px;color:#758092}
@@ -161,7 +159,6 @@
 
 .shelf-check{padding:7px;overflow-wrap:anywhere;border-top:1px solid #eceef1;border-bottom:1px solid #eceef1}
 .shelf-check strong{font-size:12px;font-weight:550}
-.shelf-check small{color:#9d4848;font-size:11.5px}
 .levels small{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* Two levels at a time. The right column groups direct children by parent. */
 .node-line{position:relative;min-width:0}
@@ -266,4 +263,49 @@
  :is(.task-panel,.task-editor)[data-side=left]{--from:var(--travel,7px)}
  :is(.task-panel,.task-editor)[data-side=right]{--from:calc(-1 * var(--travel,7px))}
  @keyframes show-task-panel{from{opacity:0;translate:var(--from) 0}}
+}
+
+/* The bin stays on the right as the choices slide out to its left. */
+.trash-action,.trash-options{display:flex;align-items:center;flex-direction:row-reverse;flex:none}
+.trash-action{border-radius:8px}
+.trash-toggle svg{overflow:visible}
+.bin-lid{transform-origin:4px 6px}
+.trash-action .trash-toggle:is(:hover,[aria-expanded=true]){color:#b35251;background:#fff0ef}
+.trash-toggle[aria-expanded=true] .bin-lid{transform:translateY(-1px) rotate(-32deg)}
+.trash-options{max-width:156px;gap:4px;overflow:clip}
+.trash-options .trash-cancel{margin-right:4px}
+.trash-options[inert]{max-width:0;visibility:hidden;pointer-events:none}
+.trash-confirm{
+ flex:none;min-width:82px;height:26px;justify-content:center;gap:4px;padding:0 7px;
+ color:#a64645;background:#fff0ef;font-size:11.5px;font-weight:500;white-space:nowrap
+}
+.trash-confirm:hover{background:#b35251;color:white}
+.trash-confirm svg{stroke-width:2.1}
+.trash-cancel:hover{color:#303844;background:#f0f2f6}
+.edit-context:has(.trash-summary){position:relative}
+.edit-context:has(.trash-summary) .child-tasks{visibility:hidden}
+.edit-context .trash-summary{position:absolute;inset:0;padding-block:4px;display:grid;grid-template-rows:minmax(0,1fr)}
+.trash-summary .multi-list{border-radius:7px;background:#fff7f6;padding:3px 7px;color:#854644}
+.edit-context .trash-summary .multi-list{max-height:none}
+.trash-summary .multi-list>div{min-height:23px;padding:3px;font-size:11.5px}
+.saved-item:has(.trash-summary){flex-wrap:wrap}
+.saved-item:has(.trash-summary) .restore-task{display:none}
+.saved-item .trash-summary{width:100%;color:#9d4848;font-size:11.5px;padding:0 5px 7px}
+.saved-item .trash-summary .multi-list{margin-top:5px}
+.trash-success{
+ position:fixed;z-index:10;display:grid;place-items:center;pointer-events:none;
+ width:26px;height:26px;border-radius:8px;color:var(--main);background:#f0f5fd;
+ box-shadow:0 0 0 1px #e1e8f2,0 1px 4px #27466a15
+}
+.trash-success path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:no-preference){
+ .bin-lid{transition:transform .3s cubic-bezier(.22,1.6,.35,1)}
+ .trash-toggle{transition:color .15s,background .15s}
+ .trash-options{transition:max-width .23s cubic-bezier(.2,.82,.3,1),opacity .15s}
+ .trash-options[inert]{opacity:0;transition:max-width .22s ease,opacity .15s,visibility 0s .22s}
+ .trash-options button{transition:transform .25s cubic-bezier(.2,1.5,.3,1)}
+ .trash-options[inert] button{transform:translateX(15px) scale(.68)}
+ .trash-summary{animation:float-note .18s ease-out}
+ .trash-success path{stroke-dasharray:1;animation:trash-check .23s ease-out}
+ @keyframes trash-check{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 }

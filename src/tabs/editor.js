@@ -24,6 +24,7 @@ import {
 import { stopShift } from './slide.js';
 import { editWeights, showWeights } from './weights.js';
 import { bindReports } from './reports.js';
+import { addTrashButton, bindTrashDismiss, dismissTrash } from './trashButton.js';
 import { openCalendar } from './range.js';
 import {
   byId,
@@ -43,6 +44,8 @@ import {
 // Editing is always live. Only a new name, an irreversible action or a choice
 // affecting more than one task needs its own confirmation.
 const shelf = $('#shelf');
+bindTrashDismiss(detail);
+bindTrashDismiss(shelf);
 const iconButton = (name, label, icon, extra = '') =>
   '<button type="button" class="mini ' +
   [name, extra].filter(Boolean).join(' ') +
@@ -368,13 +371,18 @@ function renderEditor(pane) {
         '<div class="edit-foot">' +
         (inTree ? '<button class="add-child">@Plus[15]@' + (goal ? 'タスク' : '子タスク') + '</button>' : '') +
         '<span class="progress-label"></span>' +
-        (goal ? '' : iconButton('todo-remove', 'ゴミ箱へ移動', '@Trash2[15]@')) +
         '</div>');
   click('.close', () => closePane(pane));
   click('.cancel-child', () => closePane(pane));
   click('.save-child', () => addChild(pane));
   click('.todo-done', () => complete(pane, t));
-  click('.todo-remove', () => removePrompt(pane));
+  if (!draft && !goal) {
+    addTrashButton(ed('.edit-foot'), () => {
+      const other = pane === primary ? secondary : primary;
+      if (other?.ed('.extra-panel:not([hidden])')) hidePanel(other);
+      return [t, ...down(t)];
+    }, (rows) => moveToTrash(pane, rows));
+  }
   click('.add-child', (event) => {
     // Keep the draft on this parent while another child or panel uses its side.
     pane.draft ??= newChild(t, overview.hidden || !!mode);
@@ -539,7 +547,8 @@ function addChild(pane) {
   if (pane === primary) return closeEditor();
   delete primary.draft;
   // A pending confirmation was calculated for a different set of children.
-  if (primary.ed('.extra-panel:is([data-kind=remove],[data-kind=complete])')) hidePanel(primary);
+  dismissTrash(primary.root, false);
+  if (primary.ed('.extra-panel[data-kind=complete]')) hidePanel(primary);
   saveTask();
   // The same pane becomes the saved child's editor, without replaying the slide.
   renderEditor(pane);
@@ -611,33 +620,15 @@ function complete(pane, t) {
     apply([...root.querySelectorAll('.multi-list :checked')].map((c) => entry(c.value))),
   );
 }
-function removePrompt(pane) {
-  const { task: t, click } = pane;
-  const rows = [t, ...down(t)];
-  if (
-    !showPanel(
-      pane,
-      'remove',
-      'ゴミ箱へ移動しますか？',
-      '<div class="multi-list">' +
-        rows.map((c) => '<div>' + html(c.title) + '</div>').join('') +
-        '</div><div class="confirm-line"><button class="cancel">キャンセル</button><button class="danger confirm-remove">' +
-        rows.length +
-        '件を移動</button></div>',
-    )
-  )
-    return;
-  click('.cancel', () => hidePanel(pane));
-  click('.confirm-remove', () => {
-    const batch = ++data.serial;
-    rows.forEach((c) => (c.bin = batch));
-    if (pane === secondary) {
-      keepOnly(primary);
-      saveTask();
-      refreshPair();
-      primary.ed('.todo-title').focus({ preventScroll: true });
-    } else closeEditor();
-  });
+function moveToTrash(pane, rows) {
+  const batch = ++data.serial;
+  rows.forEach((c) => (c.bin = batch));
+  if (pane === secondary) {
+    keepOnly(primary);
+    saveTask();
+    refreshPair();
+    primary.ed('.todo-title').focus({ preventScroll: true });
+  } else closeEditor();
 }
 function pickParent(pane) {
   const { task: t, ed, root } = pane;
@@ -786,7 +777,6 @@ function openShelf(kind) {
             '<button class="restore-task">@Undo2[13]@' +
             (trash ? '復元' : '未完了に戻す') +
             '</button>' +
-            (trash ? iconButton('', '完全に削除', '@Trash2[14]@', 'purge') : '') +
             '</div>'
           );
         })
@@ -806,31 +796,20 @@ function openShelf(kind) {
           a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           openEditor(t, a);
         };
-      function question(purge, accept) {
-        const count = batch.length + '件';
-        const brief = purge ? '完全に削除しますか？' : 'まとめて復元しますか？';
-        const warning = purge ? '<small>この操作は取り消せません。</small>' : '';
+      function confirmRestore() {
         row.className = 'shelf-check';
         row.innerHTML =
-          '<strong>' +
-          brief +
-          '</strong><div class="multi-list">' +
+          '<strong>まとめて復元しますか？</strong><div class="multi-list">' +
           batch.map((q) => '<div>' + html(q.title) + '</div>').join('') +
-          '</div>' +
-          warning +
-          '<div class="confirm-line"><button>キャンセル</button><button class="accept-batch ' +
-          (purge ? 'danger' : '') +
-          '">' +
-          count +
-          (purge ? 'を削除' : 'を復元') +
-          '</button></div>';
+          '</div><div class="confirm-line"><button>キャンセル</button><button class="accept-batch">' +
+          batch.length + '件を復元</button></div>';
         const cancel = row.querySelector('.confirm-line button');
         cancel.onclick = () => {
           populate();
           search.focus();
         };
         cancel.focus();
-        row.querySelector('.accept-batch').onclick = accept;
+        row.querySelector('.accept-batch').onclick = restore;
       }
       const restore = () => {
         if (trash) recover(t.bin);
@@ -843,24 +822,23 @@ function openShelf(kind) {
         populate();
         search.focus();
       };
-      row.querySelector('.restore-task').onclick = () =>
-        batch.length > 1 ? question(false, restore) : restore();
-      if (trash)
-        row.querySelector('.purge').onclick = () =>
-          question(true, () => {
-            const ids = new Set(batch.map((c) => c.key));
-            data.tasks = data.tasks.filter((c) => !ids.has(c.key));
-            for (const group of data.groups) group.ids = group.ids.filter((key) => !ids.has(key));
-            for (const c of data.tasks) {
-              if (ids.has(c.parent)) c.parent = rootTask(c.pi)?.key || null;
-              c.before = c.before.filter((k) => !ids.has(k));
-            }
-            saveTask();
-            rebuildTree();
-            notifyDay();
-            populate();
-            search.focus();
-          });
+      row.querySelector('.restore-task').onclick = batch.length > 1 ? confirmRestore : restore;
+      if (trash) {
+        addTrashButton(row, () => batch, () => {
+          const ids = new Set(batch.map((c) => c.key));
+          data.tasks = data.tasks.filter((c) => !ids.has(c.key));
+          for (const group of data.groups) group.ids = group.ids.filter((key) => !ids.has(key));
+          for (const c of data.tasks) {
+            if (ids.has(c.parent)) c.parent = rootTask(c.pi)?.key || null;
+            c.before = c.before.filter((k) => !ids.has(k));
+          }
+          saveTask();
+          rebuildTree();
+          notifyDay();
+          populate();
+          search.focus();
+        }, true);
+      }
     });
   }
   search.oninput = populate;
