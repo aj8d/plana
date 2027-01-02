@@ -42,9 +42,22 @@ const Workspace = route === '/experiments' ? App
   : route === '/notebook' ? NotebookHome
   : Setup;
 
+function WorkspaceLoading() {
+  if (Workspace === Setup) return <SetupLoading/>;
+  const rows = Workspace === DayCheck ? 7 : Workspace === NanoCheck ? 5 : 0;
+  return <div className="sk-start" role="status" aria-label={rows ? '測定画面を読み込み中' : '画面を読み込み中'}>
+    <div data-skeleton={rows ? 'check' : 'workspace'} aria-hidden="true">
+      <div className="sk-work"><i/><i/><i/><i/><i/></div>
+      {rows > 0 && <div className="sk-window sk-rows">
+        {Array.from({ length: rows }, (_, i) => <i key={i}/>)}
+      </div>}
+    </div>
+  </div>;
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <React.Suspense fallback={Workspace === Setup ? <SetupLoading/> : <p role="status">ワークスペースを開いています…</p>}>
+    <React.Suspense fallback={<WorkspaceLoading/>}>
       <Workspace/>
     </React.Suspense>
   </React.StrictMode>,
