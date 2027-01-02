@@ -35,7 +35,9 @@ async function expectMonth(page: Page, month: string, days: number, selected: nu
 }
 
 test('当月を1日から末日まで表示し、前月・翌月・今日で選択日と記録を合わせる', async ({ page }) => {
+  await expect(page.locator('.history-view')).toHaveCSS('width', '1200px');
   await page.setViewportSize({ width: 1157, height: 880 });
+  expect((await date(page, 5).boundingBox())!.width).toBeGreaterThan(26);
   await expectMonth(page, '2027-01', 31, 5);
   const centre = async (el: Locator) => {
     const rect = (await el.boundingBox())!;

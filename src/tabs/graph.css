@@ -95,8 +95,8 @@ main{min-width:0;min-height:0;overflow:hidden;position:relative;container-type:i
  .meter span{transition:width .2s}
 }
 /* 作業の時間軸 */
-.history-fit{padding:22px clamp(20px,5cqw,86px) 58px}
-.history-view{--name:clamp(126px,12cqw,150px);--row:clamp(57px,8.2vh,72px);min-width:720px;width:100%;max-width:962px;margin:auto;padding:0 7px 7px}
+.history-fit{padding:22px var(--edge) 58px}
+.history-view{--name:clamp(126px,12cqw,150px);--row:clamp(57px,8.2vh,72px);min-width:720px;width:100%;max-width:1200px;margin:auto;padding:0 7px 7px}
 .hist-head,.hist-head>div{display:flex;align-items:center}
 .hist-head{justify-content:space-between;padding:0 7px 0 5px;height:52px}
 #period{margin-left:10px;font-weight:600;letter-spacing:.005em}
