@@ -6,6 +6,7 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "bun scripts/check-deps.mjs && vite --host 0.0.0.0",
+    "dev:auth": "bun scripts/check-deps.mjs && firebase emulators:exec --project demo-plana --only auth --config scripts/auth-emulator.json \"vite --host 127.0.0.1 --port 5174 --strictPort --mode auth-emulator\"",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "bun test src",
