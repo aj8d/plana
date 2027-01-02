@@ -77,6 +77,26 @@ function titles(value: unknown): string[] {
   return value.map(item => item.trim()).filter(Boolean);
 }
 
+function suggestions(value: unknown, existing: string[]) {
+  const key = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\s。]+/g, '');
+  const seen = new Set(existing.map(key));
+  const options: string[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item !== 'string') continue;
+      const label = item.trim();
+      if (!label || label.length > 160 || /[\r\n→]/.test(label)) continue;
+      const id = key(label);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      options.push(label);
+      if (options.length === 3) break;
+    }
+  }
+  if (!options.length) throw new NanoReplyError('候補を生成できませんでした。');
+  return options;
+}
+
 export async function createNano(signal: AbortSignal, onProgress: (fraction: number) => void): Promise<Nano> {
   signal.throwIfAborted();
   const api = model();
@@ -101,6 +121,7 @@ export async function createNano(signal: AbortSignal, onProgress: (fraction: num
     signal.throwIfAborted();
     const session = await base.clone({ signal });
     try {
+      signal.throwIfAborted();
       const responseConstraint = { type: 'object', properties, required: Object.keys(properties) };
       const raw = await session.prompt(text, { signal, responseConstraint });
       signal.throwIfAborted();
@@ -126,15 +147,12 @@ export async function createNano(signal: AbortSignal, onProgress: (fraction: num
     },
     async suggest({ goal, steps }, signal) {
       const question = goal
-        ? 'このロードマップの一番下の項目の直前に必要な工程を考えてください。既存の項目は除きます。'
+        ? 'goal は最終目標、steps は目標から逆算した工程です。target の直前に何ができている必要がありますか？ 直前の一段だけを考え、目標や既存の工程、その言い換えは除きます。'
         : 'はじめて目標を立てる人に、分野の異なる具体的なゴールの例を挙げてください。';
-      const text = question + '一つずつ単独で選べる短い候補を2〜3件、suggestions に入れてください。\n'
+      const text = question + '一つずつ単独で選べる短い候補を1〜3件、suggestions に入れてください。\n'
         + JSON.stringify({ goal, steps, target: steps.at(-1) ?? goal });
-      const reply = await ask(text, { suggestions: labels }, signal);
-      const existing = new Set([goal, ...steps]);
-      const options = [...new Set(titles(reply.suggestions))].filter(s => !existing.has(s));
-      if (options.length < 2) throw new Error('候補を生成できませんでした。');
-      return options.slice(0, 3);
+      const reply = await ask(text, { suggestions: { ...labels, maxItems: 3 } }, signal);
+      return suggestions(reply.suggestions, [goal, ...steps]);
     },
     async review({ goal, steps, current }, signal) {
       const roadmap = [goal, ...steps];

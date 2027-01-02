@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
-import { planRoadmap, suggestStep } from './setupNano';
+import { NanoReplyError } from '../roadmap/nano';
+import { NanoStartError, planRoadmap, suggestPrevious, suggestStep } from './setupNano';
 
 const host = globalThis as { LanguageModel?: unknown };
 const original = Object.getOwnPropertyDescriptor(host, 'LanguageModel');
@@ -30,6 +31,51 @@ function respond(...replies: (object | (() => object))[]) {
 const input = '卒制でアプリを作りたい。設計書は大体完成してるけどコーディングはあまり進んでない。';
 const reading = { goal: 'アプリを完成させる', steps: ['設計書完成', 'コーディング'], current: 'コーディング' };
 const signal = new AbortController().signal;
+
+test('逆算の候補は目標、次からは最後の回答の直前だけを問い合わせる', async () => {
+  const goal = 'Planaを発表する';
+  const steps = ['発表準備', 'テスト'];
+  const { calls, open } = respond(
+    { suggestions: ['発表準備'] },
+    { suggestions: ['ＰＬＡＮＡを発表する。', '発表 準備', 'ﾃｽﾄ', ' 実装 ', '実装。', '試作品を用意する'] },
+  );
+  expect(await suggestPrevious({ goal, steps: [] }, signal)).toEqual(['発表準備']);
+  expect(await suggestPrevious({ goal, steps }, signal)).toEqual(['実装', '試作品を用意する']);
+  expect(calls.map(c => c.fields)).toEqual([['suggestions'], ['suggestions']]);
+  expect(calls.map(c => JSON.parse(c.text.split('\n').at(-1)!))).toEqual([
+    { goal, steps: [], target: goal }, { goal, steps: ['発表準備', 'テスト'], target: 'テスト' },
+  ]);
+  expect(steps).toEqual(['発表準備', 'テスト']);
+  expect(open()).toBe(0);
+});
+
+test('不正な候補や工程の列は除いて最大3件。残らなければ失敗を返す', async () => {
+  const context = { goal: '発表', steps: [] };
+  const { open } = respond(
+    { suggestions: [null, ' ', '。', '一\n二', '一→二', '長'.repeat(161), 'A', 'B', 'C', 'D'] },
+    { suggestions: ['発表', '', 42] },
+    { suggestions: '発表準備' },
+  );
+  expect(await suggestPrevious(context, signal)).toEqual(['A', 'B', 'C']);
+  await expect(suggestPrevious(context, signal)).rejects.toThrow(NanoReplyError);
+  await expect(suggestPrevious(context, signal)).rejects.toThrow(NanoReplyError);
+  expect(open()).toBe(0);
+});
+
+test('逆算の中止後は候補を渡さず、モデルの起動失敗と区別する', async () => {
+  const context = { goal: '発表', steps: [] };
+  const controller = new AbortController();
+  const { calls, open } = respond(() => {
+    controller.abort();
+    return { suggestions: ['遅れた候補'] };
+  });
+  await expect(suggestPrevious(context, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(suggestPrevious(context, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(calls).toHaveLength(1);
+  expect(open()).toBe(0);
+  delete host.LanguageModel;
+  await expect(suggestPrevious(context, signal)).rejects.toThrow(NanoStartError);
+});
 
 test('原文にない言い換えも確認用に残す。工程は時系列順、追加候補はゴールからの区間番号で返す', async () => {
   const valid = { gap: 1, title: 'テスト', reason: '実演の前に動作を確認する。' };

@@ -1,6 +1,6 @@
 import { createNano, NanoReplyError } from '../roadmap/nano';
 import { checkProposals } from '../roadmap/review';
-import type { Proposal } from '../roadmap/types';
+import type { Context, Proposal } from '../roadmap/types';
 import { createSession } from './reportNano';
 
 export type RoadmapDraft = {
@@ -15,11 +15,26 @@ const key = (text: string) => text.normalize('NFKC').replace(/\s+/g, '').toLower
 
 export class NanoStartError extends Error {}
 
-export async function planRoadmap(input: string, signal: AbortSignal): Promise<RoadmapDraft> {
-  const model = await createNano(signal, () => {}).catch(cause => {
+function beginRoadmap(signal: AbortSignal) {
+  return createNano(signal, () => {}).catch(cause => {
     signal.throwIfAborted();
     throw new NanoStartError('Gemini Nano を起動できませんでした。', { cause });
   });
+}
+
+// Keep the displayed order here. Only the latest step needs a prerequisite.
+export async function suggestPrevious({ goal, steps }: Context, signal: AbortSignal): Promise<string[]> {
+  if (!goal.trim()) throw new NanoReplyError('目標を入力してください。');
+  const model = await beginRoadmap(signal);
+  try {
+    return await model.suggest({ goal, steps }, signal);
+  } finally {
+    model.destroy();
+  }
+}
+
+export async function planRoadmap(input: string, signal: AbortSignal): Promise<RoadmapDraft> {
+  const model = await beginRoadmap(signal);
   try {
     const turn = await model.turn({ goal: '', steps: [] }, input, signal);
     // The roadmap API returns goal-first steps. Keep the model's wording even
