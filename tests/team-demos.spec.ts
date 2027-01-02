@@ -25,6 +25,28 @@ test('操作例の一覧は単独で動き、編集内容や保存データを�
   const links = page.locator('#list .open');
   await expect(links).toHaveCount(files.length);
   const frame = page.frameLocator('iframe');
+  await page.locator('#list a[href="#setup"]').click();
+  const button = (name: string) => frame.getByRole('button', { name, exact: true });
+  const field = (name: string) => frame.getByRole('textbox', { name, exact: true });
+  await expect(field('目標')).toHaveValue('卒業制作でPlanaを完成させる');
+  await button('次へ').click();
+  for (const step of ['発表の準備', 'テスト', 'コーディング']) {
+    await expect(field('その前に必要なこと')).toBeEmpty();
+    await expect(button(step)).toHaveCount(0);
+    await button('候補を見る').click();
+    await button(step).click();
+    await expect(field('その前に必要なこと')).toHaveValue(step);
+    await button('追加').click();
+  }
+  await button('ここから始める').click();
+  await expect(field('工程1')).toHaveValue('コーディング');
+  await expect(field('工程2')).toHaveValue('テスト');
+  await expect(field('工程3')).toHaveValue('発表の準備');
+  await button('今日の作業を決める').click();
+  await expect(field('今日の作業')).toHaveValue('コーディング');
+  await button('この予定で始める').click();
+  await expect(frame.getByRole('region', { name: 'ホーム' })).toContainText('コーディング');
+  await page.getByRole('link', { name: '一覧へ' }).click();
   await page.locator('#list a[href="#home"]').click();
   await frame.getByRole('button', { name: '作業を報告' }).click();
   await frame.getByRole('textbox', { name: '作業報告の本文' }).fill('共有しない文面');

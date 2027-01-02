@@ -25,16 +25,14 @@ function demoOnly(): Plugin {
     name: 'plana-team-demo',
     enforce: 'pre',
     resolveId(id, importer) {
-      if (importer?.endsWith('/src/focus/JourneySetup.tsx') &&
+      if (importer && /\/src\/focus\/(JourneySetup|BackwardSetup)\.tsx$/.test(importer) &&
           ['../roadmap/nano', './NanoSetup', './setupNano'].includes(id)) return resolve(here, 'suggestions.ts');
       if (importer?.endsWith('/src/tabs/assistant.js') && id === './assistantNano.ts') return resolve(here, 'assistant.ts');
       if (importer?.includes('/src/tabs/') && /^\.\/session(\.ts)?$/.test(id)) return resolve(here, 'session.ts');
     },
     transform(code, id) {
       if (id.endsWith('/src/focus/JourneySetup.tsx')) {
-        const seed = substitute(code, "if (!initialPlan) return '';", "if (!initialPlan) return example;");
-        return substitute(seed, '<div className="js-actions">',
-          '<p className="sample-note">デモ用の固定回答を使います。入力内容は送信されません。</p><div className="js-actions">');
+        return substitute(code, "if (!initialPlan) return '';", "if (!initialPlan) return example;");
       }
       if (id.endsWith('/src/tabs/graph.js')) {
         return substitute(code, "location.assign('/?setup')", "window.demo.open('setup', window.demo.data)");
