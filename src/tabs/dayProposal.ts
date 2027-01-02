@@ -10,13 +10,14 @@ function newestFirst(a?: Report, b?: Report) {
     || (b?.savedAt ?? 0) - (a?.savedAt ?? 0);
 }
 
-function eligible(data: Personal) {
+function eligible(data: Personal, excludeAssigned = false) {
   const today = data.journal.day;
   const tasks = new Map(data.tasks.map(t => [t.key, t]));
   const parents = new Set(data.tasks.filter(t => !t.bin).map(t => t.parent));
   const assigned = new Set(data.groups.flatMap(g => g.ids));
 
   function ready(t: Task) {
+    if (excludeAssigned && assigned.has(t.key)) return false;
     if (t.id === 'root' || t.done || t.bin || (t.startDate && t.startDate > today)
       || (t.plannedOn && t.plannedOn > today)) return false;
     return t.before.every(key => {
@@ -36,7 +37,16 @@ function eligible(data: Personal) {
 }
 
 export function candidates(data: Personal) {
-  return eligible(data)
+  return shortlist(eligible(data));
+}
+
+export function unassignedCandidates(data: Personal) {
+  // Exclude occupied tasks before applying the model's 12-item limit.
+  return shortlist(eligible(data, true));
+}
+
+function shortlist(rows: ReturnType<typeof eligible>) {
+  return rows
     .sort((a, b) => a.rank - b.rank || newestFirst(a.report, b.report)
       || (a.task.due || '9999-12-31').localeCompare(b.task.due || '9999-12-31'))
     .slice(0, 12)
@@ -47,7 +57,7 @@ export function candidates(data: Personal) {
 
 // Test only the gaps between existing work. Using the board's own scheduler
 // ensures the preview will give exactly the same times after approval.
-function insert(plan: Personal, pick: Suggestion, earliest: number) {
+function insert(plan: Personal, pick: Suggestion, earliest: number, slotName?: string) {
   const { key } = pick;
   const previous = schedule(plan);
   const old = new Map(previous.map(r => [r.task.key, r.start]));
@@ -72,6 +82,7 @@ function insert(plan: Personal, pick: Suggestion, earliest: number) {
   // may reactivate the old placement, but should never duplicate or move it.
   if (trial.groups.some(g => g.ids.includes(key))) return fit();
   for (const slot of trial.groups) {
+    if (slotName !== undefined && slot.name !== slotName) continue;
     for (let i = 0; i <= slot.ids.length; i++) {
       if (i < slot.ids.length && (old.get(slot.ids[i]) ?? -1) < earliest + minutes) continue;
       slot.ids.splice(i, 0, key);
@@ -111,6 +122,67 @@ export function propose(data: Personal, picks: Suggestion[], now: number) {
     }
     plan = placed.plan;
     cursor = placed.end;
+  }
+  return { plan, skipped };
+}
+
+export type DayProposal = {
+  slots: { name: string; start: string; end: string }[];
+  items: (Suggestion & { slot: string })[];
+};
+
+function proposedGroups(data: Personal, slots: DayProposal['slots'], now: number) {
+  // An occupied slot may include a hidden task that can be restored later.
+  // Keep those groups in their original relative order, even if not chronological.
+  const groups = data.groups.filter(g => g.ids.length);
+  const ids = new Set(data.groups.map(g => g.id));
+  let serial = 0;
+  const hhmm = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const minute = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  for (const slot of slots) {
+    const name = slot.name.trim();
+    const { start, end } = slot;
+    if (!name || name.length > 22 || /[\p{Cc}\p{Cf}<>]/u.test(name) || groups.some(g => g.name === name)) {
+      throw new Error('時間帯の名前が重複しているか、使用できません。');
+    }
+    if (!hhmm.test(start) || !hhmm.test(end) || start >= end || minute(end) <= now) {
+      throw new Error('時間帯の開始と終了を見直してください。');
+    }
+    if (groups.some(g => g.start && g.end && start < g.end && g.start < end)
+      || data.fixed?.some(f => minute(start) < f.end && f.start < minute(end))) {
+      throw new Error('時間帯がほかの時間帯や固定予定と重なっています。');
+    }
+    while (ids.has('new' + ++serial)) {}
+    const sky = start < '12:00' ? 'rise' : start < '17:00' ? 'blue' : start < '19:00' ? 'dusk' : 'moon';
+    const next = groups.findIndex(g => g.start > start);
+    groups.splice(next < 0 ? groups.length : next, 0, { id: 'new' + serial, name, start, end, sky, ids: [] });
+  }
+  return groups;
+}
+
+export function proposeDay(data: Personal, proposal: DayProposal, now: number) {
+  let plan = structuredClone(data);
+  if (proposal.slots.length) {
+    // A second proposal today must not overwrite tomorrow's original layout.
+    plan.dayTemplate ??= plan.groups.map(g => ({ ...g, ids: [] }));
+    plan.groups = proposedGroups(plan, proposal.slots, now);
+  }
+  const allowed = new Set(unassignedCandidates(data).map(item => item.key));
+  const cursor = new Map<string, number>();
+  const skipped: string[] = [];
+  for (const pick of proposal.items) {
+    const { key, minutes, slot } = pick;
+    if (!allowed.delete(key) || !slot || !Number.isInteger(minutes) || minutes < 1 || minutes > 480) {
+      skipped.push(key);
+      continue;
+    }
+    const placed = insert(plan, pick, cursor.get(slot) ?? now, slot);
+    if (!placed) {
+      skipped.push(key);
+      continue;
+    }
+    plan = placed.plan;
+    cursor.set(slot, placed.end);
   }
   return { plan, skipped };
 }

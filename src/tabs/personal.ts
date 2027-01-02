@@ -24,6 +24,7 @@ export type Personal = {
   timing?: Record<string, { minutes: number; start?: number; step?: string }>;
   fixed?: { id: string; title: string; start: number; end: number }[];
   currentWork?: { day: string; key: string };
+  dayTemplate?: Group[];
   tasks: Task[]; levels: typeof defaultLevels; serial: number; groups: Group[];
   journal: { day: string; entries: Record<string, DayRow[]> };
 };
@@ -91,6 +92,11 @@ export function changeDay(data: Personal, day: string) {
   delete data.currentWork;
   delete data.timing;
   delete data.fixed;
+  if (data.dayTemplate) {
+    // The board holds a reference to the groups array even across midnight.
+    data.groups.splice(0, data.groups.length, ...data.dayTemplate);
+    delete data.dayTemplate;
+  }
   for (const group of data.groups) group.ids = [];
   for (const task of data.tasks) {
     if (task.plannedOn === day && !task.done && !task.bin) task.day = true;
@@ -180,9 +186,11 @@ function validPlanner(data: Personal) {
     }
     if (t.pi !== -1 && ancestor !== roots[t.pi]) return false;
   }
-  return data.groups.every(g => /^(am|pm|night|new\d+)$/.test(g.id) && typeof g.name === 'string'
+  const validGroup = (g: Group) => g && /^(am|pm|night|new\d+)$/.test(g.id) && typeof g.name === 'string'
     && ['rise', 'blue', 'moon', 'dusk', 'leaf'].includes(g.sky) && Array.isArray(g.ids)
-    && [g.start, g.end].every(t => /^([0-2]\d:[0-5]\d)?$/.test(t)));
+    && [g.start, g.end].every(t => /^([0-2]\d:[0-5]\d)?$/.test(t));
+  return data.groups.every(validGroup) && (data.dayTemplate === undefined ||
+    (Array.isArray(data.dayTemplate) && data.dayTemplate.every(g => validGroup(g) && !g.ids.length)));
 }
 
 type PlannerStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
