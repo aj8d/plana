@@ -13,7 +13,7 @@ export function minutesOfDay(): number {
   return now.getHours() * 60 + now.getMinutes();
 }
 
-function minute(value: string) {
+export function minute(value: string) {
   const [hour, minute] = value.split(':').map(Number);
   return hour * 60 + minute;
 }
@@ -22,15 +22,20 @@ function appointments(data: Personal) {
   return [...(data.fixed ?? [])].sort((a, b) => a.start - b.start);
 }
 
-// Find one uninterrupted interval. Ending exactly at an appointment is allowed.
-function available(slot: Slot, earliest: number, minutes: number, fixed: Fixed): number | null {
-  if (!slot.start || !slot.end) return null;
-  let start = Math.max(earliest, minute(slot.start));
+// Blocking intervals must be sorted by start. Finishing exactly at a boundary is allowed.
+export function firstGap(earliest: number, end: number, minutes: number,
+  fixed: { start: number; end: number }[]): number | null {
+  let start = earliest;
   for (const event of fixed) {
     if (start + minutes <= event.start) break;
     start = Math.max(start, event.end);
   }
-  return start + minutes <= Math.min(minute(slot.end), 1440) ? start : null;
+  return start + minutes <= Math.min(end, 1440) ? start : null;
+}
+
+function available(slot: Slot, earliest: number, minutes: number, fixed: Fixed): number | null {
+  if (!slot.start || !slot.end) return null;
+  return firstGap(Math.max(earliest, minute(slot.start)), minute(slot.end), minutes, fixed);
 }
 
 // homePlan owns candidate filtering, board order and the first placement rule.

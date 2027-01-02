@@ -1,5 +1,6 @@
 import { cases, type Sample } from './cases';
-import { readIntent, type Intent } from './intentNano';
+import { readIntent } from './intentNano';
+import type { Intent } from '../intentPlan';
 
 // Only the scorer sees these values. Empty values mean no such request was
 // made. In particular, do not estimate durations or allocate any time here.
@@ -28,7 +29,7 @@ const labels = {
 };
 type Field = keyof typeof labels;
 export type IntentReading = {
-  index: number; round: number; ms: number; raw?: string;
+  index: number; round: number; ms: number; raw?: string; intent?: Intent;
   fields: Partial<Record<Field, { actual: string; wanted: string; ok: boolean; invalid: boolean; short: string }>>;
   error?: '取得' | '時間切れ' | '形式';
 };
@@ -37,7 +38,7 @@ const time = (v: unknown) => typeof v === 'string' && (!v || /^(?:[01]\d|2[0-3])
 const duration = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1440;
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((key, i) => key === b[i]);
 
-export function grade(sample: Sample, raw: string): Pick<IntentReading, 'fields' | 'error'> {
+export function grade(sample: Sample, raw: string): Pick<IntentReading, 'fields' | 'error' | 'intent'> {
   const fields: IntentReading['fields'] = {};
   let reply: Record<string, unknown>;
   try {
@@ -99,7 +100,10 @@ export function grade(sample: Sample, raw: string): Pick<IntentReading, 'fields'
   check('minutes', duration(reply.minutes));
   check('breakMinutes', duration(reply.breakMinutes));
   check('rest', typeof reply.rest === 'boolean');
-  return { fields, error: Object.values(fields).some(f => f.invalid) ? '形式' : undefined };
+  if (Object.values(fields).some(f => f.invalid)) return { fields, error: '形式' };
+  // Every field has passed its type check. Keep the original values, even
+  // when they differ from the expected ones, for the scheduling experiment.
+  return { fields, intent: reply as Intent };
 }
 
 export async function measureIntent(index: number, round: number, signal: AbortSignal): Promise<IntentReading> {

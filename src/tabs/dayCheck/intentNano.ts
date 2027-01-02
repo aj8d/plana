@@ -2,16 +2,7 @@ import { createSession } from '../../focus/reportNano';
 import { unassignedCandidates } from '../dayProposal';
 import { clock } from '../timePlan';
 import type { Sample } from './cases';
-
-export type Intent = {
-  start: string;
-  end: string;
-  tasks: string[];
-  priority: string;
-  minutes: number;
-  breakMinutes: number;
-  rest: boolean;
-};
+import type { Intent } from '../intentPlan';
 
 const instructions = `note から本人が希望する条件だけを抜き出し、JSON で返してください。予定を組んだり、空き時間を計算したりしません。
 start と end は作業できる時間の開始と終了です。24時間制の HH:MM で、指定のない側は空文字です。「今から」は現在時刻 now、「午前中だけ」は now から 12:00 です。
