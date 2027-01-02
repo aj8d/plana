@@ -1,0 +1,94 @@
+.access {
+  --paper: #fff;
+  --placeholder: #d9d9d9;
+  --accent: #4f6d9f;
+  background: var(--placeholder);
+  color: #2b2b2b;
+  font: 600 16px/1.25 Inter, Arial, "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", sans-serif;
+  letter-spacing: -.025em;
+  overflow: clip;
+  border-radius: 24px;
+}
+.access-form {
+  display: grid;
+  grid-template-columns: minmax(0, 376px);
+  grid-template-rows: 162fr 50px 134fr 221px minmax(66px, 105fr) 111px 241fr;
+  width: 50%;
+  height: max(650px, 100dvh);
+  padding-inline: 24px 28px;
+  justify-content: center;
+  background: var(--paper);
+}
+.access-form h1 {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #000;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: normal;
+}
+.access-form h1 span {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--placeholder);
+}
+.access-fields { grid-row: 4; position: relative; }
+.access-login { transform: translateY(-13px); }
+.access-actions { grid-row: 6; }
+.access-google, .access-fields input, .access-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 56px;
+  border-radius: 12px;
+  letter-spacing: inherit;
+}
+.access-google, .access-fields input {
+  border: 1px solid #e1e1e1;
+  box-shadow: 0 0 0 1px #e1e1e1;
+  background: white;
+}
+.access-google { gap: 9px; }
+.access-google:enabled:hover { background: #f7f8fa; }
+.access-or {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  color: #e1e1e1;
+  margin: 34px 10px 27px 0;
+}
+.access-or::before, .access-or::after {
+  content: "";
+  width: 98px;
+  height: 1.5px;
+  background: currentColor;
+}
+.access-fields label { display: block; margin: 0 6px 8px; }
+.access-fields input { padding: 0 20px; color: inherit; font-weight: 500; }
+.access-fields input::placeholder { color: #b3b3b3; opacity: 1; }
+.access-submit { background: var(--accent); color: white; font-weight: 700; letter-spacing: -.01em; }
+.access-submit:disabled { opacity: 1; background: #bac6da; }
+.access-submit:enabled:hover { background: #405c8b; }
+.access :is(button, input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.access-actions p {
+  margin: 26px 4px 0 0;
+  color: #909090;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.access a, .access-message button { color: #4285f4; text-decoration: underline; }
+.access-message { font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: normal; }
+.access-message p { margin: 9px 0 0 5px; color: var(--accent); }
+.access-message [role=alert] { color: #b03e34; }
+.access-message button { padding: 0 5px; }
+@media (max-width: 760px) {
+  .access-form { width: 100%; padding-inline: 22px; }
+}
