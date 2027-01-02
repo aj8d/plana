@@ -1,0 +1,74 @@
+.day-check {
+  background: #fafafb; color: #23334e; min-height: 100vh;
+  font: 13px/1.65 Inter, "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  --ink: #4f6d9f; --sub: #60728d; --line: #e6e9ef;
+}
+.dc-content { max-width: 844px; margin: auto; padding: clamp(32px, 7vh, 86px) 24px; }
+.day-check header, .dc-actions, .day-check button, .dc-metadata, .dc-rate, .dc-list summary {
+  display: flex; align-items: center; gap: 8px;
+}
+.day-check header { color: var(--ink); font-weight: 650; font-size: 15px; }
+.day-check header span { font-size: 12px; font-weight: 400; margin-left: 6px; }
+.day-check h1 { margin: 21px 0 4px; font-size: 24px; letter-spacing: .02em; }
+.day-check p { margin: 0; }
+.dc-content > p, .dc-list small, .dc-detail dt, .dc-metadata, .dc-rate span, .dc-step,
+.dc-num, .day-check footer, .dc-scores { color: var(--sub); }
+.dc-actions { flex-wrap: wrap; margin: 22px 0 9px; }
+.day-check select, .dc-actions button {
+  border: 1px solid #dfe4ed; border-radius: 8px; color: var(--ink); background: white;
+  padding: 0 13px; height: 34px; font: inherit;
+}
+.day-check select { padding-inline: 9px; cursor: pointer; }
+.day-check button:enabled:hover, .day-check select:enabled:hover { background: #f1f4fa; }
+.day-check .dc-main { background: var(--ink); color: white; border-color: var(--ink); }
+.day-check .dc-main:enabled:hover { background: #405d91; }
+.day-check .dc-download { margin-left: auto; }
+.day-check :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.day-check [role=status], .day-check footer, .dc-list small, .dc-step, .dc-metadata, .dc-rate,
+.dc-scores, .dc-num { font-size: 12px; }
+.dc-scores {
+  display: grid; grid-template-columns: repeat(4, 1fr); text-align: center;
+  margin-top: 25px; padding: 13px 0; background: #eef2f8; border-radius: 12px;
+}
+.dc-scores strong { display: block; color: #344e78; font-size: 18px; font-weight: 600; }
+.dc-list {
+  background: #fff; margin: 26px 0 17px; padding: 3px 18px;
+  border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 1px 3px #243c5b06;
+}
+.dc-list details + details { border-top: 1px solid var(--line); }
+.dc-list summary { list-style: none; cursor: pointer; padding: 14px 0; gap: 14px; }
+.dc-list summary b { flex: 1; font-weight: 600; }
+.dc-list summary small { min-width: 88px; text-align: right; }
+.dc-list summary svg { color: var(--sub); transition: transform .16s; }
+.dc-list details[open] summary svg { transform: rotate(180deg); }
+.dc-detail { padding: 0 4px 18px; }
+.dc-detail time { margin-right: 12px; color: var(--ink); }
+.dc-detail .dc-note { text-wrap: pretty; background: #f6f8fb; border-radius: 8px; padding: 10px 12px; }
+.dc-detail dl { margin: 12px; }
+.dc-detail dl div { display: grid; gap: 10px; grid-template-columns: 5em 1fr; margin-bottom: 4px; }
+.dc-detail dd { margin: 0; }
+.dc-trial { padding-top: 12px; margin-top: 14px; border-top: 1px dashed #dce2ed; }
+.dc-trial pre { white-space: pre-wrap; word-break: break-word; padding: 12px; background: #f7f8fa; }
+.dc-metadata { margin-bottom: 10px; }
+.dc-metadata button { color: var(--ink); margin-left: auto; padding: 3px 6px; border-radius: 5px; }
+.dc-comparison { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.dc-comparison section { padding: 10px 12px 12px; background: #f8f9fb; border-radius: 9px; }
+.dc-comparison p { margin-top: 6px; }
+.dc-comparison h3 { display: flex; align-items: center; margin: 0 0 10px; font-size: 13px; }
+.dc-comparison h3 span { font-size: 11px; font-weight: 500; margin-left: auto; }
+.day-check .dc-match { color: #24715e; }
+.day-check .dc-problem { color: #995426; }
+.dc-rate { margin-top: 13px; flex-wrap: wrap; gap: 4px; }
+.dc-rate button { padding: 4px 9px; border-radius: 7px; color: var(--ink); }
+.dc-rate button[aria-pressed=true] { background: #e4ecf9; }
+@media (max-width: 620px) {
+  .dc-content { padding-inline: 12px; }
+  .dc-comparison { grid-template-columns: 1fr; }
+  .dc-scores { grid-template-columns: repeat(2, 1fr); row-gap: 10px; }
+  .dc-list summary { flex-wrap: wrap; gap: 6px 9px; }
+  .dc-list summary b { min-width: 115px; }
+  .dc-list summary small { min-width: auto; font-size: 11px; }
+  .dc-list { padding-inline: 10px; }
+  .dc-detail { padding-inline: 0; }
+}

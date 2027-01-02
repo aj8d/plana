@@ -11,6 +11,7 @@ const GoalWorkspaceHome = React.lazy(() => import('./GoalWorkspaceHome'));
 const NotebookHome = React.lazy(() => import('./NotebookHome'));
 const PlanningHome = React.lazy(() => import('./PlanningHome'));
 const RoadmapSetup = React.lazy(() => import('./roadmap/RoadmapSetup'));
+const DayCheck = React.lazy(() => import('./tabs/dayCheck/DayCheck'));
 const NanoCheck = React.lazy(() => import('./roadmap/NanoCheck'));
 const FocusHome = React.lazy(() => import('./focus/FocusHome'));
 
@@ -35,6 +36,7 @@ const Workspace = route === '/experiments' ? App
   : route === '/interaction' ? InteractionPrototype
   : route === '/prototype/focus-home' ? PreviousHome
   : route === '/prototype/ai-roadmap-setup' ? RoadmapEntry
+  : route === '/prototype/ai-day/evaluate' ? DayCheck
   : route === '/prototype/ai-roadmap-setup/evaluate' ? NanoCheck
   : route === '/plan-map' ? PlanningHome
   : route === '/notebook' ? NotebookHome
