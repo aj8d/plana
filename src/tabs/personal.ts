@@ -202,13 +202,13 @@ type PlannerStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storag
 
 // A single write covers the tree, slots and dated history. Never replace an
 // unreadable save or overwrite another tab's changes with a stale snapshot.
-export function openPlanner(storage: PlannerStorage) {
-  let raw = storage.getItem(personalKey);
+export function openPlanner(storage: PlannerStorage, key = personalKey) {
+  let raw = storage.getItem(key);
   const data: Personal | null = raw === null ? null : JSON.parse(raw);
   if (raw !== null && (!data || !validPlanner(data))) throw new Error('保存データを読み取れません。');
   data?.tasks.forEach(mergeLegacyMemo);
   function checkCurrent() {
-    if (storage.getItem(personalKey) !== raw) {
+    if (storage.getItem(key) !== raw) {
       throw new Error('別のタブで更新されています。再読み込みしてください。');
     }
   }
@@ -217,13 +217,13 @@ export function openPlanner(storage: PlannerStorage) {
     recordDay(next);
     const value = JSON.stringify(next);
     if (raw === value) return;
-    storage.setItem(personalKey, value);
+    storage.setItem(key, value);
     raw = value;
   }
   function reset() {
     checkCurrent();
     if (raw === null || !storage.removeItem) throw new Error('保存データを削除できません。');
-    storage.removeItem(personalKey);
+    storage.removeItem(key);
     // Keep raw so pending callbacks from this page fail checkCurrent after removal.
   }
   return { data, save, reset };

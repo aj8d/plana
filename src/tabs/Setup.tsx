@@ -3,7 +3,7 @@ import { JourneySetup } from '../focus/JourneySetup';
 import { NanoSetup } from '../focus/NanoSetup';
 import { localDay } from '../focus/dates';
 import { addRoadmap, blankPlanner, changeDay, openPlanner, previousKey } from './personal';
-import { planner } from './session';
+import { planner, logout, needsLogin } from './session';
 import { SetupLoading } from './SetupLoading';
 import './layout.css';
 import './setup.css';
@@ -33,12 +33,19 @@ function useLocalClock() {
 export default function Setup() {
   const { today, time } = useLocalClock();
   const [offerCopy, setOfferCopy] = useState(() => {
-    try { return !planner?.data && localStorage.getItem(previousKey) !== null; }
+    try { return !!planner && !logout && !planner.data && localStorage.getItem(previousKey) !== null; }
     catch { return false; }
   });
   const [warning, setWarning] = useState('');
+  const [logoutError, setLogoutError] = useState(false);
+  const account = logout && <aside className="setup-account">
+    {logoutError && <span role="alert">ログアウトできませんでした。</span>}
+    <button type="button" onClick={() => logout?.().catch(() => setLogoutError(true))}>ログアウト</button>
+  </aside>;
+  if (needsLogin) return null;
   if (!planner) return <main className="fk-shell fk-setup">
     <section className="fk-sheet">
+      {account}
       <h1>保存データを開けませんでした</h1>
       <p role="alert">上書きを停止しました。ブラウザの保存設定を確認してください。</p>
       <button className="fk-action" onClick={() => location.reload()}>もう一度確認する</button>
@@ -71,7 +78,7 @@ export default function Setup() {
       </div>
     </section>
   </main>;
-  return <NanoSetup checking={<SetupLoading/>}>
+  return <>{account}<NanoSetup checking={<SetupLoading/>}>
     <JourneySetup goals={goals} today={today} time={time} warning={warning} slots={data.groups}
       cancel={goals.length ? board : undefined}
       start={(input, slot) => {
@@ -85,5 +92,5 @@ export default function Setup() {
             : '保存できませんでした。入力は残っています。ブラウザの保存設定や空き容量を確認してください。');
         }
       }}/>
-  </NanoSetup>;
+  </NanoSetup></>;
 }

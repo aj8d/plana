@@ -9,7 +9,7 @@ if (retired.includes(location.pathname.replace(/\/$/, ''))) {
   history.replaceState(history.state, '', '/' + location.search + location.hash);
 }
 if (location.pathname === '/') {
-  const { planner } = await import('./tabs/session.ts');
+  const { planner, needsLogin } = await import('./tabs/session.ts');
   if (planner?.data && !new URLSearchParams(location.search).has('setup')) {
     const view = planner.data.preferences?.startPage === 'home' ? 'home' : 'day';
     const timer = setTimeout(() => showStartup(view), 150);
@@ -24,7 +24,7 @@ if (location.pathname === '/') {
     } finally {
       clearTimeout(timer);
     }
-  } else {
+  } else if (!needsLogin) {
     await import('./main.tsx');
   }
 } else {

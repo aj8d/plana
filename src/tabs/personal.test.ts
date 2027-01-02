@@ -155,3 +155,19 @@ test('時間の調整と固定予定は同日だけ復元し、翌日は候補�
   expect(copy.timing).toBeUndefined();
   expect(copy.tasks.find(t => t.key === task.key)?.reports?.[0].next).toBe('送信を試す');
 });
+
+test('別アカウントの保存とリセットは未ログイン時のデータや他のアカウントに影響しない', () => {
+  const storage = memory();
+  const data = addRoadmap(blankPlanner(day), day, input);
+  openPlanner(storage).save(data);
+  const original = storage.getItem(personalKey);
+  const first = openPlanner(storage, 'account1');
+  const second = openPlanner(storage, 'account2');
+  expect(first.data).toBeNull();
+  first.save(addRoadmap(blankPlanner(day), day, { ...input, goal: '最初の目標' }));
+  second.save(data);
+  first.reset();
+  expect(openPlanner(storage, 'account1').data).toBeNull();
+  expect(openPlanner(storage, 'account2').data?.tasks[0].title).toBe(input.goal);
+  expect(storage.getItem(personalKey)).toEqual(original);
+});

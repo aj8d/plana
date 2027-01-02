@@ -35,6 +35,7 @@ options.innerHTML = `
     <button type="button" class="pref-row" id="settings-weights">
       重みの設定<span class="weight-colors" aria-hidden="true"></span>@ChevronRight[14]@
     </button>
+    ${planner.logout ? '<button type="button" class="pref-row" id="account-logout">ログアウト@LogOut[14]@</button>' : ''}
   </div>
   <section id="settings-levels" class="window-content" aria-label="重みの設定" hidden>
     <div class="panel-head"><button type="button" id="leave-weights" aria-label="設定に戻る">@ArrowLeft[14]@重みの設定</button></div>
@@ -55,6 +56,14 @@ const checkIn = $('#check-in-enabled');
 const minutes = $('#check-in-minutes');
 const levels = $('#settings-levels');
 const weights = $('#settings-weights');
+
+$('#account-logout')?.addEventListener('click', async () => {
+  try { await planner.logout(); }
+  catch {
+    message.textContent = 'ログアウトできませんでした。もう一度お試しください。';
+    message.hidden = false;
+  }
+});
 
 function syncPreferences() {
   const { startPage, showLastReport, checkInMinutes } = data.preferences || {};

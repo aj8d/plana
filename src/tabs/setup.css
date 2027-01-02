@@ -1,3 +1,12 @@
+.setup-account {
+  position: absolute;
+  top: 12px;
+  right: var(--outer);
+  color: var(--main);
+  font-size: 12px;
+}
+.setup-account button { padding: 6px 8px; }
+.setup-account button:hover { text-decoration: underline; }
 .js-setup, .fk-setup {
   --ink: #252d39;
   --sub: #657183;

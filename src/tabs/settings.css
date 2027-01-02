@@ -36,8 +36,8 @@ label.pref-row,.pref-row label{cursor:pointer}
  width:52px;background:white;border:var(--frame-edge);font-size:12px;text-align:right
 }
 #planner-options input:is([type=number],[type=text]):focus{outline:1px solid var(--main);background:white}
-#settings-weights{width:calc(100% + 10px);padding:0 5px;margin-inline:-5px}
-#settings-weights svg{color:#7c8796}
+#account-logout,#settings-weights{width:calc(100% + 10px);padding:0 5px;margin-inline:-5px}
+#account-logout svg,#settings-weights svg{color:#7c8796}
 .weight-colors{gap:4px;overflow:hidden;max-width:50%;margin-left:auto}
 .weight-colors i{flex:none;width:7px;height:7px;border-radius:50%}
 #settings-levels{padding:8px}
