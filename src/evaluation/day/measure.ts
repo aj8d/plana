@@ -1,7 +1,7 @@
 import { NanoReplyError } from '../../roadmap/nano';
-import { suggestDay } from '../assistantNano';
-import { proposeDay, unassignedCandidates, type DayProposal } from '../dayProposal';
-import { clock, schedule } from '../timePlan';
+import { suggestDay } from '../../tabs/assistantNano';
+import { proposeDay, unassignedCandidates, type DayProposal } from '../../tabs/dayProposal';
+import { clock, schedule } from '../../tabs/timePlan';
 import { cases, type Issue, type Sample } from './cases';
 
 type Block = { name: string; start: number; end: number };

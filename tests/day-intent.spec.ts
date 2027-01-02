@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cases } from '../src/tabs/dayCheck/cases';
+import { cases } from '../src/evaluation/day/cases';
 import { personalKey } from '../src/tabs/personal';
 
 const route = '/prototype/ai-day/evaluate';

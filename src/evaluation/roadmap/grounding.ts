@@ -1,4 +1,4 @@
-import type { Context, Turn } from './types';
+import type { Context, Turn } from '../../roadmap/types';
 
 function normalize(s: string) {
   return s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');

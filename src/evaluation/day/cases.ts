@@ -1,5 +1,5 @@
-import { blankPlanner, draftTask, taskRecord, type Personal } from '../personal';
-import { clock } from '../timePlan';
+import { blankPlanner, draftTask, taskRecord, type Personal } from '../../tabs/personal';
+import { clock } from '../../tabs/timePlan';
 
 type Slot = { name: string; start: number; end: number };
 type Row = { key: string; start: number; minutes: number };

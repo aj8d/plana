@@ -1,4 +1,4 @@
-import { planIntent } from '../intentPlan';
+import { planIntent } from './intentPlan';
 import { cases } from './cases';
 import { differences, exact, measureIntent, type IntentReading } from './intent';
 import { assessPlana, type PlanResult } from './measure';

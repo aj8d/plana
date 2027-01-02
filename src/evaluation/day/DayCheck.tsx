@@ -3,7 +3,7 @@ import { ChevronDown, Download } from 'lucide-react';
 import { CheckSession } from './CheckSession';
 import { HybridCheck } from './HybridCheck';
 import { IntentCheck } from './IntentCheck';
-import { clock } from '../timePlan';
+import { clock } from '../../tabs/timePlan';
 import { cases } from './cases';
 import { context, describe, matched, measure, methodology, ratings, report, scores, seconds, type Reading } from './measure';
 

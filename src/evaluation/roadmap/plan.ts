@@ -1,4 +1,4 @@
-import type { Context, Turn } from './types';
+import type { Context, Turn } from '../../roadmap/types';
 
 export type Plan = Context & { current: string | null; finished: boolean };
 export const blank: Plan = { goal: '', steps: [], current: null, finished: false };

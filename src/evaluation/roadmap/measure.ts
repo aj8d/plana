@@ -1,9 +1,9 @@
 import { cases } from './cases';
 import { groundTurn } from './grounding';
-import type { Nano } from './nano';
+import type { Nano } from '../../roadmap/nano';
 import { addTurn, blank } from './plan';
 import { checkProposals } from './review';
-import type { Proposal, Turn } from './types';
+import type { Proposal, Turn } from '../../roadmap/types';
 
 export type Reading = {
   raw?: Turn;
@@ -15,7 +15,7 @@ export type Reading = {
   error?: string;
 };
 
-// Keep the prompts identical to setup. Only the fixed input goes to the model.
+// Benchmark the original extraction and review prompts on fixed inputs only.
 export async function measure(model: Nano, input: string, signal: AbortSignal): Promise<Reading> {
   const result: Reading = { kept: [], extraction: 0 };
   const start = performance.now();

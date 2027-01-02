@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { clock } from '../timePlan';
-import { unassignedCandidates } from '../dayProposal';
+import { clock } from '../../tabs/timePlan';
+import { unassignedCandidates } from '../../tabs/dayProposal';
 import { cases, type Sample } from './cases';
 import { CheckSession, CopyResults } from './CheckSession';
 import { brief, differences, exact, expected, intentScores, measureIntent, type IntentReading } from './intent';

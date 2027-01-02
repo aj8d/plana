@@ -3,8 +3,8 @@ import ReactDOM from 'react-dom/client';
 import './styles.css';
 import { SetupLoading } from './tabs/SetupLoading';
 
-const DayCheck = React.lazy(() => import('./tabs/dayCheck/DayCheck'));
-const NanoCheck = React.lazy(() => import('./roadmap/NanoCheck'));
+const DayCheck = React.lazy(() => import('./evaluation/day/DayCheck'));
+const NanoCheck = React.lazy(() => import('./evaluation/roadmap/NanoCheck'));
 const Setup = React.lazy(() => import('./tabs/Setup'));
 
 const route = window.location.pathname.replace(/\/$/, '');

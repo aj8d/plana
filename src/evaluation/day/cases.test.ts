@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { proposeDay, unassignedCandidates } from '../dayProposal';
-import { clock, schedule } from '../timePlan';
+import { proposeDay, unassignedCandidates } from '../../tabs/dayProposal';
+import { clock, schedule } from '../../tabs/timePlan';
 import { cases } from './cases';
 
 const work = (key: string, start: number, minutes = 30) => ({ key, start, minutes });

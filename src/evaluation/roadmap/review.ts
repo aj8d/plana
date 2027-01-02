@@ -1,5 +1,5 @@
 import type { Plan } from './plan';
-import type { Proposal, ReviewContext } from './types';
+import type { Proposal, ReviewContext } from '../../roadmap/types';
 
 // Pending proposals live on the undo snapshot, never in the editable/exported steps.
 export type Review = {

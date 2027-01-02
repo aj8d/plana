@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { cases } from './cases';
-import type { Turn } from './types';
+import type { Turn } from '../../roadmap/types';
 
 const results: Turn[] = [
   { goal: 'タスク管理アプリの制作', steps: ['実装', '内部設計書の作成'], current: 'コーディング' },

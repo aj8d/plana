@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { planIntent, type Intent } from '../intentPlan';
+import { planIntent, type Intent } from './intentPlan';
 import { cases } from './cases';
 import { evaluateIntent, hybridBrief, hybridScores, planned } from './hybrid';
 import { exact, expected, grade } from './intent';

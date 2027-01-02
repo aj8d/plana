@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { clock } from '../timePlan';
+import { clock } from '../../tabs/timePlan';
 import { cases, type Sample } from './cases';
 import { CheckSession, CopyResults } from './CheckSession';
 import { hybridBrief, hybridScores, measureHybrid, planned, ratio, type HybridReading } from './hybrid';

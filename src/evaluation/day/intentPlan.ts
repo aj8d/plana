@@ -1,6 +1,6 @@
-import type { Personal } from './personal';
-import { unassignedCandidates, type DayProposal } from './dayProposal';
-import { clock, firstGap, minute } from './timePlan';
+import type { Personal } from '../../tabs/personal';
+import { unassignedCandidates, type DayProposal } from '../../tabs/dayProposal';
+import { clock, firstGap, minute } from '../../tabs/timePlan';
 
 export type Intent = {
   start: string;

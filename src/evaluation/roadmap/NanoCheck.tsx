@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, Play, Route, Square } from 'lucide-react';
 import { cases } from './cases';
 import { details, measure, report, scores, type Reading } from './measure';
-import { createNano, nanoAvailability, type Nano } from './nano';
+import { createNano, nanoAvailability, type Nano } from '../../roadmap/nano';
 import './nano-check.css';
 
 function save(readings: Reading[]) {

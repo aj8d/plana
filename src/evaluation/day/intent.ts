@@ -1,6 +1,6 @@
 import { cases, type Sample } from './cases';
 import { readIntent } from './intentNano';
-import type { Intent } from '../intentPlan';
+import type { Intent } from './intentPlan';
 
 // Only the scorer sees these values. Empty values mean no such request was
 // made. In particular, do not estimate durations or allocate any time here.
