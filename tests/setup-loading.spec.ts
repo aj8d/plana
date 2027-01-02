@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { addRoadmap, blankPlanner, personalKey } from '../src/tabs/personal';
 
-test('初回の準備、工程の中止と再試行、細分化の待機中だけスケルトンを表示する', async ({ page }) => {
+test('初回の準備、候補の中止と再試行、細分化の待機中だけスケルトンを表示する', async ({ page }) => {
   test.setTimeout(60000);
-  const input = '卒制でアプリを作る。今はコーディング中で、その次はテスト。';
+  const input = 'つくり始める';
   const action = 'ログイン画面の入力欄と送信ボタンをつなぐ';
   const target = '入力した値が送信処理に届くことを確認する';
 
@@ -13,21 +13,16 @@ test('初回の準備、工程の中止と再試行、細分化の待機中だ�
       window.addEventListener(event, () => resolve(), { once: true });
     });
     const available = waitFor('model-ready');
-    const steps = waitFor('steps-ready');
-    const proposals = waitFor('proposals-ready');
+    const previous = waitFor('previous-ready');
     const suggestion = waitFor('suggestion-ready');
     const session = {
       destroy() {},
       async clone() { return session; },
       async prompt(_: string, { responseConstraint }: { responseConstraint: { required: string[] } }) {
         const keys = responseConstraint.required;
-        if (keys.includes('steps')) {
-          await steps;
-          return JSON.stringify({ goal: '卒制', steps: ['コーディング', 'テスト'], current: 'コーディング' });
-        }
-        if (keys.includes('proposals')) {
-          await proposals;
-          return JSON.stringify({ proposals: [] });
+        if (keys.includes('suggestions')) {
+          await previous;
+          return JSON.stringify({ suggestions: ['コーディング'] });
         }
         if (keys.includes('action')) {
           await suggestion;
@@ -56,24 +51,32 @@ test('初回の準備、工程の中止と再試行、細分化の待機中だ�
   await page.goto('/');
   await loading('setup');
   await release('model-ready');
-  await button('メモから取り込む').click();
-  await field('目標と今の状況').fill(input);
+  await field('目標').fill('卒制でアプリを作る');
+  await button('次へ').click();
+  const answer = field('その前に必要なこと');
+  await answer.fill(input);
   await expect(skeletons).toHaveCount(0);
 
-  await button('ロードマップを作る').click();
-  await loading('roadmap');
+  await button('候補を見る').click();
+  await loading('previous');
+  await expect(answer).toBeEditable();
   await button('中止する').click();
-  await expect(field('目標と今の状況')).toHaveValue(input);
-  await expect(field('目標と今の状況')).toBeEditable();
+  await expect(answer).toHaveValue(input);
   await expect(skeletons).toHaveCount(0);
 
-  await button('ロードマップを作る').click();
-  await release('steps-ready');
-  await loading('roadmap');
-  await expect(field('工程1')).toHaveCount(0);
-  await release('proposals-ready');
-  await expect(field('工程1')).toHaveValue('コーディング');
+  await button('候補を見る').click();
+  await loading('previous');
+  await expect(button('コーディング')).toHaveCount(0);
+  await release('previous-ready');
+  await expect(button('コーディング')).toBeVisible();
   await expect(skeletons).toHaveCount(0);
+  await expect(answer).toHaveValue(input);
+  await button('コーディング').click();
+  await expect(answer).toHaveValue('コーディング');
+  await expect(answer).toBeEditable();
+  await button('追加').click();
+  await button('ここから始める').click();
+  await expect(field('工程1')).toHaveValue('コーディング');
 
   await button('今日の作業を決める').click();
   await button('小さく分ける').click();

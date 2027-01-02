@@ -21,7 +21,6 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
   page.on('request', request => {
     if (request.resourceType() === 'image' && request.url().includes('lakeside')) backgrounds.push(request.url());
   });
-  const input = '卒制でPlanaを作る。設計書、コーディング、発表準備の順で、今はコーディング中。';
   const goal = '卒業制作でPlanaを実演する';
   const action = '入力欄と送信ボタンをつなぐ';
   const target = '入力した値を送信処理で確認する';
@@ -29,35 +28,24 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
   const seed = await page.addInitScript(data => {
     for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
   }, oldData);
-  // Keep the browser model deterministic. Use the real setup, storage and board.
-  await page.addInitScript(input => {
-    const session = {
-      destroy() {},
-      async clone() { return session; },
-      async prompt(raw: string, { responseConstraint }: { responseConstraint: { required: string[] } }) {
-        const keys = responseConstraint.required;
-        if (keys.includes('steps') && raw.includes(input)) return JSON.stringify({
-          goal: 'Planaを作る', steps: ['設計書', 'コーディング', '発表準備'], current: 'コーディング',
-        });
-        if (keys.includes('proposals')) return JSON.stringify({
-          proposals: [{ gap: 1, title: 'テスト', reason: '発表前に動作を確かめるため。' }],
-        });
-        throw new Error('Unexpected prompt');
-      },
-    };
-    Object.defineProperty(window, 'LanguageModel', { value: {
-      availability: async () => 'available', create: async () => session,
-    } });
-  }, input);
+  await page.addInitScript(() => Object.defineProperty(window, 'LanguageModel', {
+    value: { availability: async () => 'available' },
+  }));
   await page.clock.setFixedTime(new Date('2027-01-05T10:00:00+09:00'));
   await page.goto('/');
   await seed.dispose();
 
   const field = (name: string) => page.getByRole('textbox', { name, exact: true });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await button('メモから取り込む').click();
-  await field('目標と今の状況').fill(input);
-  await button('ロードマップを作る').click();
+  await field('目標').fill('Planaを作る');
+  await button('次へ').click();
+  for (const step of ['発表準備', 'テスト', 'コーディング', '設計書']) {
+    await field('その前に必要なこと').fill(step);
+    await button('追加').click();
+  }
+  await button('ここから始める').click();
+  await expect(page.getByRole('radio', { name: '設計書を現在地にする' })).toBeChecked();
+  await page.getByRole('radio', { name: 'コーディングを現在地にする' }).check();
   await field('目標名').fill(goal);
   await expect(page.getByRole('radio', { name: 'コーディングを現在地にする' })).toBeChecked();
   const overview = page.getByRole('region', { name: 'ロードマップ' });
@@ -65,7 +53,6 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
   const left = (await field('目標名').boundingBox())!;
   const right = (await overview.boundingBox())!;
   expect(right.x).toBeGreaterThan(left.x + left.width);
-  await button('テストを追加').click();
   await button('今日の作業を決める').click();
   await expect(field('今日の作業')).toHaveValue('コーディング');
   await field('今日の作業').fill(action);

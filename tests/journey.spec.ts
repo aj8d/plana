@@ -227,8 +227,7 @@ test('起動時の失敗と読み取れない回答を区別し、入力や生�
       },
     } });
   });
-  await page.goto('/prototype/journey');
-  await button(page, 'メモから取り込む').click();
+  await page.goto('/prototype/focus-home?personal');
   await field(page, '目標と今の状況').fill(input);
   const alert = page.getByRole('alert');
   await button(page, 'ロードマップを作る').click();
