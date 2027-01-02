@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { planText } from './plan';
-import { checkProposals, decide, type Draft } from './review';
+import { checkProposals } from './review';
 
 const route = { goal: 'アプリ公開', steps: ['発表準備', '実装', '設計', '調査'], current: '設計' };
 const testApp = { gap: 1, title: 'テスト', reason: '本番前に不具合を見つけます。' };
@@ -63,18 +62,8 @@ test('分野が違う場合や工程の順序が曖昧な場合は決めつけ�
   expect(checkProposals(app, [design])).toEqual([design]);
 });
 
-test('現在地から順に判断しても追加位置がずれず、保存には採用した工程だけが入る', () => {
-  const pending = checkProposals(route, [manual, testApp]);
-  const draft: Draft = { ...route, finished: false, review: { source: 'nano', pending } };
-  expect(planText(draft)).not.toContain('テスト');
-  const accepted = decide(draft, true);
-  const both = decide(accepted, true);
-  expect(both.steps).toEqual(['説明書の配布', '発表準備', 'テスト', '実装', '設計', '調査']);
-  expect(both.current).toBe('設計');
-  expect(decide(both, true)).toBe(both);
-  const skipped = decide(accepted, false);
-  expect(planText(skipped)).toContain('テスト');
-  expect(planText(skipped)).not.toContain('説明書の配布');
-  expect(draft.steps).toEqual(route.steps);
-  expect(draft.review?.pending).toHaveLength(2);
+test('候補は現在地に近い順に表示し、測定で読み取った工程は書き換えない', () => {
+  const original = structuredClone(route);
+  expect(checkProposals(route, [manual, testApp])).toEqual([testApp, manual]);
+  expect(route).toEqual(original);
 });

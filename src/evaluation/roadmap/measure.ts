@@ -1,7 +1,6 @@
 import { cases } from './cases';
-import { groundTurn } from './grounding';
+import { addTurn, blank, groundTurn } from './grounding';
 import type { Nano } from '../../roadmap/nano';
-import { addTurn, blank } from './plan';
 import { checkProposals } from './review';
 import type { Proposal, Turn } from '../../roadmap/types';
 

@@ -71,3 +71,21 @@ export function groundTurn(context: Context, input: string, raw: Turn): Turn {
   }
   return result;
 }
+
+export const blank: Turn = { goal: '', steps: [], current: null };
+
+export function addTurn(plan: Turn, turn: Turn): Turn {
+  const goal = plan.goal || turn.goal.trim();
+  const known = new Set([goal, ...plan.steps]);
+  const added = new Set(turn.steps.map(title => title.trim()));
+  // A model can mention the current milestone only in the current field.
+  const current = turn.current?.trim() || null;
+  if (current) added.add(current);
+  const fresh = [...added].filter(title => title && !known.has(title));
+  if (!goal || (plan.goal && !fresh.length && !current)) return plan;
+  // In goal-first order, work after an explicit prior milestone sits above it.
+  const anchor = turn.after ? plan.steps.indexOf(turn.after) : -1;
+  const index = anchor < 0 ? plan.steps.length : anchor;
+  const steps = [...plan.steps.slice(0, index), ...fresh, ...plan.steps.slice(index)];
+  return { goal, steps, current };
+}

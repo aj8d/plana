@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { groundTurn } from './grounding';
-import { addTurn, blank } from './plan';
+import { addTurn, blank, groundTurn } from './grounding';
 import { checkProposals } from './review';
 
 test('スクリーンショットの誤答から未言及のテストを外し、設計書と現在地を残す', () => {
