@@ -2,12 +2,13 @@ import { NanoReplyError } from '../../roadmap/nano';
 import { suggestDay } from '../assistantNano';
 import { proposeDay, unassignedCandidates, type DayProposal } from '../dayProposal';
 import { clock, schedule } from '../timePlan';
-import { cases, type Sample } from './cases';
+import { cases, type Issue, type Sample } from './cases';
 
 type Block = { name: string; start: number; end: number };
 type Row = { key: string; slot: string; start: number; minutes: number; step: string };
 type View = { slots: Block[]; rows: Row[]; issues: string[]; omitted: string[] };
-export type Comparison = { nano: View; plana?: View; rejection?: string };
+export type PlanResult = { plana?: View & { tags: Issue['tag'][] }; rejection?: string };
+export type Comparison = PlanResult & { nano: View };
 export const ratings = ['そのまま使える', '少し直す', '組み直す'] as const;
 export type Reading = {
   index: number; round: number; ms: number; raw?: string; result?: Comparison; error?: string;
@@ -23,11 +24,11 @@ function assess(sample: Sample, slots: Block[], rows: Row[], occupied: Block[]) 
   const issues = sample.check(slots, rows);
   const reserved = [...occupied, ...(sample.data.fixed ?? []).map(f => ({ ...f, name: f.title }))];
   for (const [i, slot] of slots.entries()) {
-    if (slot.start < sample.now) issues.push('「' + slot.name + '」の開始が現在時刻より前です。');
-    if (i && slots[i - 1].start > slot.start) issues.push('時間帯が開始順に並んでいません。');
+    if (slot.start < sample.now) issues.push({ tag: '時間外', message: '「' + slot.name + '」の開始が現在時刻より前です。' });
+    if (i && slots[i - 1].start > slot.start) issues.push({ tag: '順序', message: '時間帯が開始順に並んでいません。' });
     for (const other of reserved) {
       if (slot.start < other.end && other.start < slot.end) {
-        issues.push('「' + slot.name + '」が「' + other.name + '」と重なります。');
+        issues.push({ tag: '重複', message: '「' + slot.name + '」が「' + other.name + '」と重なります。' });
       }
     }
     reserved.push(slot);
@@ -39,7 +40,7 @@ function assess(sample: Sample, slots: Block[], rows: Row[], occupied: Block[]) 
 // per task. Check its budget independently of Plana's ability to drop tasks.
 // The one occupied slot in these fixtures has no free time.
 export function compare(sample: Sample, reply: DayProposal): Comparison {
-  const { data, now } = sample;
+  const { data } = sample;
   const occupied = data.groups.filter(g => g.ids.length).map(block);
   const slots = reply.slots.map(block);
   const byName = new Map([...slots, ...occupied].map(s => [s.name, s]));
@@ -54,12 +55,21 @@ export function compare(sample: Sample, reply: DayProposal): Comparison {
     cursors.set(slot.name, end);
     return { ...item, start };
   });
-  const nano = { slots, rows, issues: [...assess(sample, slots, rows, occupied), ...overflows], omitted: [] };
+  const issues = assess(sample, slots, rows, occupied).map(issue => issue.message);
+  const nano = { slots, rows, issues: [...issues, ...overflows], omitted: [] };
+  return { nano, ...assessPlana(sample, reply) };
+}
+
+// Use the same board and end-result checks for both scheduling experiments.
+export function assessPlana(sample: Sample, reply: DayProposal): PlanResult {
+  const { data, now } = sample;
+  const occupied = data.groups.filter(g => g.ids.length).map(block);
+  const before = schedule(data);
   let applied;
   try {
     applied = proposeDay(data, reply, now);
   } catch (error) {
-    return { nano, rejection: error instanceof Error ? error.message : '案を表示できませんでした。' };
+    return { rejection: error instanceof Error ? error.message : '案を表示できませんでした。' };
   }
   const { plan, skipped } = applied;
   const placed = schedule(plan);
@@ -70,14 +80,17 @@ export function compare(sample: Sample, reply: DayProposal): Comparison {
     step: plan.timing?.[r.task.key]?.step ?? '',
   }]);
   const issues = assess(sample, newSlots, visible, occupied);
-  if (added.length !== visible.length) issues.push('時刻の決まらない作業があります。');
+  if (added.length !== visible.length) issues.push({ tag: '未配置', message: '時刻の決まらない作業があります。' });
   for (const row of before) {
     const after = placed.find(r => r.task.key === row.task.key);
     if (!after || after.start !== row.start || after.minutes !== row.minutes || after.slot.id !== row.slot.id) {
-      issues.push('登録済みの「' + row.task.title + '」が変わりました。');
+      issues.push({ tag: '既存変更', message: '登録済みの「' + row.task.title + '」が変わりました。' });
     }
   }
-  return { nano, plana: { slots: newSlots, rows: visible, issues, omitted: skipped } };
+  return { plana: {
+    slots: newSlots, rows: visible, omitted: skipped,
+    issues: issues.map(i => i.message), tags: [...new Set(issues.map(i => i.tag))],
+  } };
 }
 
 export async function measure(index: number, round: number, signal: AbortSignal): Promise<Reading> {

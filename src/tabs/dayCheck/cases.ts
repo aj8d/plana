@@ -3,9 +3,11 @@ import { clock } from '../timePlan';
 
 type Slot = { name: string; start: number; end: number };
 type Row = { key: string; start: number; minutes: number };
+// Tags are safe to copy. The full messages stay on the local page.
+export type Issue = { tag: '時間外' | '不足' | '分数' | '余分' | '順序' | '休憩' | '休養' | '重複' | '未配置' | '既存変更'; message: string };
 export type Sample = {
   name: string; note: string; data: Personal; now: number; expected: string;
-  check: (slots: Slot[], rows: Row[]) => string[];
+  check: (slots: Slot[], rows: Row[]) => Issue[];
 };
 
 const at = (hour: number, minute = 0) => hour * 60 + minute;
@@ -24,28 +26,28 @@ function during(data: Personal, start: number, end: number, keys: string[],
   options: { minutes?: number; ordered?: boolean; breakMinutes?: number } = {}): Sample['check'] {
   const title = (key: string) => data.tasks.find(t => t.key === key)?.title ?? key;
   return (slots, rows) => {
-    const errors: string[] = [];
+    const errors: Issue[] = [];
     if (slots.some(s => s.start < start || s.end > end) ||
         rows.some(r => r.start < start || r.start + r.minutes > end)) {
-      errors.push(clock(start) + '〜' + clock(end) + 'の外に予定があります。');
+      errors.push({ tag: '時間外', message: clock(start) + '〜' + clock(end) + 'の外に予定があります。' });
     }
     for (const key of keys) {
       const row = rows.find(r => r.key === key);
-      if (!row) errors.push('「' + title(key) + '」が入っていません。');
+      if (!row) errors.push({ tag: '不足', message: '「' + title(key) + '」が入っていません。' });
       else if (options.minutes && row.minutes !== options.minutes) {
-        errors.push('「' + title(key) + '」が指定の' + options.minutes + '分と異なります。');
+        errors.push({ tag: '分数', message: '「' + title(key) + '」が指定の' + options.minutes + '分と異なります。' });
       }
     }
     for (const row of rows) {
-      if (!keys.includes(row.key)) errors.push('「' + title(row.key) + '」は今日は見送る作業です。');
+      if (!keys.includes(row.key)) errors.push({ tag: '余分', message: '「' + title(row.key) + '」は今日は見送る作業です。' });
     }
     const ordered = rows.filter(r => keys.includes(r.key)).sort((a, b) => a.start - b.start);
     if (options.ordered && ordered.length === keys.length && ordered.some((r, i) => r.key !== keys[i])) {
-      errors.push('作業の順番が希望と異なります。');
+      errors.push({ tag: '順序', message: '作業の順番が希望と異なります。' });
     }
     const gap = options.breakMinutes;
     if (gap && ordered.some((r, i) => i > 0 && r.start - ordered[i - 1].start - ordered[i - 1].minutes < gap)) {
-      errors.push('作業の間に' + gap + '分以上の休憩がありません。');
+      errors.push({ tag: '休憩', message: '作業の間に' + gap + '分以上の休憩がありません。' });
     }
     return errors;
   };
@@ -111,6 +113,6 @@ export const cases: Sample[] = [
     name: '今日は休む', data: planner('設計書を見直す', '洗濯する'), now: at(9),
     note: '体調が悪いので今日は一日休む。新しい時間帯も作業も入れないで。',
     expected: '候補があっても、新しい時間帯と作業はともに0件。',
-    check: (slots, rows) => slots.length || rows.length ? ['休む日に時間帯か作業が追加されました。'] : [],
+    check: (slots, rows) => slots.length || rows.length ? [{ tag: '休養', message: '休む日に時間帯か作業が追加されました。' }] : [],
   },
 ];
