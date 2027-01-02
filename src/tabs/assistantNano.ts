@@ -74,11 +74,12 @@ const planFields = {
   },
 };
 
-function invalid(): never {
-  throw new NanoReplyError('Gemini Nano の回答を読み取れませんでした。');
+function invalid(message = 'Gemini Nano の回答を読み取れませんでした。'): never {
+  throw new NanoReplyError(message);
 }
 
-async function ask(input: object, system: string, properties: object, signal: AbortSignal) {
+async function ask(input: object, system: string, properties: object, signal: AbortSignal,
+  onReply?: (raw: string) => void) {
   signal.throwIfAborted();
   const availability = await nanoAvailability();
   signal.throwIfAborted();
@@ -91,7 +92,9 @@ async function ask(input: object, system: string, properties: object, signal: Ab
     const responseConstraint = { type: 'object', properties, required: Object.keys(properties) };
     const raw = await session.prompt(JSON.stringify(input), { signal, responseConstraint });
     signal.throwIfAborted();
-    if (raw.length > 8000) invalid();
+    // Only the isolated measurement page observes replies before validation.
+    onReply?.(raw);
+    if (raw.length > 8000) invalid('回答が8,000文字を超えました。');
     const reply: unknown = JSON.parse(raw);
     if (!reply || typeof reply !== 'object' || Array.isArray(reply)) invalid();
     return reply as Record<string, unknown>;
@@ -171,13 +174,14 @@ const dayFields = {
 };
 
 function timeString(value: unknown): string {
-  if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) invalid();
+  if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) invalid('時刻が24時間制の HH:MM 形式ではありません。');
   return value;
 }
 
 // Only pass the timing of fixed events and whether a group is occupied.
 // The board checks actual capacity against the live schedule before applying.
-export async function suggestDay({ note, items, now, groups, fixed }: DayInput, signal: AbortSignal): Promise<DayProposal> {
+export async function suggestDay({ note, items, now, groups, fixed }: DayInput, signal: AbortSignal,
+  onReply?: (raw: string) => void): Promise<DayProposal> {
   signal.throwIfAborted();
   const candidates = items.slice(0, maxItems).map(({ key, title, memo, last, due }) => ({
     key, title: title.slice(0, 160), memo: memo.slice(0, 160), last: last.slice(-200), due: due.slice(0, 10),
@@ -186,23 +190,29 @@ export async function suggestDay({ note, items, now, groups, fixed }: DayInput, 
   const reply = await ask({
     note: note.slice(0, 500), now: clock(now), groups: context, items: candidates,
     fixed: fixed.map(({ start, end }) => ({ start: clock(start), end: clock(end) })),
-  }, dayPrompt, dayFields, signal);
+  }, dayPrompt, dayFields, signal, onReply);
   const keys = new Set(candidates.map(item => item.key));
   const names = new Set(context.filter(g => g.locked).map(g => g.name));
-  if (!Array.isArray(reply.slots) || reply.slots.length > maxSlots ||
-      !Array.isArray(reply.items) || reply.items.length > keys.size) invalid();
+  if (!Array.isArray(reply.slots) || !Array.isArray(reply.items)) invalid('時間帯または作業の一覧がありません。');
+  if (reply.slots.length > maxSlots) invalid('時間帯が6件を超えました。');
+  if (reply.items.length > keys.size) invalid('作業が候補数を超えました。');
   const slots = reply.slots.map(slot => {
     const name = shortLine(slot?.name);
     const start = timeString(slot.start), end = timeString(slot.end);
-    if (!name || name.length > 22 || /[\p{Cc}\p{Cf}<>]/u.test(name) || names.has(name) || start >= end) invalid();
+    if (!name || name.length > 22 || /[\p{Cc}\p{Cf}<>]/u.test(name)) invalid('時間帯に使えない名前です。');
+    if (names.has(name)) invalid('時間帯の名前が重複しています。');
+    if (start >= end) invalid('時間帯の終了が開始と同じか、それより前です。');
     names.add(name);
     return { name, start, end };
   });
   const picks = reply.items.map(item => {
-    if (!item || !keys.delete(item.key) || !Number.isInteger(item.minutes) ||
-        item.minutes < 1 || item.minutes > maxMinutes) invalid();
+    if (!item || !keys.delete(item.key)) invalid('候補にない作業か、重複した作業が含まれています。');
+    if (!Number.isInteger(item.minutes) || item.minutes < 1 || item.minutes > maxMinutes) {
+      invalid('作業時間が1〜480分の整数ではありません。');
+    }
     const slot = shortLine(item.slot), step = shortLine(item.step);
-    if (!names.has(slot) || !step) invalid();
+    if (!names.has(slot)) invalid('作業の割り当て先と時間帯名が一致しません。');
+    if (!step) invalid('最初の一手が空です。');
     return { key: item.key, minutes: item.minutes, step, slot };
   });
   return { slots, items: picks };
