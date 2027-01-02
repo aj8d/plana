@@ -1,5 +1,8 @@
 import { createSession } from '../focus/reportNano';
 import { nanoAvailability, NanoReplyError } from '../roadmap/nano';
+import type { Personal } from './personal';
+import type { DayProposal } from './dayProposal';
+import { clock } from './timePlan';
 
 type Report = { title: string; memo: string; text: string };
 type Estimate = { minutes: number; evidence: string };
@@ -133,4 +136,74 @@ export async function suggestPlan({ note, items }: { note: string; items: Candid
     if (!step) invalid();
     return { key: item.key, minutes: item.minutes, step };
   });
+}
+
+type DayInput = {
+  note: string; items: Candidate[]; now: number;
+  groups: Personal['groups']; fixed: NonNullable<Personal['fixed']>;
+};
+
+const maxSlots = 6;
+const dayPrompt = base + `
+今日の希望 note と現在時刻 now をもとに、今日の作業時間帯 slots と、その中で行う作業 items を一緒に提案してください。
+時刻はすべて24時間制の HH:MM。now 以降で、終了は本日23:59まで。希望する休息や外出の時間を空け、固定予定 fixed を動かしたり追加したりしません。
+groups の locked が true の枠は使用中です。必ずそのまま残るので slots に含めません。false の枠は空なので入れ替えて構いません。
+slots は新しい枠だけを開始順に最大6件。短い固有名 name、開始 start、終了 end を入れます。使用中の枠、固定予定、別の枠と重ねません。
+作業は入力 items の key を各1回まで使い、取り組む順に並べます。候補にない作業や収まらない作業を足しません。
+slot は slots の name または使用中の枠の name と完全に一致させます。minutes は所要分数の整数、step は直近の報告 last やメモ memo に沿って最初にすることを短く一文で。
+空の時間帯も提案できます。今日は休む場合は両方とも空配列にします。`;
+
+const dayFields = {
+  slots: {
+    type: 'array', maxItems: maxSlots,
+    items: {
+      type: 'object', required: ['name', 'start', 'end'],
+      properties: { name: string, start: string, end: string },
+    },
+  },
+  items: {
+    type: 'array', maxItems,
+    items: {
+      type: 'object', required: ['key', 'slot', 'minutes', 'step'],
+      properties: { ...planFields.items.items.properties, slot: string },
+    },
+  },
+};
+
+function timeString(value: unknown): string {
+  if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) invalid();
+  return value;
+}
+
+// Only pass the timing of fixed events and whether a group is occupied.
+// The board checks actual capacity against the live schedule before applying.
+export async function suggestDay({ note, items, now, groups, fixed }: DayInput, signal: AbortSignal): Promise<DayProposal> {
+  signal.throwIfAborted();
+  const candidates = items.slice(0, maxItems).map(({ key, title, memo, last, due }) => ({
+    key, title: title.slice(0, 160), memo: memo.slice(0, 160), last: last.slice(-200), due: due.slice(0, 10),
+  }));
+  const context = groups.map(({ name, start, end, ids }) => ({ name, start, end, locked: ids.length > 0 }));
+  const reply = await ask({
+    note: note.slice(0, 500), now: clock(now), groups: context, items: candidates,
+    fixed: fixed.map(({ start, end }) => ({ start: clock(start), end: clock(end) })),
+  }, dayPrompt, dayFields, signal);
+  const keys = new Set(candidates.map(item => item.key));
+  const names = new Set(context.filter(g => g.locked).map(g => g.name));
+  if (!Array.isArray(reply.slots) || reply.slots.length > maxSlots ||
+      !Array.isArray(reply.items) || reply.items.length > keys.size) invalid();
+  const slots = reply.slots.map(slot => {
+    const name = shortLine(slot?.name);
+    const start = timeString(slot.start), end = timeString(slot.end);
+    if (!name || name.length > 22 || /[\p{Cc}\p{Cf}<>]/u.test(name) || names.has(name) || start >= end) invalid();
+    names.add(name);
+    return { name, start, end };
+  });
+  const picks = reply.items.map(item => {
+    if (!item || !keys.delete(item.key) || !Number.isInteger(item.minutes) ||
+        item.minutes < 1 || item.minutes > maxMinutes) invalid();
+    const slot = shortLine(item.slot), step = shortLine(item.step);
+    if (!names.has(slot) || !step) invalid();
+    return { key: item.key, minutes: item.minutes, step, slot };
+  });
+  return { slots, items: picks };
 }
