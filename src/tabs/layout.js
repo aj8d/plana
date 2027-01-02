@@ -79,9 +79,9 @@ document.getElementById('root').innerHTML = `
           <div><button id="cal-jump" aria-label="日付を選択" aria-haspopup="dialog" aria-controls="due-calendar" title="日付を選択"><span class="window-mark">@CalendarRange[16]@</span><span id="period"></span>@ChevronDown[12]@</button><span id="log-count"></span></div>
           <div class="record-steps">
             <span class="cal-key"><i></i>予定<i></i>実績</span>
-            <button id="previous" aria-label="前の期間" title="前の期間">@ChevronLeft[15]@</button>
+            <button id="previous" aria-label="前月" title="前月">@ChevronLeft[15]@</button>
             <button id="cal-today">今日</button>
-            <button id="next" aria-label="次の期間" title="次の期間">@ChevronRight[15]@</button>
+            <button id="next" aria-label="翌月" title="翌月">@ChevronRight[15]@</button>
             <button id="cal-add" aria-label="選んだ日に予定を追加" title="予定を追加">@Plus[16]@</button>
           </div>
         </div>
@@ -93,7 +93,7 @@ document.getElementById('root').innerHTML = `
             <div id="blocks"></div>
             <div id="cursor"></div>
           </div>
-          <div class="slider"><button id="date" aria-controls="cal-day" title="この日の予定と実績"></button><input type="range" min="0" step="0.05" max="23" value="20" id="scrub" aria-label="進捗を確認する日"></div>
+          <div class="slider"><button id="date" aria-controls="cal-day" title="この日の予定と実績"></button><input type="range" min="0" step="0.05" id="scrub" aria-label="進捗を確認する日"></div>
         </div>
         <div id="cal-agenda">
           <button class="logline" aria-controls="cal-day"></button>

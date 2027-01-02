@@ -1,5 +1,5 @@
 import { $, all, detail, items, overview } from './layout.js';
-import { dateValue, deadlineLabel, localToday, plusDays, shortDate, weekdayIndex } from './dates.js';
+import { dateValue, deadlineLabel, localToday, monthLength, moveMonth, plusDays, shortDate, weekdayIndex } from './dates.js';
 import {
   data,
   entry,
@@ -42,15 +42,15 @@ const calendar = (() => {
   const composer = $('#cal-compose'),
     name = $('#cal-title'),
     parent = $('#cal-parent');
-  const windowDays = Number(scrub.max) + 1;
   const offset = (first, date) => Math.round((dateValue(date) - dateValue(first)) / 86400000);
   const label = (d) => Number(d.slice(5, 7)) + '月' + Number(d.slice(-2)) + '日';
   const weekday = (d) => weekdays[weekdayIndex(dateValue(d))];
   const dateAt = (n) => plusDays(first, n);
   const live = () => mode === 1 && !overview.hidden;
   let today = localToday(),
-    first = plusDays(today, -20),
     day = today,
+    first,
+    windowDays,
     hot = null,
     rows = [],
     events = [],
@@ -136,17 +136,21 @@ const calendar = (() => {
     events.sort((a, b) => a.end.localeCompare(b.end));
   }
   function renderAxis() {
-    const last = dateAt(windowDays - 1);
-    $('#period').textContent = label(first) + ' — ' + label(last);
-    $('#cal-jump').title =
-      first.slice(0, 4) + '年' + label(first) + ' — ' + last.slice(0, 4) + '年' + label(last);
+    // The axis, task widths, cursor and slider share one column per calendar day.
+    first = day.slice(0, 8) + '01';
+    windowDays = monthLength(dateValue(first));
+    timeline.style.setProperty('--month-days', windowDays);
+    scrub.max = windowDays - 1;
+    $('#period').textContent = first.slice(0, 4) + '年' + Number(first.slice(5, 7)) + '月';
+    $('#previous').disabled = first === '0001-01-01';
+    $('#next').disabled = first === '9999-12-01';
     axis.innerHTML = Array.from({ length: windowDays }, (_, i) => {
       const d = dateAt(i),
+        weekDay = weekdayIndex(dateValue(d)),
         x = ((i + 0.5) * 100) / windowDays;
-      const title = d.slice(0, 4) + '年' + label(d) + '（' + weekday(d) + '）';
-      const txt = d.endsWith('-01') || i === 0 ? shortDate(d) : Number(d.slice(-2));
+      const title = d.slice(0, 4) + '年' + label(d) + '（' + weekdays[weekDay] + '）';
       return (
-        (i % 4 ? '' : '<i class="tick" style="left:' + x + '%"></i>') +
+        (weekDay === 0 ? '<i class="tick" style="left:' + x + '%"></i>' : '') +
         '<button type="button" title="' +
         title +
         '" aria-label="' +
@@ -156,7 +160,7 @@ const calendar = (() => {
         '"' +
         (today === d ? ' aria-current="date"' : '') +
         '>' +
-        txt +
+        (i + 1) +
         '</button>'
       );
     }).join('');
@@ -440,10 +444,10 @@ const calendar = (() => {
       ).values(),
     );
     const work = current.filter(actual);
-    const previous = events.filter((e) => actual(e) && e.end <= day);
+    const previous = events.filter((e) => actual(e) && e.end >= first && e.end <= day);
     const last = previous.at(-1);
     const line = $('.logline');
-    $('#log-count').textContent = '作業記録 ' + previous.filter((e) => e.end >= first).length + '件';
+    $('#log-count').textContent = '作業記録 ' + previous.length + '件';
     $('#cal-date-label').textContent = label(day) + '（' + weekday(day) + '）';
     if (pan.hidden) {
       line.style.setProperty('--tone', last ? shade(last) : tones[0]);
@@ -586,17 +590,14 @@ const calendar = (() => {
     layout();
     move(offset(first, day), true);
   }
-  function shift(d, place) {
+  function shift(d) {
     day = d;
     const i = offset(first, d);
-    if (place != null || i < 0 || i >= windowDays) {
-      first = plusDays(d, -(place ?? Math.floor(windowDays / 2)));
-      refresh();
-    } else move(i, true);
+    if (i < 0 || i >= windowDays) refresh();
+    else move(i, true);
   }
   function step(n) {
-    const i = offset(first, day) + n;
-    shift(plusDays(day, n), i < 0 ? windowDays - 1 : i >= windowDays ? 0 : undefined);
+    shift(plusDays(day, n));
   }
   scrub.oninput = () => move(Number(scrub.value));
   scrub.onchange = () => move(Math.round(Number(scrub.value)));
@@ -685,10 +686,10 @@ const calendar = (() => {
       shift(d);
       expand(true);
     });
-  $('#previous').onclick = () => shift(plusDays(day, -windowDays), offset(first, day));
-  $('#next').onclick = () => shift(plusDays(day, windowDays), offset(first, day));
+  $('#previous').onclick = () => shift(moveMonth(day, -1));
+  $('#next').onclick = () => shift(moveMonth(day, 1));
   $('#cal-today').onclick = () => {
-    shift(localToday(), 20);
+    shift(localToday());
     expand(false);
   };
   $('#date').onclick = () => expand(pan.hidden);
@@ -756,10 +757,7 @@ const calendar = (() => {
   window.addEventListener('day-changed', () => {
     const follow = day === today;
     today = localToday();
-    if (follow) {
-      first = plusDays(today, -20);
-      day = today;
-    }
+    if (follow) day = today;
     refresh();
   });
   return {

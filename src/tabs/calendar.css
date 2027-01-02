@@ -8,7 +8,8 @@
 .cal-key i,.key-mark{display:block;width:14px;height:9px;border-radius:3px;flex:none;--color:var(--tone,var(--main));background:color-mix(in srgb,var(--color) 22%,white);border:1px solid color-mix(in srgb,var(--color) 34%,white)}
 .cal-key i+i{margin-left:7px}
 .cal-key i:first-child,.key-mark.pale,.time-block.planned{background:color-mix(in srgb,var(--tone,var(--main)) 4%,white);border:1px dashed color-mix(in srgb,var(--tone,var(--main)) 48%,white)}
-#axis{display:grid;grid-template-columns:repeat(24,1fr);padding-top:7px;align-content:start}
+.timeline{--day-width:calc(100% / var(--month-days))}
+#axis{display:grid;grid-template-columns:repeat(var(--month-days),minmax(0,1fr));padding-top:7px;align-content:start;font-variant-numeric:tabular-nums}
 #axis button{pointer-events:auto;position:relative;justify-content:center;height:26px;font-size:11px;color:#6e7581}
 #axis button[aria-current=date]:after{content:"";position:absolute;bottom:0;left:calc(50% - 1.5px);height:3px;width:3px;border-radius:50%;background:var(--main)}
 #axis button[aria-pressed=true]{color:var(--main);font-weight:600;background:#e9eef6}
@@ -19,13 +20,14 @@
 .lane-text .nowrap{display:block}
 #plot,#lanes{touch-action:pan-y pinch-zoom;user-select:none}
 #plot,.timeline.scrubbing,.timeline.scrubbing *{cursor:ew-resize}
-#scrub{width:calc(95.833333% + 13px);margin-inline:calc(2.083333% - 6.5px)}
+/* The centre of the 13px thumb travels between the first and last column centres. */
+#scrub{width:calc(100% - var(--day-width) + 13px);margin-inline:calc(var(--day-width) / 2 - 6.5px)}
 #date{width:fit-content;padding:4px 3px;margin-left:3px}
 .time-block.single span{display:flex;align-items:center}
 .time-block.planned{color:color-mix(in srgb,var(--tone) 83%,#666)}
 .time-block:not(.planned):not(.faded){border-color:color-mix(in srgb,var(--tone) 26%,white)}
 #blocks .time-block{border-radius:6px;padding-inline:2px;font-size:11px}
-#blocks .single{max-width:26px;max-height:25px;margin-left:calc(2.083333% - 13px);font-weight:600}
+#blocks .single{--size:min(26px,var(--day-width) - 2px);max-width:var(--size);max-height:25px;margin-left:calc((var(--day-width) - var(--size)) / 2);padding-inline:0;font-weight:600}
 button.logline{width:calc(100% - 16px);text-align:left;border-radius:5px}
 .logline b{max-width:36%}
 .day-count{margin-left:auto;padding-left:5px}

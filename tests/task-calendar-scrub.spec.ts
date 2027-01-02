@@ -3,7 +3,7 @@ import { addRoadmap, blankPlanner, openPlanner, personalKey } from '../src/tabs/
 
 const day = '2027-01-05';
 const slider = (page: Page) => page.getByRole('slider', { name: '進捗を確認する日' });
-const date = (page: Page, n: number) => page.locator(`#axis [data-day="2027-01-0${n}"]`);
+const date = (page: Page, n: number) => page.locator(`#axis [data-day="2027-01-${String(n).padStart(2, '0')}"]`);
 
 test.use({ timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce' });
 test.beforeEach(async ({ page }) => {
@@ -20,6 +20,69 @@ test.beforeEach(async ({ page }) => {
   await script.dispose();
   await page.getByRole('button', { name: 'カレンダー', exact: true }).click();
   await expect(date(page, 5)).toHaveAttribute('aria-pressed', 'true');
+});
+
+async function expectMonth(page: Page, month: string, days: number, selected: number) {
+  const [year, m] = month.split('-');
+  await expect(page.locator('#period')).toHaveText(year + '年' + Number(m) + '月');
+  const dates = page.locator('#axis button');
+  await expect(dates).toHaveCount(days);
+  await expect(dates.first()).toHaveAttribute('data-day', month + '-01');
+  await expect(dates.last()).toHaveAttribute('data-day', month + '-' + days);
+  await expect(dates.nth(selected - 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(slider(page)).toHaveAttribute('max', String(days - 1));
+  await expect(slider(page)).toHaveValue(String(selected - 1));
+}
+
+test('当月を1日から末日まで表示し、前月・翌月・今日で選択日と記録を合わせる', async ({ page }) => {
+  await page.setViewportSize({ width: 1157, height: 880 });
+  await expectMonth(page, '2027-01', 31, 5);
+  const centre = async (el: Locator) => {
+    const rect = (await el.boundingBox())!;
+    return rect.x + rect.width / 2;
+  };
+  const fifth = await centre(date(page, 5));
+  expect(Math.abs(await centre(page.locator('#blocks .time-block').first()) - fifth)).toBeLessThan(1);
+  expect(Math.abs(await centre(page.locator('#cursor')) - fifth)).toBeLessThan(1);
+  const bar = (await slider(page).boundingBox())!;
+  expect(Math.abs(bar.x + 6.5 - await centre(date(page, 1)))).toBeLessThan(1);
+  expect(Math.abs(bar.x + bar.width - 6.5 - await centre(date(page, 31)))).toBeLessThan(1);
+
+  const next = page.getByRole('button', { name: '翌月' });
+  await page.getByRole('button', { name: '前月' }).click();
+  await expectMonth(page, '2026-12', 31, 5);
+  await expect(page.locator('#blocks .time-block')).toHaveCount(0);
+  await next.click();
+  await date(page, 31).click();
+  await next.click();
+  await expectMonth(page, '2027-02', 28, 28);
+  await expect(page.locator('#cal-date-label')).toContainText('2月28日');
+  await page.getByRole('button', { name: '日の詳細を閉じる' }).click();
+  await expect(page.locator('.logline')).toContainText('作業記録なし');
+  await expect(page.locator('#log-count')).toHaveText('作業記録 0件');
+  await slider(page).press('ArrowRight');
+  await expectMonth(page, '2027-03', 31, 1);
+  await next.click();
+  await expectMonth(page, '2027-04', 30, 1);
+  await page.getByRole('button', { name: '今日', exact: true }).click();
+  await expectMonth(page, '2027-01', 31, 5);
+  await expect(page.locator('#blocks').getByRole('button', { name: /^予定.*ログイン画面/ })).toBeVisible();
+});
+
+test('日付指定でうるう年の2月に移り、月をまたぐホイールとキーの操作で詳細も更新する', async ({ page }) => {
+  await page.getByRole('button', { name: '日付を選択' }).click();
+  await page.keyboard.press('Shift+PageDown');
+  await page.getByRole('button', { name: '次の月' }).click();
+  await page.locator('[data-date="2028-02-29"]').click();
+  await expectMonth(page, '2028-02', 29, 29);
+  const plot = (await page.locator('#plot').boundingBox())!;
+  await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height / 2);
+  await page.mouse.wheel(0, 100);
+  await expectMonth(page, '2028-03', 31, 1);
+  await expect(page.locator('#cal-date-label')).toContainText('3月1日');
+  await slider(page).press('ArrowLeft');
+  await expectMonth(page, '2028-02', 29, 29);
+  await expect(page.locator('#cal-date-label')).toContainText('2月29日');
 });
 
 test('表の途中からドラッグすると日付とバーが連動し、離したところで日単位に揃う', async ({ page }) => {
@@ -90,7 +153,7 @@ test('行名からも移動でき、表の外で離しても次のクリック�
   await expect(date(page, 4)).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.move(page.viewportSize()!.width - 2, y);
   await page.mouse.up();
-  await expect(slider(page)).toHaveValue('23');
+  await expect(slider(page)).toHaveValue('30');
   await expect(lane).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#cal-day')).toBeHidden();
   await lane.click();
