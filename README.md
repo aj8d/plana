@@ -11,6 +11,24 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
+### 新規登録・ログイン
+
+Firebase の設定がない場合は、上のコマンドで [新規登録](http://localhost:5173/signup) と [ログイン](http://localhost:5173/login) の画面を確認できます。`/` は従来の試作を開きます。認証を試すには Node.js 24 と Bun が使える環境で次を実行します。
+
+```sh
+bun run dev:auth
+```
+
+1. Chrome で [テスト用の新規登録](http://127.0.0.1:5174/signup) を開き、`plana@example.test` など架空のアドレスを入力します。
+2. 「Create new account」を押し、ターミナルに表示された確認リンクを同じ Chrome で開きます。実際のメールは送信されません。別のブラウザで開いた場合は同じアドレスを再入力します。
+3. セットアップで目標を登録します。ホームの設定またはセットアップ右上からログアウトし、[ログイン](http://127.0.0.1:5174/login) で同じアドレスを使うと元の作業に戻れます。
+
+このコマンドは専用の Firebase Authentication エミュレーターを使います。テスト用の認証情報は停止すると消えるため、実際の予定の保存には使わないでください。Google ボタンには Google 提供スクリプトの読み込みが必要です。
+
+実環境では [Firebase の認証設定](docs/firestore-setup.md#authenticationの設定) と Google プロバイダ、承認済みドメイン、`.env.local` の `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_APP_ID` が必要です。設定があると未ログインの `/` は `/login` に移動します。両画面は同じ認証処理を使い、初回の認証成功時に Firebase がアカウントを作成します。
+
+予定や報告は同じブラウザ内でプロジェクトと UID ごとに保存します。ログアウトしても端末に残り、暗号化・端末間同期・未ログイン時のデータの取り込みは行いません。
+
 ### 最初に試す操作
 
 - 同じ Chrome プロフィールと同じ URL に従来版の保存があれば「コピーして始める」を選べます。試作の保存は `plana.tabs.ai.1` に分かれ、元の保存には書き込みません。

@@ -57,7 +57,8 @@ VITE_FIREBASE_PROJECT_ID=
 VITE_FIREBASE_APP_ID=
 ```
 
-- [Firebase接続](../src/firebase.ts) は、ワークスペースの初期化または復旧で読み込まれ、上の設定を使って接続する。
+- [認証クライアント](../src/auth/client.ts) は、上の設定があるときに Firebase Authentication を初期化する。新規登録とログインは同じ Firebase アカウントを使う。実メールを送らずに動きを確認する手順は [README](../README.md#新規登録ログイン) を参照。
+- [Firestore接続](../src/firebase.ts) はワークスペースの初期化または復旧で読み込まれ、認証と同じ Firebase アプリを使う。現在の試作ではログイン時に Firestore へ読み書きしない。
 - [Firestoreの型定義](../src/firestore-types.ts) は、暗号文の外側の `Bytes`・`Timestamp` 型と、復号後のメモ・作業の流れ・目標の型を定義する。
 - [暗号化と復旧コードの処理](../src/crypto/prepareEncryption.ts) は、AES-256-GCMで設定を暗号化する。復旧コードは32バイトの乱数を8組の16進文字列にしたもの。初版の `kdfVersion: 1` では、32バイトのsaltを使ったHKDF-SHA-256で復旧コードから鍵を導き、その鍵でワークスペース鍵を包む。認証付き暗号の追加データにはバージョン、用途、Firebaseプロジェクト、パス、鍵ID、版番号を含める。
 - [ワークスペースの初期化と読み戻し](../src/workspace-init.ts) は、ログイン済みのユーザーの `personal` と鍵エンベロープを同時に作成する。`initializeWorkspace(confirmRecoveryCode)` のコールバックは、復旧コードを表示し、本人が保管したことを確認できたときだけ `true` を返す。既存のワークスペースでは `openWorkspace(recoveryCode)` で鍵と設定を読み戻す。復旧コードの保存先は本人が管理する。

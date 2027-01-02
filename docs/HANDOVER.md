@@ -2,7 +2,7 @@
 
 ## AI を中心にした試作 `prototype/ai-first`
 
-- 入口は `/`。従来版の `prototype/main` は比較用に残す。保存先は `plana.tabs.ai.1`。初回の「コピーして始める」でのみ `plana.tabs.personal.1` の内容を読み込む。以後は独立している。初回登録とコピーの直後はホームを開く。
+- Firebase 未設定時の入口は `/`。従来版の `prototype/main` は比較用に残す。保存先は `plana.tabs.ai.1`。初回の「コピーして始める」でのみ `plana.tabs.personal.1` の内容を読み込む。以後は独立している。初回登録とコピーの直後はホームを開く。
 - `assistantNano.ts` は日本語の Prompt API を使う。予定案には最大12件の候補と希望、報告には現在のタスク名とメモと報告本文を送る。Gemini Nano の出力から許可したフィールドのみを取り出し、時間には本文の根拠を求める。モデルから直接書き込まない。
 - `timePlan.ts` は日内の分数で `groups` の最初の配置と `timing` から時刻を求める。`fixed` は当日の動かせない時間。日付変更時に両方を外す。`dayProposal.ts` は手動の配置を維持し、未完了の前提を持つ候補を除いて空き時間を探す。順番・時間を直す UI は `day.js` と `timeEditor.js` にある。
 - 「今日を組む」はホームと今日の予定から同じ入力欄を開く。`assistantNano.ts` の `suggestDay` が時間帯と作業を一度に提案し、`dayProposal.ts` の `proposeDay` が時刻の重複と既存の配置を確認する。固定予定は時刻だけをモデルに渡す。希望文から固定予定を自動作成しない。
@@ -72,7 +72,7 @@ Firebaseを使い、日常の同期に独自バックエンド処理をなるべ
 
 メールでのログインにはFirebase Authenticationのメールリンク認証を採用する。Firestoreでの所有者はUIDで識別する。同じFirebaseプロジェクトとUIDを維持すれば、既存のワークスペースパスとE2EEの鍵を引き継げる。Googleログインを併用する場合も、既存アカウントに連携してUIDを維持する。[Firebase初期設定とルール](firestore-setup.md#authenticationの設定) · [内部設計書のDB関連章案](internal-design-db.md)
 
-初回同期のSDK実装は `src/workspace-init.ts`、暗号化と復旧コードは `src/crypto/prepareEncryption.ts`、Firestoreの保存形式と復号後の型は `src/firestore-types.ts` にある。認証画面とメモ・作業・目標の同期は今後の実装範囲。
+初回同期のSDK実装は `src/workspace-init.ts`、暗号化と復旧コードは `src/crypto/prepareEncryption.ts`、Firestoreの保存形式と復号後の型は `src/firestore-types.ts` にある。認証画面からは初回同期を呼び出さない。メモ・作業・目標の同期は今後の実装範囲。
 
 同期版の初版では、細分化の親を `parentTaskId` に持つ。親タスクを削除した場合は直下の子を同じ目標の直下へ戻す。試用時に挙動を見直す。
 
@@ -277,13 +277,16 @@ e59dcae時点の画面整理では、子タスクの領域を「分ける」で�
 
 ## 保存と主要ファイル
 
-利用者データはlocalStorage。
-アカウント・サーバー保存・クラウド同期は実装していない。
+`/signup` と `/login` は `src/auth/Access.tsx` を共用する。Google ポップアップとメールリンクのどちらも Firebase Authentication の初回認証で登録される。既存の別 UID を統合する処理はない。認証設定が部分的な場合や初期化に失敗した場合も、未ログイン用のデータには切り替えない。
+
+`src/tabs/session.ts` が認証の復元を待ち、保存先を `plana.tabs.ai.1:<projectId>:<URLエンコード済みUID>` に分ける。端末の localStorage は平文で、ログアウト後も残る。サーバー保存・クラウド同期は未実装。
 コードを移しても、別ブラウザ・別オリジンへデータは自動移行しない。
 
 - `src/entry.js` が登録状況に応じて初回登録と登録後の画面を切り替える。`src/tabs/` に登録、保存、ホーム、今日の予定、ノード、カレンダー、作業報告の実装がある。
 - `src/focus/` は逆算セットアップ、日付の処理、Nano の準備を担当する。`src/roadmap/` は工程候補の取得やロードマップの測定に使う Nano の呼び出しと型を共有する。
 - `src/evaluation/day/` は希望の読み取り・予定の作成・配置結果の測定、`src/evaluation/roadmap/` はロードマップの測定を担当する。測定入力と正解は測定用のディレクトリ内に置く。
+
+画面のテストは Firebase 未設定で `bun run test:e2e tests/access.spec.ts` を実行する。メールリンクは [README](../README.md#新規登録ログイン) の `bun run dev:auth` を起動し、別のターミナルから `PLANA_TEST_AUTH=1 bun run test:e2e tests/auth-emulator.spec.ts` で検証する。認証テストはローカルのアプリとエミュレーター以外への通信を遮断し、Gemini Nano の利用可否を模擬する。
 
 ## 作業時の判断基準
 
