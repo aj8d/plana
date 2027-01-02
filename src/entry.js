@@ -1,7 +1,8 @@
 import { showStartup } from './tabs/startup';
 
-// An old setup bookmark and a fresh visit share the same personal planner.
-if (location.pathname.replace(/\/$/, '') === '/prototype/journey') {
+// Old bookmarks open the current planner without changing local data.
+const retired = ['/prototype/journey', '/experiments', '/prototype/goal-workspace', '/interaction', '/plan-map', '/notebook'];
+if (retired.includes(location.pathname.replace(/\/$/, ''))) {
   history.replaceState(history.state, '', '/' + location.search + location.hash);
 }
 if (location.pathname === '/') {

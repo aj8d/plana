@@ -6,18 +6,16 @@ for (const [path, label] of [
   ['/prototype/ai-day/evaluate?mode=intent', '希望の読み取りを測定'],
   ['/prototype/ai-day/evaluate', '今日の予定を測定'],
   ['/prototype/ai-roadmap-setup/evaluate', 'Gemini Nano の測定'],
-  ['/notebook', '日別メモ本文'],
 ] as const) {
   test('全画面の再読み込み中は文字を出さずに枠だけを表示する ' + path, async ({ page }) => {
-    const notebook = path === '/notebook';
-    const ready = page.getByRole(notebook ? 'textbox' : 'heading', { name: label, exact: true });
+    const ready = page.getByRole('heading', { name: label, exact: true });
     await page.goto(path);
     await expect(ready).toBeVisible({ timeout: 15000 });
 
     // Hold the route module on the second visit, in both Vite and the built app.
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
-    const routeModule = /\/(?:DayCheck|NanoCheck|NotebookHome)(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
+    const routeModule = /\/(?:DayCheck|NanoCheck)(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
     await page.route(routeModule, async route => {
       await pending;
       await route.continue();
