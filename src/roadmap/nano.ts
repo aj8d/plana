@@ -77,8 +77,20 @@ function titles(value: unknown): string[] {
   return value.map(item => item.trim()).filter(Boolean);
 }
 
+// Only screen generated hints. A finished app can be a prerequisite for
+// presenting it, but adds no information when building it is the goal.
+function repeatsCompletion(label: string, goal: string) {
+  const match = label.match(/^(.*?)[のをが]?(?:完成|完了|達成|実現)(?:する|した|させる|している|済み?)?$/);
+  if (!match) return false;
+  const subject = match[1];
+  if (!subject || /^(?:最終)?(?:目標|ゴール)$/.test(subject) || subject === goal) return true;
+  const product = goal.match(/^(.+?)を?(?:作る|作りたい|(?:制作|作成|開発|完成)(?:する|したい|させる|させたい)?)$/);
+  return subject.length >= 2 && !!product && product[1].endsWith(subject);
+}
+
 function suggestions(value: unknown, existing: string[]) {
   const key = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\s。]+/g, '');
+  const goal = key(existing[0]);
   const seen = new Set(existing.map(key));
   const options: string[] = [];
   if (Array.isArray(value)) {
@@ -87,7 +99,7 @@ function suggestions(value: unknown, existing: string[]) {
       const label = item.trim();
       if (!label || label.length > 160 || /[\r\n→]/.test(label)) continue;
       const id = key(label);
-      if (!id || seen.has(id)) continue;
+      if (!id || seen.has(id) || (goal && repeatsCompletion(id, goal))) continue;
       seen.add(id);
       options.push(label);
       if (options.length === 3) break;
@@ -147,7 +159,7 @@ export async function createNano(signal: AbortSignal, onProgress: (fraction: num
     },
     async suggest({ goal, steps }, signal) {
       const question = goal
-        ? 'goal は最終目標、steps は目標から逆算した工程です。target の直前に何ができている必要がありますか？ 直前の一段だけを考え、目標や既存の工程、その言い換えは除きます。'
+        ? 'goal は最終目標、steps は本人が目標から逆算した工程です。target の直前に何ができている必要がありますか？ 本人が考えるヒントとして、直前の一段に必要な具体的な作業や確認できる状態を挙げてください。目標や既存の工程の言い換え、「完成」「完了」だけの回答、工程の一覧は除きます。'
         : 'はじめて目標を立てる人に、分野の異なる具体的なゴールの例を挙げてください。';
       const text = question + '一つずつ単独で選べる短い候補を1〜3件、suggestions に入れてください。\n'
         + JSON.stringify({ goal, steps, target: steps.at(-1) ?? goal });

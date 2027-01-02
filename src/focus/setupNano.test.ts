@@ -49,6 +49,21 @@ test('逆算の候補は目標、次からは最後の回答の直前だけを�
   expect(open()).toBe(0);
 });
 
+test('目標の完成を言い換えた候補を省き、別の成果物や実際の確認作業は残す', async () => {
+  const context = { goal: '卒業制作でアプリを作る', steps: [] };
+  const { open } = respond(
+    { suggestions: ['完成。', '完了する', '目標達成'] },
+    { suggestions: ['アプリの完成', '設計書を完成させる', 'ログイン画面の動作を確認する'] },
+    { suggestions: ['アプリを完成させる', 'アプリが完成している', '達成'] },
+    { suggestions: ['アプリの完成'] },
+  );
+  await expect(suggestPrevious(context, signal)).rejects.toThrow(NanoReplyError);
+  expect(await suggestPrevious(context, signal)).toEqual(['設計書を完成させる', 'ログイン画面の動作を確認する']);
+  await expect(suggestPrevious({ goal: 'タスク管理アプリを開発したい', steps: [] }, signal)).rejects.toThrow(NanoReplyError);
+  expect(await suggestPrevious({ goal: 'アプリを発表する', steps: [] }, signal)).toEqual(['アプリの完成']);
+  expect(open()).toBe(0);
+});
+
 test('不正な候補や工程の列は除いて最大3件。残らなければ失敗を返す', async () => {
   const context = { goal: '発表', steps: [] };
   const { open } = respond(
