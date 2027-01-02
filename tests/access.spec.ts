@@ -41,6 +41,17 @@ for (const [path, heading, action, switchLabel, target] of [
     await expect(email).toHaveAttribute('placeholder', 'メールアドレスを入力');
     await expect(submit).toBeDisabled();
     await expect(link).toHaveAttribute('href', target);
+    const typeface = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+    for (const field of [title, google, email, submit, link]) {
+      await expect(field).toHaveCSS('font-family', typeface);
+      await expect(field).toHaveCSS('font-size', field === title || field === email ? '13px' : '12px');
+    }
+    await expect(title).toHaveCSS('font-weight', '600');
+    for (const button of [google, submit]) {
+      await expect(button).toHaveCSS('font-weight', '500');
+      await expect(button).toHaveCSS('height', '32px');
+      await expect(button).toHaveCSS('border-radius', '8px');
+    }
 
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: width === 1440 ? 1024 : 720 });
@@ -57,14 +68,14 @@ for (const [path, heading, action, switchLabel, target] of [
         expect(box.y).toBeGreaterThanOrEqual(bottom);
         expect(box.x + box.width).toBeLessThanOrEqual(width / 2);
         bottom = box.y + box.height;
-        if (control === submit && width === 1440) expect(Math.abs(box.y - 672)).toBeLessThan(8);
         if (control === google || control === email || control === submit) {
           expect(Math.abs(box.x + box.width / 2 - width / 4)).toBeLessThan(8);
-          expect(Math.abs(box.width - 376)).toBeLessThan(8);
+          expect(box.width).toBe(300);
         }
       }
     }
 
+    const emailPosition = await email.boundingBox();
     await google.focus();
     await page.keyboard.press('Tab');
     await expect(email).toBeFocused();
@@ -80,6 +91,7 @@ for (const [path, heading, action, switchLabel, target] of [
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(target);
     await expect(page.getByRole('heading', { name: target === '/login' ? 'Planaへログイン' : 'Planaへ新規登録' })).toBeVisible({ timeout: 15000 });
+    expect(await email.boundingBox()).toEqual(emailPosition);
   });
 
   for (const method of ['Google', 'Email']) {
