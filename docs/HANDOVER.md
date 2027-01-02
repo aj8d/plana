@@ -6,6 +6,7 @@
 - `assistantNano.ts` は日本語の Prompt API を使う。予定案には最大12件の候補と希望、報告には現在のタスク名とメモと報告本文を送る。Gemini Nano の出力から許可したフィールドのみを取り出し、時間には本文の根拠を求める。モデルから直接書き込まない。
 - `timePlan.ts` は日内の分数で `groups` の最初の配置と `timing` から時刻を求める。`fixed` は当日の動かせない時間。日付変更時に両方を外す。`dayProposal.ts` は手動の配置を維持し、未完了の前提を持つ候補を除いて空き時間を探す。順番・時間を直す UI は `day.js` と `timeEditor.js` にある。
 - 「今日を組む」はホームと今日の予定から同じ入力欄を開く。`assistantNano.ts` の `suggestDay` が時間帯と作業を一度に提案し、`dayProposal.ts` の `proposeDay` が時刻の重複と既存の配置を確認する。固定予定は時刻だけをモデルに渡す。希望文から固定予定を自動作成しない。
+- `/prototype/ai-day/evaluate` は個人データに触れず、`src/tabs/dayCheck/cases.ts` の7例を各1回または3回実行する。通常の `unassignedCandidates`、`suggestDay`、`proposeDay`、`schedule` を使い、評価条件はモデルに送らない。検証ページだけが形式チェック前の原文を受け取る。集計の分母はエラーを含む全試行。ダウンロード後、各試行はセッション準備を含め60秒で打ち切る。回答の表示、キャンセル、保存は `tests/day-check.spec.ts` で検証。単体HTMLのビルドは `scripts/day-check/` にあり、チーム用デモの模擬モデルは使わない。
 - `boardPlan.js` は確定まで複製したデータを `day.js` に渡す。確定・取り消しでは通常の保存時と同じ競合チェックを通す。当日限りの時間帯に切り替える前の枠を `dayTemplate` に保持し、日付変更で戻す。朝の自動提案には既存の枠を使う。単体の操作例は `Plana-Day.html`。
 - `assistant.js` はモデル実行、確認、予定の反映と取り消しを担当する。予定案は複製上で計算し、確定時はボード側の参照を維持して日内の配置情報を更新する。報告本文を先に保存し、取り消しでは消さない。タブ移動・日付変更時は未解決の応答を破棄する。`home.js` は報告、完了、作業切替と振り返りを扱う。
 - `bun run test:e2e tests/ai-*.spec.ts tests/task-time-editor.spec.ts` で確認。Chrome のモデルはテストで模擬する。実機確認では同じ「あと30分」と「30分かかった」で予定への反映が分かれるか、提案された一手が既に完了した作業を繰り返さないかを比較する。単体HTMLは README 参照。
