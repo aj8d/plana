@@ -27,7 +27,7 @@
 [data-skeleton="day"] { width: min(91%, 838px); }
 .sk-day { display: grid; grid-template-columns: 1.09fr 1fr; gap: min(10vw,112px); align-items: start; }
 .sk-day .sk-window:first-child { margin-top: 30px; }
-[data-skeleton="home"], [data-skeleton="workspace"] { width: min(90%,480px); }
+[data-skeleton="home"] { width: min(90%,480px); }
 .sk-work { display: grid; gap: 18px; }
 .sk-work i:nth-child(2) { height: 22px; width: 59%; }
 .sk-work i:nth-child(4) { height: 32px; width: 112px; margin: 8px 0 18px; border-radius: 8px; }

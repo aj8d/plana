@@ -1,7 +1,10 @@
 import { showStartup } from './tabs/startup';
 
 // Old bookmarks open the current planner without changing local data.
-const retired = ['/prototype/journey', '/experiments', '/prototype/goal-workspace', '/interaction', '/plan-map', '/notebook'];
+const retired = [
+  '/prototype/journey', '/prototype/focus-home', '/prototype/ai-roadmap-setup',
+  '/experiments', '/prototype/goal-workspace', '/interaction', '/plan-map', '/notebook',
+];
 if (retired.includes(location.pathname.replace(/\/$/, ''))) {
   history.replaceState(history.state, '', '/' + location.search + location.hash);
 }

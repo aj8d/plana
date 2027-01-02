@@ -1,6 +1,5 @@
 // Replaces only the model adapter in the offline setup bundle.
 export class NanoReplyError extends Error {}
-export class NanoStartError extends Error {}
 export const nanoAvailability = async () => 'unavailable';
 export const NanoSetup = () => null;
 // The offline example has no actual computation. Give reviewers a chance
@@ -20,8 +19,6 @@ export async function suggestPrevious({ goal, steps }: { goal: string; steps: st
   signal.throwIfAborted();
   return choices;
 }
-// Only used by the separate legacy focus prototype.
-export const planRoadmap = () => { throw new Error('Unavailable in this demo'); };
 export const suggestStep = () => example({
   action: '入力欄と送信ボタンをつなぐ',
   target: '送信ボタンを押したときに、入力したメールアドレスを取得できる。',

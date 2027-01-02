@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { latestReview } from './handoff';
 import { getPlan } from './daily';
-import { acceptProposal, registerGoal, startToday, type FirstDay } from './journey';
+import { registerGoal, startToday, type FirstDay } from './journey';
 import { empty, focus, record, sample } from './workspace';
 
 const today = '2026-12-31';
@@ -9,16 +9,6 @@ const initial: FirstDay = {
   goal: '卒業制作', purpose: '一日空いても再開できる', steps: ['設計', '実装', '発表'], current: 1,
   action: 'メモを表示する', target: '開き直して読める', period: 'evening', closeEarlier: false,
 };
-
-test('時系列のどの順に提案を採用しても、元の区間にだけ入る', () => {
-  const map = { goal: initial.goal, current: '実装', steps: initial.steps, reviewFailed: false,
-    proposals: [{ title: 'テスト', gap: 1, reason: '動作の確認' }, { title: '提出', gap: 0, reason: '納品' }] };
-  for (const first of [0, 1]) {
-    const added = acceptProposal(map, first);
-    expect(acceptProposal(added, added.proposals[0].gap).steps).toEqual(['設計', '実装', 'テスト', '発表', '提出']);
-    expect(map.steps).toEqual(['設計', '実装', '発表']);
-  }
-});
 
 test('別の目標を登録しても既存の予定、現在地、報告と過去の作業を保つ', () => {
   const before = sample(today, new Date(today + 'T10:00:00'));

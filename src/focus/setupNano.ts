@@ -1,17 +1,6 @@
 import { createNano, NanoReplyError } from '../roadmap/nano';
-import { checkProposals } from '../roadmap/review';
-import type { Context, Proposal } from '../roadmap/types';
+import type { Context } from '../roadmap/types';
 import { createSession } from './reportNano';
-
-export type RoadmapDraft = {
-  goal: string;
-  steps: string[];
-  current: string | null;
-  proposals: Proposal[];
-  reviewFailed: boolean;
-};
-
-const key = (text: string) => text.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
 
 export class NanoStartError extends Error {}
 
@@ -28,41 +17,6 @@ export async function suggestPrevious({ goal, steps }: Context, signal: AbortSig
   const model = await beginRoadmap(signal);
   try {
     return await model.suggest({ goal, steps }, signal);
-  } finally {
-    model.destroy();
-  }
-}
-
-export async function planRoadmap(input: string, signal: AbortSignal): Promise<RoadmapDraft> {
-  const model = await beginRoadmap(signal);
-  try {
-    const turn = await model.turn({ goal: '', steps: [] }, input, signal);
-    // The roadmap API returns goal-first steps. Keep the model's wording even
-    // when it paraphrased the input. The user reviews the draft before saving.
-    const labels = new Map<string, string>();
-    const goal = turn.goal;
-    const include = (title: string) => {
-      const id = key(title);
-      if (id !== key(goal) && !labels.has(id)) labels.set(id, title);
-      return labels.get(id);
-    };
-    for (const step of turn.steps.reverse()) include(step);
-    const current = turn.current ? include(turn.current) ?? null : null;
-    const steps = [...labels.values()];
-    const draft: RoadmapDraft = { goal, steps, current, proposals: [], reviewFailed: false };
-    if (current) {
-      // Proposal gap numbers stay relative to the goal even though the home
-      // stores tasks in chronological order. Never publish a partial response.
-      const context = { goal, current, steps: [...steps].reverse() };
-      try {
-        const suggestions = await model.review(context, signal);
-        draft.proposals = checkProposals(context, suggestions);
-      } catch {
-        draft.reviewFailed = true;
-      }
-    }
-    signal.throwIfAborted();
-    return draft;
   } finally {
     model.destroy();
   }

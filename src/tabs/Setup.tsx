@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { Plan } from '../roadmap/plan';
 import { JourneySetup } from '../focus/JourneySetup';
 import { NanoSetup } from '../focus/NanoSetup';
 import { useLocalClock } from '../focus/storage';
@@ -9,7 +8,7 @@ import { SetupLoading } from './SetupLoading';
 import './layout.css';
 import './setup.css';
 
-export default function Setup({ initialPlan }: { initialPlan?: Plan }) {
+export default function Setup() {
   const { today, time } = useLocalClock();
   const [offerCopy, setOfferCopy] = useState(() => {
     try { return !planner?.data && localStorage.getItem(previousKey) !== null; }
@@ -52,7 +51,7 @@ export default function Setup({ initialPlan }: { initialPlan?: Plan }) {
   </main>;
   return <NanoSetup checking={<SetupLoading/>}>
     <JourneySetup goals={goals} today={today} time={time} warning={warning} slots={data.groups}
-      initialPlan={initialPlan} cancel={goals.length ? board : undefined}
+      cancel={goals.length ? board : undefined}
       start={(input, slot) => {
         try {
           const next = addRoadmap(data, today, input, slot);

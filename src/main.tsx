@@ -2,44 +2,25 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './styles.css';
 import { SetupLoading } from './tabs/SetupLoading';
-import type { Plan } from './roadmap/plan';
 
-const RoadmapSetup = React.lazy(() => import('./roadmap/RoadmapSetup'));
 const DayCheck = React.lazy(() => import('./tabs/dayCheck/DayCheck'));
 const NanoCheck = React.lazy(() => import('./roadmap/NanoCheck'));
-const FocusHome = React.lazy(() => import('./focus/FocusHome'));
-
 const Setup = React.lazy(() => import('./tabs/Setup'));
-// A previously accepted roadmap skips the AI reading step.
-function RoadmapEntry() {
-  const [plan, setPlan] = React.useState<Plan>();
-  if (plan) return <Setup initialPlan={plan}/>;
-  return <RoadmapSetup onContinue={draft => {
-    history.replaceState(null, '', '/?setup');
-    setPlan(draft);
-  }}/>;
-}
 
 const route = window.location.pathname.replace(/\/$/, '');
-function PreviousHome() {
-  return <FocusHome journey={new URLSearchParams(location.search).has('personal')}/>;
-}
-
-const Workspace = route === '/prototype/focus-home' ? PreviousHome
-  : route === '/prototype/ai-roadmap-setup' ? RoadmapEntry
-  : route === '/prototype/ai-day/evaluate' ? DayCheck
+const Workspace = route === '/prototype/ai-day/evaluate' ? DayCheck
   : route === '/prototype/ai-roadmap-setup/evaluate' ? NanoCheck
   : Setup;
 
 function WorkspaceLoading() {
   if (Workspace === Setup) return <SetupLoading/>;
-  const rows = Workspace === DayCheck ? 7 : Workspace === NanoCheck ? 5 : 0;
-  return <div className="sk-start" role="status" aria-label={rows ? '測定画面を読み込み中' : '画面を読み込み中'}>
-    <div data-skeleton={rows ? 'check' : 'workspace'} aria-hidden="true">
+  const rows = Workspace === DayCheck ? 7 : 5;
+  return <div className="sk-start" role="status" aria-label="測定画面を読み込み中">
+    <div data-skeleton="check" aria-hidden="true">
       <div className="sk-work"><i/><i/><i/><i/><i/></div>
-      {rows > 0 && <div className="sk-window sk-rows">
+      <div className="sk-window sk-rows">
         {Array.from({ length: rows }, (_, i) => <i key={i}/>)}
-      </div>}
+      </div>
     </div>
   </div>;
 }

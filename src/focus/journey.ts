@@ -1,7 +1,6 @@
 import { addPlacements, getPlan, newId, savePlan, setTarget, type Period } from './daily';
 import { focus } from './workspace';
 import type { Goal, Task, Workspace } from './types';
-import type { RoadmapDraft } from './setupNano';
 
 export const sameTitle = (a: string, b: string) => {
   const key = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s。]+/g, '');
@@ -12,17 +11,6 @@ export type FirstDay = {
   goal: string; purpose: string; steps: string[]; current: number;
   action: string; target: string; period: Period; closeEarlier: boolean;
 };
-
-// An accepted suggestion splits one gap. Only gaps before it in time move
-// one position farther from the goal. Unaccepted proposals are never tasks.
-export function acceptProposal(draft: RoadmapDraft, gap: number): RoadmapDraft {
-  const item = draft.proposals.find(p => p.gap === gap);
-  if (!item) return draft;
-  const steps = [...draft.steps];
-  steps.splice(steps.length - gap, 0, item.title);
-  return { ...draft, steps, proposals: draft.proposals.filter(p => p !== item)
-    .map(p => p.gap > gap ? { ...p, gap: p.gap + 1 } : p) };
-}
 
 export function startToday(data: Workspace, day: string, taskId: string, target: string, period: Period) {
   const task = data.tasks.find(t => t.id === taskId && !t.doneOn);

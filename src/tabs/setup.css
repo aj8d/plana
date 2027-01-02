@@ -1,4 +1,3 @@
-/* The planner and the older focus home share JourneySetup, with separate styles. */
 .js-setup, .fk-setup {
   --ink: #252d39;
   --sub: #657183;
@@ -97,9 +96,8 @@
   box-shadow: 0 0 0 2px #4f6d9f0e;
 }
 .js-setup textarea { resize: vertical; }
-.js-setup textarea.js-story { padding: 11px 13px; min-height: 126px; line-height: 1.85; }
 .js-setup :is(input,textarea)::placeholder { color: #758094; }
-.js-setup :is(summary,input):focus-visible { outline-color: var(--main); }
+.js-setup input:focus-visible { outline-color: var(--main); }
 .js-actions { margin: 11px 2px 2px; font-size: 12px; color: var(--sub); }
 .js-actions > button:last-child { margin-left: auto; }
 .js-main .fk-action, .fk-sheet .fk-action {
@@ -117,18 +115,7 @@
 .js-main .js-field { display: block; font-size: 12px; font-weight: 550; margin-top: 13px; }
 .js-field :is(input,textarea) { margin-top: 6px; }
 .js-field small, .js-split small { color: var(--sub); font-size: 11px; font-weight: 400; margin-left: 7px; }
-.js-original, .js-done { font-size: 12px; color: var(--sub); margin: 2px 5px; }
-.js-original summary { width: fit-content; cursor: pointer; }
-.js-original p {
-  white-space: pre-wrap;
-  margin: 6px 0 0;
-  padding-left: 10px;
-  border-left: 2px solid #d5deeb;
-  max-height: 7em;
-  overflow: auto;
-  scrollbar-width: thin;
-}
-.js-done { margin-top: 12px; cursor: pointer; }
+.js-done { font-size: 12px; color: var(--sub); margin: 12px 5px 2px; cursor: pointer; }
 .js-done input, .js-periods input, .js-step input[type=radio] {
   margin: 0;
   width: 14px;
@@ -204,7 +191,7 @@
 .js-insert span { position: absolute; left: 27px; white-space: nowrap; font-size: 11px; }
 .js-insert:enabled:is(:hover,:focus-visible) { background: #e7edf7; }
 .js-step:last-child .js-insert { bottom: -19px; }
-.js-suggestion { margin: 6px 5px 6px 31px; padding: 2px 9px; border-left: 2px solid #b2c4dc; font-size: 12px; }
+.js-suggestion { margin: 10px 6px 0; padding: 2px 9px; border-left: 2px solid #b2c4dc; font-size: 12px; }
 .js-suggestion p { margin: 2px 0; display: flex; gap: 5px; }
 .js-suggestion p svg { margin-top: 3px; }
 .js-suggestion button { display: inline-flex; vertical-align: middle; }
@@ -213,7 +200,6 @@
 .js-context > span { color: var(--sub); }
 .js-main .js-purpose { margin-left: 30px; }
 .js-split { flex-wrap: wrap; row-gap: 1px; margin-top: 4px; }
-.js-main .js-suggestion { margin: 10px 6px 0; }
 .js-periods { margin: 12px 0 0; border: none; padding: 0; font-size: 12px; flex-wrap: wrap; }
 .js-periods legend { float: left; margin-right: 8px; }
 .js-periods label { padding: 5px 8px; cursor: pointer; gap: 6px; border-radius: 6px; }
