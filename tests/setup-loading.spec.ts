@@ -1,6 +1,44 @@
 import { expect, test } from '@playwright/test';
 import { addRoadmap, blankPlanner, personalKey } from '../src/tabs/personal';
 
+for (const [path, label] of [
+  ['/prototype/ai-day/evaluate?mode=intent', '希望の読み取りを測定'],
+  ['/prototype/ai-day/evaluate', '今日の予定を測定'],
+  ['/prototype/ai-roadmap-setup/evaluate', 'Gemini Nano の測定'],
+  ['/notebook', '日別メモ本文'],
+] as const) {
+  test('全画面の再読み込み中は文字を出さずに枠だけを表示する ' + path, async ({ page }) => {
+    const notebook = path === '/notebook';
+    const ready = page.getByRole(notebook ? 'textbox' : 'heading', { name: label, exact: true });
+    await page.goto(path);
+    await expect(ready).toBeVisible({ timeout: 15000 });
+
+    // Hold the route module on the second visit, in both Vite and the built app.
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const routeModule = /\/(?:DayCheck|NanoCheck|NotebookHome)(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
+    await page.route(routeModule, async route => {
+      await pending;
+      await route.continue();
+    });
+    await page.reload({ waitUntil: 'commit' });
+    const status = page.getByRole('status');
+    try {
+      await expect(status).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('#root')).toHaveText('');
+      await expect(status).toHaveAccessibleName(/読み込み中/);
+      const skeleton = status.locator('[data-skeleton]');
+      await expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+      await expect(skeleton.locator('i').first()).toBeVisible();
+      await expect(skeleton.locator('button, input, a[href], [tabindex="0"]')).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(ready).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-skeleton]')).toHaveCount(0);
+  });
+}
+
 test('初回の準備、候補の中止と再試行、細分化の待機中だけスケルトンを表示する', async ({ page }) => {
   test.setTimeout(60000);
   const input = 'つくり始める';
