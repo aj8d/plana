@@ -113,12 +113,10 @@ function activeFor(task, focus) {
 }
 function materialize(pi) {
   const focus = homeFocus();
-  const list = [],
-    idx = new Map();
+  const list = [];
   function visit(rec, parent, depth, lane) {
     const n = { ...rec, active: activeFor(rec, focus), rec, parent, children: [], depth, lane, events: [] };
     list.push(n);
-    idx.set(n.key, n);
     n.children = childrenOf(rec).map((c, i) => visit(c, n, depth + 1, depth ? lane : i + 1));
     n.state = n.done ? 'done' : n.active || n.children.some((c) => c.state !== 'idle') ? 'active' : 'idle';
     n.next = n.children.find((c) => c.state === 'active') || n.children.find((c) => !c.done);
@@ -127,7 +125,6 @@ function materialize(pi) {
   const root = visit(rootTask(pi), null, 0, 0),
     lanes = [root, ...root.children];
   for (const n of list) {
-    n.after = idx.get(n.before[0]);
     if (n.depth === 1 && projects[pi].ordered) {
       n.toward = lanes[n.lane + 1] || root;
       n.previous = lanes[n.lane - 1]?.depth ? lanes[n.lane - 1] : null;
