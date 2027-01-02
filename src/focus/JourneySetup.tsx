@@ -5,8 +5,7 @@ import {
 } from 'lucide-react';
 import { BackwardSetup } from './BackwardSetup';
 import { dayLabel } from './dates';
-import { periodAt, periodLabel } from './daily';
-import { sameTitle, type FirstDay } from './journey';
+import { periodAt, periodLabel, sameTitle, type FirstDay } from './journey';
 import { NanoReplyError, nanoAvailability } from '../roadmap/nano';
 import { NanoSetup } from './NanoSetup';
 import { suggestStep } from './setupNano';

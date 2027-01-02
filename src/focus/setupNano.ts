@@ -1,6 +1,6 @@
 import { createNano, NanoReplyError } from '../roadmap/nano';
 import type { Context } from '../roadmap/types';
-import { createSession } from './reportNano';
+import { createSession } from './nanoSession';
 
 export class NanoStartError extends Error {}
 

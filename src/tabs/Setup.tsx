@@ -1,12 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { JourneySetup } from '../focus/JourneySetup';
 import { NanoSetup } from '../focus/NanoSetup';
-import { useLocalClock } from '../focus/storage';
+import { localDay } from '../focus/dates';
 import { addRoadmap, blankPlanner, changeDay, openPlanner, previousKey } from './personal';
 import { planner } from './session';
 import { SetupLoading } from './SetupLoading';
 import './layout.css';
 import './setup.css';
+
+function useLocalClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    const refresh = () => {
+      const current = new Date();
+      setNow(current);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, 60000 - current.getTime() % 60000);
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return { today: localDay(now), time: now.toTimeString().slice(0, 5) };
+}
 
 export default function Setup() {
   const { today, time } = useLocalClock();

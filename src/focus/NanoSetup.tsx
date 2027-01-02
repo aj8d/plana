@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { nanoAvailability } from '../roadmap/nano';
-import { prepareNano } from './reportNano';
+import { prepareNano } from './nanoSession';
 
 type State = Awaited<ReturnType<typeof nanoAvailability>> | 'checking' | 'preparing' | 'failed';
 

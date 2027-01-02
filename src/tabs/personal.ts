@@ -1,5 +1,4 @@
-import { registerGoal, sameTitle, type FirstDay } from '../focus/journey';
-import { empty } from '../focus/workspace';
+import { sameTitle, type FirstDay } from '../focus/journey';
 import { validDay } from '../focus/dates';
 
 export const previousKey = 'plana.tabs.personal.1';
@@ -106,41 +105,47 @@ export function changeDay(data: Personal, day: string) {
 
 export const periodIds = { morning: 'am', afternoon: 'pm', evening: 'night' };
 
-// Reuse JourneySetup's registration rules for separate actions, current step and
-// explicit completions. The board owns the result; there is no second live copy.
+// Write steps in chronological order. A distinct first action is the current
+// step's child and must not become the next step's prerequisite.
 export function addRoadmap(previous: Personal, day: string, input: FirstDay, slotId = periodIds[input.period]) {
   const goals = previous.tasks.filter(t => t.id === 'root');
-  if (goals.some(g => sameTitle(g.title, input.goal))) throw new Error('同じ目標がすでにあります。');
-  const plan = registerGoal(empty, day, input);
-  const [goal] = plan.goals;
-  if (!goal || !plan.currentId) throw new Error('目標と今日の作業を確認してください。');
+  const goal = input.goal.trim();
+  const action = input.action.trim();
+  if (goals.some(g => sameTitle(g.title, goal))) throw new Error('同じ目標がすでにあります。');
+  if (!goal || !action) throw new Error('目標と今日の作業を確認してください。');
 
   const data = structuredClone(previous);
   changeDay(data, day);
   const pi = goals.length;
-  const root = taskRecord(data, draftTask(data, goal.title, undefined, day));
-  Object.assign(root, { key: 'g' + pi + '-root', id: 'root', pi, day: false, memo: goal.purpose || '' });
+  const root = taskRecord(data, draftTask(data, goal, undefined, day));
+  Object.assign(root, { key: 'g' + pi + '-root', id: 'root', pi, day: false, memo: input.purpose.trim() });
   data.tasks.push(root);
 
-  const added = new Map<string, Task>();
-  let prior: Task | undefined;
-  for (const task of plan.tasks) {
-    const parent = task.parentId ? added.get(task.parentId) : root;
-    const next = taskRecord(data, draftTask(data, task.title, parent, day));
-    next.active = next.day = task.id === plan.currentId;
-    next.done = !!task.doneOn;
-    if (task.doneOn) next.doneOn = task.doneOn;
-    if (parent === root) {
-      if (prior) next.before = [prior.key];
-      prior = next;
+  function add(title: string, parent: Task, active: boolean) {
+    const task = taskRecord(data, draftTask(data, title, parent, day));
+    task.active = task.day = active;
+    if (active) {
+      task.memo = input.target.trim();
+      data.groups.find(g => g.id === slotId)?.ids.push(task.key);
     }
-    if (next.active) {
-      next.memo = input.target.trim();
-      data.groups.find(g => g.id === slotId)?.ids.push(next.key);
-    }
-    added.set(task.id, next);
-    data.tasks.push(next);
+    data.tasks.push(task);
+    return task;
   }
+
+  const { steps, current, closeEarlier } = input;
+  let prior: Task | undefined;
+  if (steps[current] === undefined) prior = add(action, root, true);
+  steps.forEach((label, i) => {
+    const selected = i === current;
+    const step = add(label.trim(), root, selected && sameTitle(label, action));
+    if (prior) step.before = [prior.key];
+    if (closeEarlier && i < current) {
+      step.done = true;
+      step.doneOn = day;
+    }
+    if (selected && !step.active) add(action, step, true);
+    prior = step;
+  });
   return data;
 }
 

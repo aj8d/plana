@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { CalendarClock, Check, Copy, Play, Square } from 'lucide-react';
 import { nanoAvailability } from '../../roadmap/nano';
-import { prepareNano } from '../../focus/reportNano';
+import { prepareNano } from '../../focus/nanoSession';
 import { cases } from './cases';
 import './check.css';
 

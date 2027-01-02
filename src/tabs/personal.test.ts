@@ -65,6 +65,27 @@ test('同じ工程名を繰り返さず、同意した場合だけ現在地よ�
   expect(() => addRoadmap(plan, day, input)).toThrow('同じ目標');
 });
 
+test('同日に目標を追加しても、既存の作業報告と時間割を引き継ぎ、工程は新しい目標内でつなぐ', () => {
+  const first = addRoadmap(blankPlanner(day), day, input);
+  const action = first.tasks.find(t => t.active)!;
+  action.reports = [{ day, time: '13:30', title: action.title, text: '入力を確認した' }];
+  first.timing = { [action.key]: { start: 780, minutes: 30 } };
+  first.fixed = [{ id: 'f1', title: '打ち合わせ', start: 900, end: 960 }];
+  const original = structuredClone(first);
+  const next = addRoadmap(first, day, { ...input, goal: '発表', steps: ['資料作成', '練習'], action: '練習' });
+  expect(first).toEqual(original);
+  const storage = memory();
+  openPlanner(storage).save(next);
+  const saved = openPlanner(storage).data!;
+  expect(saved.tasks.slice(0, first.tasks.length)).toEqual(first.tasks);
+  expect(saved.timing).toEqual(first.timing);
+  expect(saved.fixed).toEqual(first.fixed);
+  const [goal, draft, rehearsal] = saved.tasks.slice(first.tasks.length);
+  expect(draft).toMatchObject({ parent: goal.key, before: [] });
+  expect(rehearsal).toMatchObject({ parent: goal.key, before: [draft.key], active: true });
+  expect(saved.groups[1].ids).toEqual([action.key, rehearsal.key]);
+});
+
 test('翌日の追加は前の予定とカスタム時間帯を保持し、工程なしでも最初の作業を作る', () => {
   const first = addRoadmap(blankPlanner(day), day, input);
   first.groups[0].name = '授業前';

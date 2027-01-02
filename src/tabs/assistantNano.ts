@@ -1,4 +1,4 @@
-import { createSession } from '../focus/reportNano';
+import { createSession } from '../focus/nanoSession';
 import { nanoAvailability, NanoReplyError } from '../roadmap/nano';
 import type { Personal } from './personal';
 import type { DayProposal } from './dayProposal';

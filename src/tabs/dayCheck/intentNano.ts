@@ -1,4 +1,4 @@
-import { createSession } from '../../focus/reportNano';
+import { createSession } from '../../focus/nanoSession';
 import { unassignedCandidates } from '../dayProposal';
 import { clock } from '../timePlan';
 import type { Sample } from './cases';
