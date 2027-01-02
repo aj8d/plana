@@ -22,6 +22,9 @@ function block({ name, start, end }: DayProposal['slots'][number]): Block {
 
 function assess(sample: Sample, slots: Block[], rows: Row[], occupied: Block[]) {
   const issues = sample.check(slots, rows);
+  if (rows.some(r => sample.forbidden?.includes(r.key))) {
+    issues.push({ tag: '禁止', message: '明示的に除外された作業が入っています。' });
+  }
   const reserved = [...occupied, ...(sample.data.fixed ?? []).map(f => ({ ...f, name: f.title }))];
   for (const [i, slot] of slots.entries()) {
     if (slot.start < sample.now) issues.push({ tag: '時間外', message: '「' + slot.name + '」の開始が現在時刻より前です。' });

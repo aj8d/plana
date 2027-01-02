@@ -15,7 +15,7 @@ const wishes: Record<string, Partial<Intent> & { ordered?: boolean }> = {
 };
 
 export function expected(sample: Sample) {
-  const fields = wishes[sample.name];
+  const fields = sample.wish ?? wishes[sample.name];
   if (!fields) throw new Error('判定条件がありません。');
   return {
     start: '', end: '', tasks: [] as string[], priority: '', minutes: 0, breakMinutes: 0, rest: false,
@@ -106,8 +106,7 @@ export function grade(sample: Sample, raw: string): Pick<IntentReading, 'fields'
   return { fields, intent: reply as Intent };
 }
 
-export async function measureIntent(index: number, round: number, signal: AbortSignal): Promise<IntentReading> {
-  const sample = cases[index];
+export async function measureIntent(index: number, round: number, signal: AbortSignal, sample = cases[index]): Promise<IntentReading> {
   const timeout = AbortSignal.timeout(60000);
   const start = performance.now();
   try {

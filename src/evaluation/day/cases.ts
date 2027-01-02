@@ -1,18 +1,21 @@
 import { blankPlanner, draftTask, taskRecord, type Personal } from '../../tabs/personal';
 import { clock } from '../../tabs/timePlan';
+import type { Intent } from './intentPlan';
 
 type Slot = { name: string; start: number; end: number };
 type Row = { key: string; start: number; minutes: number };
 // Tags are safe to copy. The full messages stay on the local page.
-export type Issue = { tag: '時間外' | '不足' | '分数' | '余分' | '順序' | '休憩' | '休養' | '重複' | '未配置' | '既存変更'; message: string };
+export type Issue = { tag: '時間外' | '不足' | '分数' | '余分' | '順序' | '休憩' | '休養' | '重複' | '未配置' | '既存変更' | '禁止'; message: string };
 export type Sample = {
   name: string; note: string; data: Personal; now: number; expected: string;
+  wish?: Partial<Intent> & { ordered?: boolean };
+  forbidden?: string[];
   check: (slots: Slot[], rows: Row[]) => Issue[];
 };
 
-const at = (hour: number, minute = 0) => hour * 60 + minute;
+export const at = (hour: number, minute = 0) => hour * 60 + minute;
 
-function planner(...titles: string[]) {
+export function planner(...titles: string[]) {
   const data = blankPlanner('2027-01-05');
   for (const title of titles) {
     data.tasks.push(taskRecord(data, draftTask(data, title, undefined, data.journal.day)));
@@ -22,7 +25,7 @@ function planner(...titles: string[]) {
 
 // Only score constraints stated in the note. Names, grouping and estimates
 // stay open unless the person explicitly asks for a particular arrangement.
-function during(data: Personal, start: number, end: number, keys: string[],
+export function during(data: Personal, start: number, end: number, keys: string[],
   options: { minutes?: number; ordered?: boolean; breakMinutes?: number } = {}): Sample['check'] {
   const title = (key: string) => data.tasks.find(t => t.key === key)?.title ?? key;
   return (slots, rows) => {
