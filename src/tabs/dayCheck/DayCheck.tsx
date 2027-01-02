@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { CalendarClock, ChevronDown, Download, Play, Square } from 'lucide-react';
-import { nanoAvailability } from '../../roadmap/nano';
-import { prepareNano } from '../../focus/reportNano';
+import { useState } from 'react';
+import { ChevronDown, Download } from 'lucide-react';
+import { CheckSession } from './CheckSession';
+import { IntentCheck } from './IntentCheck';
 import { clock } from '../timePlan';
 import { cases } from './cases';
 import { context, describe, matched, measure, methodology, ratings, report, scores, seconds, type Reading } from './measure';
-import './check.css';
 
 function save(readings: Reading[]) {
   const link = document.createElement('a');
@@ -52,84 +51,14 @@ function Comparison({ reading, rate }: { reading: Reading; rate: (rating: Readin
   </section>;
 }
 
-export default function DayCheck() {
-  const [availability, setAvailability] = useState<Awaited<ReturnType<typeof nanoAvailability>>>();
-  const [readings, setReadings] = useState<Reading[]>([]);
-  const [rounds, setRounds] = useState(1);
-  const [running, setRunning] = useState(false);
-  const [status, setStatus] = useState('');
-  const request = useRef<AbortController | null>(null);
-  const ready = availability === 'available';
-  const unsupported = availability === 'unavailable';
-
-  useEffect(() => {
-    document.title = '今日の予定を測定 | Plana';
-    void nanoAvailability().then(setAvailability);
-    return () => request.current?.abort();
-  }, []);
-
-  function stop() {
-    request.current?.abort();
-    request.current = null;
-    setRunning(false);
-    setStatus('測定を中止しました。');
-    void nanoAvailability().then(setAvailability);
-  }
-
-  async function run() {
-    if (request.current) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    request.current = controller;
-    setRunning(true);
-    setReadings([]);
-    setStatus('Gemini Nano を準備中…');
-    try {
-      if (!ready) {
-        await prepareNano(signal, fraction => setStatus('ダウンロード中　' + Math.round(fraction * 100) + '%'));
-        signal.throwIfAborted();
-        setAvailability('available');
-      }
-      for (let round = 1; round <= rounds; round++) {
-        for (const [i, sample] of cases.entries()) {
-          const n = (round - 1) * cases.length + i + 1;
-          setStatus(n + ' / ' + (rounds * cases.length) + '　' + sample.name + 'を測定中…');
-          const reading = await measure(i, round, signal);
-          signal.throwIfAborted();
-          setReadings(prev => [...prev, reading]);
-        }
-      }
-      setStatus('測定が終わりました。各例を開くと、回答と実際の配置を比べられます。');
-    } catch {
-      if (!signal.aborted) setStatus('測定を続けられませんでした。Chrome の利用状況を確認してください。');
-    } finally {
-      if (request.current === controller) {
-        request.current = null;
-        setRunning(false);
-      }
-    }
-  }
-
-  return <main className="day-check">
-    <div className="dc-content">
-      <header><CalendarClock size={18}/> Plana <span>Gemini Nano</span></header>
-      <h1>今日の予定を測定</h1>
-      <p>「今日を組む」で、時間帯と作業の割り当てを一緒に提案します。架空の7例だけを使います。</p>
-      <div className="dc-actions">
-        <select aria-label="各例の測定回数" disabled={running} value={rounds}
-          onChange={e => setRounds(Number(e.target.value))}>
-          <option value={1}>各1回</option><option value={3}>各3回</option>
-        </select>
-        {running ? <button className="dc-main" onClick={stop}><Square size={13}/>中止する</button>
-          : <button className="dc-main" disabled={!availability || unsupported} onClick={run}>
-            <Play size={14}/>{!availability || unsupported || ready ? '7例を測定' : 'ダウンロードして測定'}
-          </button>}
-        {!!readings.length && <button className="dc-download" onClick={() => save(readings)}><Download size={15}/>結果を保存</button>}
-      </div>
-      <p role="status">{status || (!availability ? '利用状況を確認中…'
-        : unsupported ? '日本語の Gemini Nano を利用できません。対応する Chrome で localhost の測定ページを開いてください。'
-        : ready ? 'この端末の Gemini Nano を使います。登録中の予定には触れません。'
-        : '測定を始めると Chrome がモデルをダウンロードします。')}</p>
+export default function DayCheck({ initialIntent = false }: { initialIntent?: boolean }) {
+  const mode = new URLSearchParams(location.search).get('mode');
+  if (mode === 'intent' || (!mode && initialIntent)) return <IntentCheck/>;
+  return <CheckSession title="今日の予定を測定" measure={measure}
+    description="「今日を組む」で、時間帯と作業の割り当てを一緒に提案します。架空の7例だけを使います。"
+    done="各例を開くと、回答と実際の配置を比べられます。"
+    action={rows => <button className="dc-download" onClick={() => save(rows)}><Download size={15}/>結果を保存</button>}>
+    {(readings, setReadings) => <>
       {!!readings.length && <section className="dc-scores" aria-label="集計">
         {scores(readings).map(([name, value]) => <div key={name}>{name}<strong>{value}</strong></div>)}
       </section>}
@@ -164,6 +93,6 @@ export default function DayCheck() {
         <p>{methodology}</p>
         <p>所要時間の妥当性や最初の一手の質は、各例の「自分なら」で任意に評価できます。測定結果は再読み込みで消えます。</p>
       </footer>
-    </div>
-  </main>;
+    </>}
+  </CheckSession>;
 }
