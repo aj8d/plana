@@ -73,8 +73,8 @@ function makeTask(title, parent, plannedOn) {
   stash();
   return t;
 }
-function todoDayRows() {
-  return data.tasks
+function todoDayRows(board = data) {
+  return board.tasks
     .filter((t) => t.day)
     .map((t) => {
       const last = taskReports(t)[0];

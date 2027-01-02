@@ -203,3 +203,35 @@
  #day-fixed:has(span:not(:empty)){color:var(--main)}
  .assigned{gap:4px}
 }
+
+/* Keep the board and its connectors usable while reviewing today's draft. */
+#compose-day,#undo-board{
+ width:auto;padding:0 7px;gap:5px;white-space:nowrap;font-size:11.5px;color:var(--main)
+}
+#compose-day:hover,#compose-day[aria-expanded=true]{background:#eef3fa}
+#undo-board:not([hidden])+#compose-day,#compose-day:not([hidden])+#slot-add{margin-left:0}
+#day-conditions,#board-review{
+ flex:none;display:flex;align-items:center;gap:4px;margin:0 0 6px;
+ background:#f3f6fb;border-radius:8px;padding:5px
+}
+#day-conditions input{
+ flex:1;min-width:0;background:none;border:0;color:var(--ink);
+ font:inherit;font-size:12px;padding:6px 4px;border-radius:5px;caret-color:var(--main)
+}
+#day-conditions input::placeholder{color:#7c8796}
+#day-conditions input:focus-visible{outline:1px solid #d5dfed;background:#fff}
+:is(#day-conditions,#board-review) button{justify-content:center;padding:0 7px;height:27px;font-size:11.5px;white-space:nowrap}
+#board-review span{margin:0 auto 0 5px;font-size:12px;color:var(--main);font-weight:550}
+#board-plan-message{font-size:11.5px;line-height:1.55;margin:2px 6px 9px;color:#955347;overflow-wrap:anywhere}
+#day-conditions[aria-busy=true] input{opacity:.65}
+#day-conditions[aria-busy=true]:before{
+ content:"";width:12px;height:12px;border:2px solid #d5dfed;border-top-color:var(--main);border-radius:50%;margin-left:4px
+}
+@media(prefers-reduced-motion:no-preference){
+ #day-conditions[aria-busy=true]:before{animation:board-wait .8s linear infinite}
+ @keyframes board-wait{to{transform:rotate(1turn)}}
+ #board-review,#day-conditions{animation:float-note .18s ease-out}
+}
+.board-preview .source-edit,.board-preview .add-work{display:none}
+.board-preview .source-line:hover .source-text small{visibility:visible}
+.board-preview #day-fixed{cursor:default;background:none}

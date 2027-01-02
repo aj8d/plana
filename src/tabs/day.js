@@ -1,8 +1,9 @@
 import { reportBadge, reportLabel } from './reportCount.js';
 import { $, all, items } from './layout.js';
 import { dateValue, localToday } from './dates.js';
-import { changeDay, data, entry, stash, todoAddPersonal, todoDayRows } from './tasks.js';
+import { changeDay, data as saved, entry, stash, todoAddPersonal, todoDayRows } from './tasks.js';
 import { openEditor } from './editor.js';
+import { boardPlan } from './boardPlan.js';
 import { liftAssignment } from './dayOrder.js';
 import { clock, schedule } from './timePlan.ts';
 import { editFixed, editTime } from './timeEditor.js';
@@ -34,7 +35,10 @@ function todoOpenDay(key, button) {
   const work = Object.create(null);
   let memos = [];
   const skies = ['rise', 'blue', 'moon', 'dusk', 'leaf'];
-  const { groups, journal } = data;
+  // The same board can edit either a private proposal or the actual day's plan.
+  const { journal } = saved;
+  let data = saved, groups = data.groups;
+  const planner = boardPlan(showBoard);
   const fixed = document.createElement('button');
   fixed.id = 'day-fixed';
   fixed.setAttribute('aria-label', '固定予定');
@@ -80,7 +84,10 @@ function todoOpenDay(key, button) {
         delete data.timing[key].start;
       }
     }
-    if (stash()) return true;
+    if (data !== saved || stash()) {
+      planner.changed();
+      return true;
+    }
     groups.splice(0, groups.length, ...previous.map(([g, saved]) => Object.assign(g, saved)));
     data.timing = timing;
     journal.entries[journal.day] = entries;
@@ -113,13 +120,12 @@ function todoOpenDay(key, button) {
   }
   function checkDay() {
     const date = localToday();
-    if (!changeDay(data, date)) return false;
-    drop(null, true);
-    picked = null;
-    for (const g of groups) paint(g);
+    if (!changeDay(saved, date)) return false;
+    dialog.close();
+    planner.leave();
     stash();
     displayDay();
-    syncTasks();
+    showBoard(saved);
     window.dispatchEvent(new Event('day-changed'));
     return true;
   }
@@ -327,8 +333,28 @@ function todoOpenDay(key, button) {
     drawNote();
     aim(picked);
   }
+  function showBoard(plan) {
+    drop(null, true);
+    picked = peek = null;
+    data = plan;
+    groups = data.groups;
+    const preview = data !== saved;
+    day.classList.toggle('board-preview', preview);
+    fixed.disabled = $('.add-work').disabled = preview;
+    track.replaceChildren();
+    emptySlot();
+    syncTasks();
+    if (!preview || reduced.matches) return;
+    Array.from(track.children).forEach((el, i) =>
+      anim(el, [{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], 230, 'ease-out', i * 60));
+    Array.from(wires.children).forEach((wire, i) => {
+      const len = wire.getTotalLength() + 1;
+      anim(wire, [{ strokeDashoffset: len, strokeDasharray: len }, { strokeDashoffset: 0, strokeDasharray: len }],
+        330, 'ease-out', 80 + i * 45);
+    });
+  }
   function syncTasks() {
-    const rows = todoDayRows().filter((r) => !r.done && !r.trashed);
+    const rows = todoDayRows(data).filter((r) => !r.done && !r.trashed);
     const active = new Set(rows.map((r) => r.key));
     const memoId = memos[page]?.id;
     memos = rows.filter((r) => r.note).map((r) => ({ id: r.key, note: r.note, date: r.reportDay }));
@@ -385,9 +411,9 @@ function todoOpenDay(key, button) {
     edit.title = 'タスクを編集 (F2)';
     edit.setAttribute('aria-haspopup', 'dialog');
     edit.innerHTML = '@Pencil[14]@';
-    edit.onclick = () => todoOpenDay(id, edit);
+    edit.onclick = () => { if (data === saved) todoOpenDay(id, edit); };
     b.onkeydown = (e) => {
-      if (e.key === 'F2') {
+      if (e.key === 'F2' && data === saved) {
         e.preventDefault();
         todoOpenDay(id, b);
       }
@@ -491,7 +517,10 @@ function todoOpenDay(key, button) {
     for (const b of list.querySelectorAll('button')) {
       const id = b.closest('.assigned').dataset.task;
       if (b.matches('.assigned-time')) {
-        b.onclick = () => editTime(id, b);
+        b.onclick = () => editTime(id, b, data, () => {
+          planner.changed();
+          refreshTimes();
+        });
         continue;
       }
       b.onclick = () => {
@@ -668,6 +697,7 @@ function todoOpenDay(key, button) {
         memoButton.focus();
         return;
       }
+      if (!drag && !picked) return planner.escape();
       peek = null;
       const back = picked?.task
         ? src(picked.task)
@@ -764,7 +794,7 @@ function todoOpenDay(key, button) {
     editor(
       '時間帯',
       content,
-      g ? '保存' : '追加',
+      data !== saved ? '案に反映' : g ? '保存' : '追加',
       (form) => {
         const { label, start, end } = form.elements;
         const name = label.value.trim();
@@ -931,12 +961,16 @@ function todoOpenDay(key, button) {
     );
   }
   waitForMidnight();
-  window.addEventListener('todo-updated', syncTasks);
+  window.addEventListener('todo-updated', () => {
+    planner.changed();
+    syncTasks();
+  });
   items.forEach((b, i) =>
     b.addEventListener('click', () => {
       day.hidden = i !== 1;
       if (i === 0 || i === 1) checkDay();
       if (day.hidden) {
+        planner.leave();
         setMemo(false);
         drop(null, true);
         aim(null);

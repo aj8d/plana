@@ -8,7 +8,7 @@ import { candidates, propose } from './dayProposal.ts';
 import { editFixed, editTime } from './day.js';
 import { localToday } from './dates.js';
 import { rebuildTree } from './graph.js';
-import { $ } from './layout.js';
+import { $, items as tabs } from './layout.js';
 
 const action = (id, label, kind = '') =>
   '<button type="button" data-assist="' + id + '" class="' + kind + '">' + label + '</button>';
@@ -348,8 +348,9 @@ export function createAssistant(show, fail) {
       case 'fixed': return editFixed(target);
       case 'review': return show('planning');
       case 'plan':
-        if (review?.morning && !job) return show('planning');
-        return plan();
+        tabs[1].click();
+        $('#compose-day').click();
+        return;
       case 'close': return reset();
       case 'list': clear(); return show('list', '[aria-pressed=true]');
       case 'stop':

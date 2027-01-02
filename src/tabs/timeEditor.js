@@ -22,7 +22,7 @@ function error(message, field) {
   field?.focus();
 }
 
-function editor(trigger, title, content, read) {
+function editor(trigger, title, content, read, previewSave) {
   dialog.innerHTML = `<form novalidate>
     <div class="time-heading">
       <span class="window-mark">@Clock3[15]@</span><h2 id="time-heading">${html(title)}</h2>
@@ -30,7 +30,7 @@ function editor(trigger, title, content, read) {
     </div>
     <div class="window-content time-controls">${content}</div>
     <p role="alert" class="time-error"></p>
-    <div class="time-footer"><span class="time-preview"></span><button type="submit" class="time-save">保存</button></div>
+    <div class="time-footer"><span class="time-preview"></span><button type="submit" class="time-save">${previewSave ? '案に反映' : '保存'}</button></div>
   </form>`;
   const day = data.journal.day;
   find('.time-close').onclick = () => dialog.close();
@@ -40,6 +40,11 @@ function editor(trigger, title, content, read) {
     if (day !== data.journal.day || day !== localToday()) return error('日付が変わりました。開き直してください。');
     const change = read();
     if (!change) return;
+    if (previewSave) {
+      previewSave(change);
+      dialog.close();
+      return;
+    }
     const previous = { timing: data.timing, fixed: data.fixed };
     const entries = data.journal.entries[day];
     Object.assign(data, change);
@@ -78,10 +83,10 @@ function minute(input, end = false) {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
-export function editTime(key, trigger) {
-  const row = schedule(data).find(item => item.task.key === key);
+export function editTime(key, trigger, board = data, refresh) {
+  const row = schedule(board).find(item => item.task.key === key);
   if (!row || dialog.open) return;
-  const saved = data.timing?.[key];
+  const saved = board.timing?.[key];
   editor(trigger, row.task.title, `
     <div class="timing-row">
       <label>開始希望<input id="time-start" placeholder="自動" maxlength="5" inputmode="numeric" autocomplete="off"></label>
@@ -91,6 +96,9 @@ export function editTime(key, trigger) {
     if (start.value.trim() && minute(start) === null) return error('開始希望は 09:30 のように入力してください。', start);
     if (!minutes.validity.valid) return error('所要時間は1〜1440分の整数で入力してください。', minutes);
     return { timing: values() };
+  }, board === data ? null : change => {
+    board.timing = change.timing;
+    refresh();
   });
   const start = find('#time-start');
   const minutes = find('#time-minutes');
@@ -101,14 +109,14 @@ export function editTime(key, trigger) {
     const next = { ...saved, minutes: minutes.valueAsNumber };
     if (start.value.trim()) next.start = minute(start);
     else delete next.start;
-    return { ...data.timing, [key]: next };
+    return { ...board.timing, [key]: next };
   }
   function preview() {
     clear.hidden = !start.value;
     const line = find('.time-preview');
     line.textContent = '';
     if (!minutes.validity.valid || (start.value.trim() && minute(start) === null)) return;
-    const item = schedule({ ...data, timing: values() }).find(item => item.task.key === key);
+    const item = schedule({ ...board, timing: values() }).find(item => item.task.key === key);
     if (!item) return;
     line.textContent = item.start !== null
       ? item.slot.name + '　' + clock(item.start) + ' – ' + clock(item.start + item.minutes)

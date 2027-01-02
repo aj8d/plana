@@ -40,8 +40,23 @@ document.getElementById('root').innerHTML = `
    <section class="slot-window window-frame" aria-labelledby="slot-title">
     <div class="board-title">
      <span class="window-mark">@Clock3[16]@</span><h2 id="slot-title">時間帯</h2>
+     <button id="undo-board" hidden>@Undo2[14]@予定を戻す</button>
+     <button id="compose-day" title="時間帯と予定を組む" aria-expanded="false" aria-controls="day-conditions">@ListStart[14]@今日を組む</button>
      <button id="slot-add" aria-label="時間帯を追加">@Plus[16]@</button>
     </div>
+    <form id="day-conditions" hidden>
+     <input aria-label="今日の都合" placeholder="10時から、夜は休みたい" maxlength="500" autocomplete="off">
+     <button type="submit" class="primary-btn">提案する</button>
+     <button type="button" id="stop-board" hidden>中止</button>
+     <button type="button" id="cancel-board" aria-label="閉じる" title="閉じる">@X[14]@</button>
+    </form>
+    <div id="board-review" hidden>
+     <span>今日の案</span>
+     <button id="revise-board" title="組み直す" aria-label="組み直す">@RotateCcw[14]@</button>
+     <button id="discard-board">取り消す</button>
+     <button id="accept-board" class="primary-btn">この案を使う</button>
+    </div>
+    <p id="board-plan-message" role="status" hidden></p>
     <div class="slot-scroll"><div class="periods window-content" role="group" aria-labelledby="slot-title"></div></div>
    </section>
   </div>
