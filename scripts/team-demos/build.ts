@@ -31,9 +31,6 @@ function demoOnly(): Plugin {
       if (importer?.includes('/src/tabs/') && /^\.\/session(\.ts)?$/.test(id)) return resolve(here, 'session.ts');
     },
     transform(code, id) {
-      if (id.endsWith('/src/focus/JourneySetup.tsx')) {
-        return substitute(code, "if (!initialPlan) return '';", "if (!initialPlan) return example;");
-      }
       if (id.endsWith('/src/tabs/graph.js')) {
         return substitute(code, "location.assign('/?setup')", "window.demo.open('setup', window.demo.data)");
       }
