@@ -58,7 +58,7 @@ test('確認時だけ今のデータを削除し、再読み込み後も空の�
   await requestReset(page);
   expect(await saved(page)).toBe(before);
   await confirm(page).click();
-  const goal = page.getByRole('textbox', { name: '目標と今の状況', exact: true });
+  const goal = page.getByRole('textbox', { name: '目標', exact: true });
   await expect(goal).toBeVisible();
   await expect(page).toHaveURL('/');
   expect(await saved(page)).toBeNull();

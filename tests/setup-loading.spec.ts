@@ -56,6 +56,7 @@ test('初回の準備、工程の中止と再試行、細分化の待機中だ�
   await page.goto('/');
   await loading('setup');
   await release('model-ready');
+  await button('メモから取り込む').click();
   await field('目標と今の状況').fill(input);
   await expect(skeletons).toHaveCount(0);
 

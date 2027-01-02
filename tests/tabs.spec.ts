@@ -55,6 +55,7 @@ test('卒制を登録し、今日の予定・ノード・カレンダーから�
 
   const field = (name: string) => page.getByRole('textbox', { name, exact: true });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('メモから取り込む').click();
   await field('目標と今の状況').fill(input);
   await button('ロードマップを作る').click();
   await field('目標名').fill(goal);
@@ -159,43 +160,35 @@ test('日本語のモデルが使えないときはサンプルを作成せず�
 });
 
 test('時間帯名を変えた後もノードから別の目標を登録し、前の予定と一緒に使える', async ({ page }) => {
-  await page.addInitScript(() => {
-    const session = {
-      destroy() {},
-      async clone() { return session; },
-      async prompt(raw: string, { responseConstraint }: { responseConstraint: { required: string[] } }) {
-        if (responseConstraint.required.includes('proposals')) return JSON.stringify({ proposals: [] });
-        const goal = raw.includes('発表会') ? '発表会を開く' : '卒制を提出する';
-        const current = goal === '発表会を開く' ? '会場を予約する' : '実装する';
-        return JSON.stringify({ goal, steps: [current], current });
-      },
-    };
-    Object.defineProperty(window, 'LanguageModel', { value: {
-      availability: async () => 'available', create: async () => session,
-    } });
-  });
+  await page.addInitScript(() => Object.defineProperty(window, 'LanguageModel', {
+    value: { availability: async () => 'available' },
+  }));
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const field = (name: string) => page.getByRole('textbox', { name, exact: true });
-  async function register(text: string, group: string) {
-    await field('目標と今の状況').fill(text);
-    await button('ロードマップを作る').click();
+  async function register(goal: string, step: string, group: string) {
+    await field('目標').fill(goal);
+    await button('次へ').click();
+    await field('その前に必要なこと').fill(step);
+    await button('追加').click();
+    await button('ここから始める').click();
     await button('今日の作業を決める').click();
+    await expect(field('今日の作業')).toHaveValue(step);
     await page.getByRole('radio', { name: group }).check();
     await button('この予定で始める').click();
     await expect(button('ノード')).toBeVisible();
     await button('今日の予定').click();
   }
   await page.goto('/');
-  await expect(field('目標と今の状況')).toBeEmpty();
+  await expect(field('目標')).toHaveValue('');
   await expect(button('卒制の例を使う')).toHaveCount(0);
-  await register('卒制を提出する。今は実装するところ。', '午前');
+  await register('卒制を提出する', '実装する', '午前');
   await button('午前を編集').click();
   await field('時間帯の名前').fill('授業前');
   await button('保存').click();
   await button('ノード').click();
   await button('卒制を提出する').click();
   await page.getByRole('option', { name: '目標を追加' }).click();
-  await register('発表会を開く。今は会場を予約するところ。', '授業前');
+  await register('発表会を開く', '会場を予約する', '授業前');
   const group = page.getByRole('region', { name: '授業前' });
   await expect(group).toContainText('実装する');
   await expect(group).toContainText('会場を予約する');

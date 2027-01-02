@@ -31,6 +31,7 @@ test('原文にある設計書を登録前に差し込み、現在地と工程�
   const field = (name: string) => page.getByRole('textbox', { name, exact: true });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.goto('/');
+  await button('メモから取り込む').click();
   await field('目標と今の状況').fill(input);
   await button('ロードマップを作る').click();
   await expect(field('工程1')).toHaveValue('コーディング');

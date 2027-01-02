@@ -228,6 +228,7 @@ test('起動時の失敗と読み取れない回答を区別し、入力や生�
     } });
   });
   await page.goto('/prototype/journey');
+  await button(page, 'メモから取り込む').click();
   await field(page, '目標と今の状況').fill(input);
   const alert = page.getByRole('alert');
   await button(page, 'ロードマップを作る').click();
@@ -246,7 +247,7 @@ test('以前のブックマークからも同じ入口を開き、検索条件�
   });
   await page.goto('/prototype/journey/?from=bookmark#setup');
   await expect(page).toHaveURL('/?from=bookmark#setup');
-  await expect(field(page, '目標と今の状況')).toBeVisible();
+  await expect(field(page, '目標')).toBeVisible();
 });
 
 test('以前のセットアップで確定した工程と現在地も、再入力せずに今日の予定とノードへ渡せる', async ({ page }) => {
