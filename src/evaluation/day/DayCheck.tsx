@@ -5,6 +5,7 @@ import { HybridCheck } from './HybridCheck';
 import { IntentCheck } from './IntentCheck';
 import { clock } from '../../tabs/timePlan';
 import { cases } from './cases';
+import { holdout } from './holdout';
 import { context, describe, matched, measure, methodology, ratings, report, scores, seconds, type Reading } from './measure';
 
 function save(readings: Reading[]) {
@@ -53,8 +54,12 @@ function Comparison({ reading, rate }: { reading: Reading; rate: (rating: Readin
 }
 
 export default function DayCheck({ initialMode = 'plan' }: { initialMode?: string }) {
-  const mode = new URLSearchParams(location.search).get('mode') || initialMode;
-  if (mode === 'hybrid') return <HybridCheck/>;
+  const query = new URLSearchParams(location.search);
+  const mode = query.get('mode') || initialMode;
+  if (mode === 'hybrid' || mode === 'holdout') {
+    const set = query.get('set') ?? (mode === 'holdout' ? '20' : '7');
+    return <HybridCheck samples={set === '20' ? holdout : cases}/>;
+  }
   if (mode === 'intent') return <IntentCheck/>;
   return <CheckSession title="今日の予定を測定" measure={measure}
     description="「今日を組む」で、時間帯と作業の割り当てを一緒に提案します。架空の7例だけを使います。"

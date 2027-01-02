@@ -11,7 +11,7 @@ const bundle = await Bun.build({
   target: 'browser', format: 'iife', minify: true,
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
-    'process.env.PLANA_DAY_MODE': JSON.stringify(mode),
+    'process.env.PLANA_DAY_MODE': JSON.stringify(mode === 'hybrid' && process.argv.includes('--holdout') ? 'holdout' : mode),
   },
 });
 if (!bundle.success) throw new AggregateError(bundle.logs, '測定ページを作成できませんでした。');

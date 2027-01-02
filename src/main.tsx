@@ -14,7 +14,9 @@ const Workspace = route === '/prototype/ai-day/evaluate' ? DayCheck
 
 function WorkspaceLoading() {
   if (Workspace === Setup) return <SetupLoading/>;
-  const rows = Workspace === DayCheck ? 7 : 5;
+  const query = new URLSearchParams(location.search);
+  const dayRows = query.get('mode') === 'hybrid' && query.get('set') === '20' ? 20 : 7;
+  const rows = Workspace === DayCheck ? dayRows : 5;
   return <div className="sk-start" role="status" aria-label="測定画面を読み込み中">
     <div data-skeleton="check" aria-hidden="true">
       <div className="sk-work"><i/><i/><i/><i/><i/></div>

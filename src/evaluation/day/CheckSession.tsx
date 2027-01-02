@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode, type Dispatch, type SetSta
 import { CalendarClock, Check, Copy, Play, Square } from 'lucide-react';
 import { nanoAvailability } from '../../roadmap/nano';
 import { prepareNano } from '../../focus/nanoSession';
-import { cases } from './cases';
+import { cases, type Sample } from './cases';
 import './check.css';
 
 type Props<T> = {
   mode?: 'intent' | 'plan' | 'hybrid';
+  samples?: Sample[];
   title: string;
   description: string;
   done: string;
@@ -15,7 +16,7 @@ type Props<T> = {
   children(readings: T[], setReadings: Dispatch<SetStateAction<T[]>>, running: boolean): ReactNode;
 };
 
-export function CheckSession<T>({ mode = 'plan', title, description, done, measure, action, children }: Props<T>) {
+export function CheckSession<T>({ mode = 'plan', samples = cases, title, description, done, measure, action, children }: Props<T>) {
   const [availability, setAvailability] = useState<Awaited<ReturnType<typeof nanoAvailability>>>();
   const [readings, setReadings] = useState<T[]>([]);
   const [rounds, setRounds] = useState(1);
@@ -54,9 +55,9 @@ export function CheckSession<T>({ mode = 'plan', title, description, done, measu
         setAvailability('available');
       }
       for (let round = 1; round <= rounds; round++) {
-        for (const [i, sample] of cases.entries()) {
-          const n = (round - 1) * cases.length + i + 1;
-          setStatus(n + ' / ' + (rounds * cases.length) + '　' + sample.name + 'を測定中…');
+        for (const [i, sample] of samples.entries()) {
+          const n = (round - 1) * samples.length + i + 1;
+          setStatus(n + ' / ' + (rounds * samples.length) + '　' + sample.name + 'を測定中…');
           const reading = await measure(i, round, signal);
           signal.throwIfAborted();
           setReadings(prev => [...prev, reading]);
@@ -79,19 +80,24 @@ export function CheckSession<T>({ mode = 'plan', title, description, done, measu
         <nav aria-label="測定の種類">
           <a href="?mode=intent" aria-current={mode === 'intent' ? 'page' : undefined}>希望の読み取り</a>
           <a href="?mode=plan" aria-current={mode === 'plan' ? 'page' : undefined}>Nanoで組む</a>
-          <a href="?mode=hybrid" aria-current={mode === 'hybrid' ? 'page' : undefined}>Planaで組む</a>
+          <a href={mode === 'hybrid' ? '?mode=hybrid&set=' + samples.length : '?mode=hybrid'}
+            aria-current={mode === 'hybrid' ? 'page' : undefined}>Planaで組む</a>
         </nav>
       </header>
       <h1>{title}</h1>
       <p>{description}</p>
       <div className="dc-actions">
+        {mode === 'hybrid' && <select aria-label="測定する例" disabled={running} value={samples.length}
+          onChange={e => { location.search = '?mode=hybrid&set=' + e.target.value; }}>
+          <option value={20}>新規20例</option><option value={7}>従来7例</option>
+        </select>}
         <select aria-label="各例の測定回数" disabled={running} value={rounds}
           onChange={e => setRounds(Number(e.target.value))}>
           <option value={1}>各1回</option><option value={3}>各3回</option>
         </select>
         {running ? <button className="dc-main" onClick={stop}><Square size={13}/>中止する</button>
           : <button className="dc-main" disabled={!availability || unsupported} onClick={run}>
-            <Play size={14}/>{!availability || unsupported || ready ? '7例を測定' : 'ダウンロードして測定'}
+            <Play size={14}/>{!availability || unsupported || ready ? samples.length + '例を測定' : 'ダウンロードして測定'}
           </button>}
         {!!readings.length && action?.(readings)}
       </div>

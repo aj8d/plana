@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { clock } from '../../tabs/timePlan';
-import { cases, type Sample } from './cases';
+import type { Sample } from './cases';
 import { CheckSession, CopyResults } from './CheckSession';
 import { hybridBrief, hybridScores, measureHybrid, planned, ratio, type HybridReading } from './hybrid';
 import { differences, exact } from './intent';
@@ -9,7 +9,7 @@ import { context, interval, seconds } from './measure';
 
 function Trial({ sample, reading }: { sample: Sample; reading: HybridReading }) {
   const [show, setShow] = useState(false);
-  const { error, intent, raw, plana, rejection, deferred } = reading;
+  const { error, intent, raw, plana, rejection, deferred, corrections } = reading;
   const title = (key: string) => sample.data.tasks.find(t => t.key === key)?.title ?? key;
   const errorText = error === '取得' ? '取得失敗' : error === '時間切れ' ? '時間切れ' : '形式エラー';
   return <section className="dc-trial">
@@ -37,6 +37,7 @@ function Trial({ sample, reading }: { sample: Sample; reading: HybridReading }) 
           {error ? '未実施' : rejection ? '作成失敗' : planned(reading) ? '一致' : '条件外'}
         </span></h3>
         {error && <p>希望を取得できなかったため、予定を組んでいません。</p>}
+        {!!corrections?.length && <p className="dc-step">希望文から補正　{corrections.join('・')}（補正前は{reading.beforeHints ? '一致' : '不一致'}）</p>}
         {rejection && <p className="dc-problem">{rejection}</p>}
         {plana && <>
           {!plana.rows.length && <p>新しい予定なし</p>}
@@ -52,19 +53,20 @@ function Trial({ sample, reading }: { sample: Sample; reading: HybridReading }) 
   </section>;
 }
 
-export function HybridCheck() {
-  return <CheckSession mode="hybrid" title="Planaで組んだ予定を測定" measure={measureHybrid}
-    description="同じ7例で、Nanoが希望を読み取り、Planaが空き時間に作業を入れます。"
+export function HybridCheck({ samples }: { samples: Sample[] }) {
+  return <CheckSession mode="hybrid" title="Planaで組んだ予定を測定" samples={samples}
+    measure={(index, round, signal) => measureHybrid(index, round, signal, samples)}
+    description="Nanoが希望を読み取り、Planaが空き時間に作業を入れます。"
     done="各例を開くと、読み取った希望と実際の予定を比べられます。">
     {(rows, _, running) => <>
       {!!rows.length && <>
         <section className="dc-scores" aria-label="集計">
           {hybridScores(rows).map(([name, value]) => <div key={name}>{name}<strong>{value}</strong></div>)}
         </section>
-        {!running && <CopyResults text={hybridBrief(rows)}/>}
+        {!running && <CopyResults text={hybridBrief(rows, samples)}/>}
       </>}
       <section className="dc-list" aria-label="測定例">
-        {cases.map((sample, index) => {
+        {samples.map((sample, index) => {
           const runs = rows.filter(r => r.index === index);
           return <details key={sample.name}>
             <summary>
@@ -78,15 +80,15 @@ export function HybridCheck() {
             </summary>
             <div className="dc-detail">
               <p className="dc-note"><time>{clock(sample.now)}</time>{sample.note}</p>
-              <dl>{context(sample).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+              <dl>{context(sample).map(([name, value], i) => <div key={i}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
               {runs.map(r => <Trial key={r.round} sample={sample} reading={r}/>)}
             </div>
           </details>;
         })}
       </section>
       <footer>
-        <p>希望は読み取った全項目、予定は実際の配置で判定します。エラーも分母に含みます。</p>
-        <p>最優先の作業を先頭に置き、残りは回答順に入れます。分数の指定がなければ各30分、終日休養なら追加はありません。</p>
+        <p>希望はNanoの回答、予定はPlanaの配置を別々に採点します。エラーも分母に含みます。</p>
+        <p>Planaは希望文から順序や最優先の作業を特定できたときだけ補正します。分数の指定がなければ各30分、終日休養なら追加はありません。</p>
       </footer>
     </>}
   </CheckSession>;

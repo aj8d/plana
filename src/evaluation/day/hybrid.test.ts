@@ -30,17 +30,20 @@ test('同じ7例をボードに配置し、手動の枠と休憩を避ける。�
   expect(cases.map(c => c.data)).toEqual(inputs);
 });
 
-test('読取と実際の予定を別々に判定し、読み違えた順序を正解で補わない', () => {
+test('順序の読み違いは希望の不一致として残し、予定にだけ希望文の指示を適用する', () => {
   const reversed = run(3, { tasks: ['u1', 'u2', 'u3'] });
   const priority = run(5, { priority: '' });
   const rest = run(6, { start: '09:00', end: '21:00' });
   const shortBreak = run(4, { breakMinutes: 10 });
   const rows = [reversed, priority, rest, shortBreak];
   expect(rows.map(exact)).toEqual([false, false, false, false]);
-  expect(rows.map(planned)).toEqual([false, true, true, false]);
-  expect(reversed.plana?.rows.map(t => t.key)).toEqual(['u1', 'u2', 'u3']);
+  expect(rows.map(planned)).toEqual([true, true, true, false]);
+  expect(reversed.beforeHints).toBe(false);
+  expect(reversed.corrections).toEqual(['順序']);
+  expect(reversed.intent?.tasks).toEqual(['u1', 'u2', 'u3']);
+  expect(reversed.plana?.rows.map(t => t.key)).toEqual(['u3', 'u2', 'u1']);
   expect(rest.plana?.rows).toEqual([]);
-  expect(hybridBrief(rows)).toContain('4 希望0/1(順序) 予定0/1(順序)');
+  expect(hybridBrief(rows)).toContain('4 希望0/1(順序) 予定1/1');
   expect(hybridBrief(rows)).toContain('5 希望0/1(休憩) 予定0/1(休憩)');
 });
 
@@ -76,7 +79,7 @@ test('取得・形式・未知ID・重複の失敗が空の成功にならず、
     evaluateIntent({ index: 6, round: 1, fields: {}, ms: 1, error: '時間切れ' }),
     evaluateIntent({ index: 6, round: 2, fields: {}, ms: 1, error: '形式' }),
     run(6, { tasks: ['無関係な出力'] }), run(6, { tasks: ['u1','u1'] }),
-    run(5, { priority: 'u3' }), run(2, { tasks: ['u1'] }),
+    run(0, { priority: 'u3' }), run(2, { tasks: ['u1'] }),
     run(0, { start: '16:00', end: '13:00' }),
   ];
   expect(failed.some(planned)).toBe(false);
@@ -90,4 +93,32 @@ test('取得・形式・未知ID・重複の失敗が空の成功にならず、
   expect(text.split('\n')).toHaveLength(8);
   expect(text.length).toBeLessThan(500);
   expect(text).not.toMatch(/無関係|ログイン|02:45/);
+});
+
+test('最優先のIDが選択外でも、本文が明確なら予定だけを直す。採点結果を補正には使わない', () => {
+  const corrected = run(5, { priority: 'u3' });
+  expect(corrected.intent?.priority).toBe('u3');
+  expect(exact(corrected)).toBe(false);
+  expect(corrected.beforeHints).toBe(false);
+  expect(corrected.corrections).toEqual(['最優先']);
+  expect(corrected.plana?.rows.map(r => r.key)).toEqual(['u2']);
+  expect(planned(corrected)).toBe(true);
+  const other = evaluateIntent(corrected, { ...cases[5], note: '短時間だけ作業したい。' });
+  expect(other.rejection).toContain('最優先');
+  expect(planned(other)).toBe(false);
+});
+
+test('補正で悪化しても正解で選び直さず、集計に残す', () => {
+  const sample = cases[3];
+  const wrongOrder = ['u1', 'u2', 'u3'];
+  const { ordered, ...answer } = expected(sample);
+  const raw = JSON.stringify({ ...answer, tasks: wrongOrder });
+  const reading = { index: 3, round: 1, ms: 1, raw, ...grade(sample, raw) };
+  const result = evaluateIntent(reading, {
+    ...sample, check: (_, rows) => rows[0]?.key === 'u1' ? [] : [{ tag: '順序', message: '判定を意図的に反転' }],
+  });
+  expect(result.beforeHints).toBe(true);
+  expect(planned(result)).toBe(false);
+  expect(result.plana?.rows.map(row => row.key)).toEqual(['u3', 'u2', 'u1']);
+  expect(hybridBrief([result])).toContain('改善0 悪化1');
 });
