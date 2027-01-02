@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { addRoadmap, blankPlanner, personalKey } from '../src/tabs/personal';
 
 for (const [path, label] of [
+  ['/prototype/ai-day/evaluate?mode=hybrid', 'Planaで組んだ予定を測定'],
   ['/prototype/ai-day/evaluate?mode=intent', '希望の読み取りを測定'],
   ['/prototype/ai-day/evaluate', '今日の予定を測定'],
   ['/prototype/ai-roadmap-setup/evaluate', 'Gemini Nano の測定'],

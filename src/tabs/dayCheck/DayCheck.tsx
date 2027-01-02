@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import { CheckSession } from './CheckSession';
+import { HybridCheck } from './HybridCheck';
 import { IntentCheck } from './IntentCheck';
 import { clock } from '../timePlan';
 import { cases } from './cases';
@@ -51,9 +52,10 @@ function Comparison({ reading, rate }: { reading: Reading; rate: (rating: Readin
   </section>;
 }
 
-export default function DayCheck({ initialIntent = false }: { initialIntent?: boolean }) {
-  const mode = new URLSearchParams(location.search).get('mode');
-  if (mode === 'intent' || (!mode && initialIntent)) return <IntentCheck/>;
+export default function DayCheck({ initialMode = 'plan' }: { initialMode?: string }) {
+  const mode = new URLSearchParams(location.search).get('mode') || initialMode;
+  if (mode === 'hybrid') return <HybridCheck/>;
+  if (mode === 'intent') return <IntentCheck/>;
   return <CheckSession title="今日の予定を測定" measure={measure}
     description="「今日を組む」で、時間帯と作業の割り当てを一緒に提案します。架空の7例だけを使います。"
     done="各例を開くと、回答と実際の配置を比べられます。"

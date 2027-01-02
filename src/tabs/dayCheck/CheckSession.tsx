@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
-import { CalendarClock, Play, Square } from 'lucide-react';
+import { CalendarClock, Check, Copy, Play, Square } from 'lucide-react';
 import { nanoAvailability } from '../../roadmap/nano';
 import { prepareNano } from '../../focus/reportNano';
 import { cases } from './cases';
 import './check.css';
 
 type Props<T> = {
-  intent?: boolean;
+  mode?: 'intent' | 'plan' | 'hybrid';
   title: string;
   description: string;
   done: string;
@@ -15,7 +15,7 @@ type Props<T> = {
   children(readings: T[], setReadings: Dispatch<SetStateAction<T[]>>, running: boolean): ReactNode;
 };
 
-export function CheckSession<T>({ intent, title, description, done, measure, action, children }: Props<T>) {
+export function CheckSession<T>({ mode = 'plan', title, description, done, measure, action, children }: Props<T>) {
   const [availability, setAvailability] = useState<Awaited<ReturnType<typeof nanoAvailability>>>();
   const [readings, setReadings] = useState<T[]>([]);
   const [rounds, setRounds] = useState(1);
@@ -77,8 +77,9 @@ export function CheckSession<T>({ intent, title, description, done, measure, act
     <div className="dc-content">
       <header><CalendarClock size={18}/> Plana <span>Gemini Nano</span>
         <nav aria-label="測定の種類">
-          <a href="?mode=intent" aria-current={intent ? 'page' : undefined}>希望の読み取り</a>
-          <a href="?mode=plan" aria-current={!intent ? 'page' : undefined}>予定の作成</a>
+          <a href="?mode=intent" aria-current={mode === 'intent' ? 'page' : undefined}>希望の読み取り</a>
+          <a href="?mode=plan" aria-current={mode === 'plan' ? 'page' : undefined}>Nanoで組む</a>
+          <a href="?mode=hybrid" aria-current={mode === 'hybrid' ? 'page' : undefined}>Planaで組む</a>
         </nav>
       </header>
       <h1>{title}</h1>
@@ -101,4 +102,32 @@ export function CheckSession<T>({ intent, title, description, done, measure, act
       {children(readings, setReadings, running)}
     </div>
   </main>;
+}
+
+export function CopyResults({ text }: { text: string }) {
+  const [state, setState] = useState<'ready' | 'copied' | 'manual'>('ready');
+  const area = useRef<HTMLTextAreaElement>(null);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setState('copied');
+    } catch {
+      setState('manual');
+      area.current?.focus();
+      area.current?.select();
+    }
+  }
+
+  return <section className="dc-share">
+    <div>
+      <button onClick={copy} aria-label="結果をコピー">
+        {state === 'copied' ? <Check size={15}/> : <Copy size={15}/>}
+        {state === 'copied' ? 'コピーしました' : '結果をコピー'}
+      </button>
+      <p aria-live="polite">{state === 'manual' ? '選択した結果を Ctrl+C または ⌘C でコピーできます。'
+        : 'チャットに貼り付ける要約です。'}</p>
+    </div>
+    <textarea ref={area} aria-label="貼り付け用の結果" readOnly value={text} rows={text.split('\n').length}
+      onFocus={event => event.target.select()}/>
+  </section>;
 }

@@ -47,6 +47,20 @@ async function mockNano(page: Page, replies: string[], denyCopy = false) {
   return { prompts, copied };
 }
 
+async function expectOnlyIntentReads(page: Page, prompts: string[]) {
+  expect(prompts).toHaveLength(7);
+  for (const [i, raw] of prompts.entries()) {
+    const input = JSON.parse(raw);
+    expect(Object.keys(input).sort()).toEqual(['items', 'note', 'now']);
+    expect(input.note).toBe(cases[i].note);
+    expect(raw).not.toContain(cases[i].expected);
+    expect(raw).not.toMatch(/"expected"|"slots"|"groups"|個人の予定/);
+  }
+  expect(prompts[1]).toContain('メール入力欄と送信ボタン');
+  await expect(page.locator('html')).not.toHaveAttribute('data-read-personal', 'yes');
+  expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toBe('個人の予定');
+}
+
 test('以前の測定ページから同じ7例の希望だけを読み取り、短い結果をコピーできる', async ({ page }) => {
   const { prompts, copied } = await mockNano(page, answers.map(answer => JSON.stringify(answer)));
   await page.goto(route);
@@ -57,20 +71,60 @@ test('以前の測定ページから同じ7例の希望だけを読み取り、�
   expect(prompts).toHaveLength(0);
   await start.press('Enter');
   await expect(page.getByRole('status')).toContainText('測定が終わりました', { timeout: 15000 });
-  expect(prompts).toHaveLength(7);
-  for (const [i, raw] of prompts.entries()) {
-    expect(raw).toContain(cases[i].note);
-    expect(raw).not.toContain(cases[i].expected);
-    expect(raw).not.toMatch(/"expected"|"slots"|"groups"|個人の予定/);
-  }
-  expect(prompts[1]).toContain('メール入力欄と送信ボタン');
-  await expect(page.locator('html')).not.toHaveAttribute('data-read-personal', 'yes');
-  expect(await page.evaluate(key => localStorage.getItem(key), personalKey)).toBe('個人の予定');
+  await expectOnlyIntentReads(page, prompts);
   await page.getByRole('button', { name: '結果をコピー' }).click();
   await expect.poll(() => copied.length).toBe(1);
   expect(copied[0]).toMatch(/^Nano希望.*7\/7/);
   expect(copied[0].length).toBeLessThan(500);
   expect(copied[0]).not.toMatch(/個人の予定|メール入力欄|\{"start"/);
+});
+
+test('希望の測定からPlanaで組む画面へ移り、既存予定を避けた時刻と7例の結果を確認できる', async ({ page }) => {
+  const { prompts, copied } = await mockNano(page, answers.map(answer => JSON.stringify(answer)));
+  await page.goto(route + '?mode=intent');
+  await page.getByRole('link', { name: 'Planaで組む' }).click();
+  await expect(page.getByRole('heading', { name: 'Planaで組んだ予定を測定' })).toBeVisible({ timeout: 15000 });
+  await expect(page).toHaveURL(route + '?mode=hybrid');
+  expect(prompts).toHaveLength(0);
+  await page.getByRole('button', { name: '7例を測定' }).click();
+  await expect(page.getByRole('status')).toContainText('測定が終わりました', { timeout: 15000 });
+  await expectOnlyIntentReads(page, prompts);
+
+  const reserved = page.locator('details').filter({ hasText: '手で入れた予定' });
+  await reserved.locator('summary').click();
+  await expect(reserved).toContainText(/09:00\D+09:45/);
+  await expect(reserved).toContainText(/11:00\D+11:45/);
+  await page.getByRole('button', { name: '結果をコピー' }).click();
+  await expect.poll(() => copied.length).toBe(1);
+  expect(copied[0]).toMatch(/^Nano希望 7\/7 Plana予定 7\/7/);
+  expect(copied[0].split('\n')).toHaveLength(8);
+  expect(copied[0].length).toBeLessThan(500);
+  expect(copied[0]).not.toMatch(/個人の予定|メール入力欄|画面をテストする|\{"start"/);
+});
+
+test('各3回の希望と予定を別々に採点し、誤答や無効な回答も含めた21件を8行にまとめる', async ({ page }) => {
+  const replies = [...answers, ...answers, ...answers].map(answer => JSON.stringify(answer));
+  // Three answers should fail both checks.
+  replies[0] = '{';
+  replies[1] = JSON.stringify({ ...answers[1], tasks: ['unknown-task-987'] });
+  replies[7 + 3] = JSON.stringify({ ...answers[3], tasks: ['u1', 'u2', 'u3'] });
+  // The selected task and the rest day still lead to valid schedules.
+  replies[14 + 5] = JSON.stringify({ ...answers[5], priority: '' });
+  replies[14 + 6] = JSON.stringify({ ...answers[6], start: '09:00', end: '21:00' });
+  const { prompts } = await mockNano(page, replies, true);
+  await page.goto(route + '?mode=hybrid');
+  await page.getByRole('combobox', { name: '各例の測定回数' }).selectOption('3');
+  await page.getByRole('button', { name: '7例を測定' }).click();
+  await expect(page.getByRole('status')).toContainText('測定が終わりました', { timeout: 15000 });
+  expect(prompts).toHaveLength(21);
+  await page.getByRole('button', { name: '結果をコピー' }).click();
+  const summary = page.getByRole('textbox', { name: '貼り付け用の結果' });
+  await expect(summary).toBeFocused();
+  const text = await summary.inputValue();
+  expect(text).toMatch(/^Nano希望 16\/21 Plana予定 18\/21/);
+  expect(text.split('\n')).toHaveLength(8);
+  expect(text.length).toBeLessThan(500);
+  expect(text).not.toMatch(/unknown-task-987|個人の予定|\{"start"/);
 });
 
 test('各3回で形式エラーと希望の読み違いを分母に含め、コピー拒否時にも要約を手で取り出せる', async ({ page }) => {

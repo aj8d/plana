@@ -1,40 +1,11 @@
-import { useRef, useState } from 'react';
-import { Check, ChevronDown, Copy } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { clock } from '../timePlan';
 import { unassignedCandidates } from '../dayProposal';
 import { cases, type Sample } from './cases';
-import { CheckSession } from './CheckSession';
+import { CheckSession, CopyResults } from './CheckSession';
 import { brief, differences, exact, expected, intentScores, measureIntent, type IntentReading } from './intent';
 import { seconds } from './measure';
-
-function CopyResults({ rows }: { rows: IntentReading[] }) {
-  const [state, setState] = useState<'ready' | 'copied' | 'manual'>('ready');
-  const area = useRef<HTMLTextAreaElement>(null);
-  const text = brief(rows);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState('copied');
-    } catch {
-      setState('manual');
-      area.current?.focus();
-      area.current?.select();
-    }
-  }
-
-  return <section className="dc-share">
-    <div>
-      <button onClick={copy} aria-label="結果をコピー">
-        {state === 'copied' ? <Check size={15}/> : <Copy size={15}/>}
-        {state === 'copied' ? 'コピーしました' : '結果をコピー'}
-      </button>
-      <p aria-live="polite">{state === 'manual' ? '選択した結果を Ctrl+C または ⌘C でコピーできます。'
-        : 'チャットに貼り付ける要約です。'}</p>
-    </div>
-    <textarea ref={area} aria-label="貼り付け用の結果" readOnly value={text} rows={text.split('\n').length}
-      onFocus={event => event.target.select()}/>
-  </section>;
-}
 
 function Inputs({ sample }: { sample: Sample }) {
   const candidates = unassignedCandidates(sample.data);
@@ -81,7 +52,7 @@ function Trial({ reading }: { reading: IntentReading }) {
 }
 
 export function IntentCheck() {
-  return <CheckSession intent title="希望の読み取りを測定" measure={measureIntent}
+  return <CheckSession mode="intent" title="希望の読み取りを測定" measure={measureIntent}
     description="前回と同じ7例で、希望の時間や作業を読み取ります。予定の割り当てや補正は行いません。"
     done="各例を開くと、読み違えた箇所を確認できます。">
     {(rows, _, running) => <>
@@ -89,7 +60,7 @@ export function IntentCheck() {
         <section className="dc-scores" aria-label="集計">
           {intentScores(rows).map(([name, value]) => <div key={name}>{name}<strong>{value}</strong></div>)}
         </section>
-        {!running && <CopyResults rows={rows}/>}
+        {!running && <CopyResults text={brief(rows)}/>}
       </>}
       <section className="dc-list" aria-label="測定例">
         {cases.map((sample, index) => {
