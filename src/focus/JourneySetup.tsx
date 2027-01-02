@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import type { Plan } from '../roadmap/plan';
 import { Brand } from './Brand';
+import { BackwardSetup } from './BackwardSetup';
 import { dayLabel } from './dates';
 import { periodAt, periodLabel, periods, type Period } from './daily';
 import { acceptProposal, sameTitle, type FirstDay } from './journey';
@@ -16,6 +17,7 @@ import type { Goal } from './types';
 type Props = {
   goals: Pick<Goal, 'title'>[]; today: string; time: string; initialPlan?: Plan; warning: string;
   cancel?: () => void;
+  initialGoal?: string;
   slots?: { id: string; name: string; start: string; end: string }[];
   start: (plan: FirstDay, slot?: string) => void;
 };
@@ -29,19 +31,15 @@ function fromPlan(plan?: Plan): RoadmapDraft {
 
 // Fast replies never move the input panel. When a result takes longer,
 // reserve its actual place and leave the user's text and cancel button usable.
-function PendingResult({ roadmap }: { roadmap?: boolean }) {
+function PendingResult() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setVisible(true), 150);
     return () => window.clearTimeout(timer);
   }, []);
   if (!visible) return null;
-  if (!roadmap) return <div className="js-suggestion" data-skeleton="suggestion" aria-hidden="true">
+  return <div className="js-suggestion" data-skeleton="suggestion" aria-hidden="true">
     <i/><i/><i/>
-  </div>;
-  return <div className="js-map" data-skeleton="roadmap" aria-hidden="true">
-    <div className="sk-heading"><i/><i/></div>
-    <div className="sk-inset"><i/><i/><i/><i/><i/></div>
   </div>;
 }
 
@@ -122,7 +120,8 @@ function Roadmap({ draft, current, change }: {
   </section>;
 }
 
-export function JourneySetup({ goals, initialPlan, today, time, warning, cancel, slots, start }: Props) {
+export function JourneySetup({ goals, initialPlan, initialGoal, today, time, warning, cancel, slots, start }: Props) {
+  const guided = !!slots;
   const [stage, setStage] = useState(initialPlan ? 1 : 0);
   const [input, setInput] = useState(() => {
     if (!initialPlan) return '';
@@ -156,7 +155,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
 
   useEffect(() => () => request.current?.abort(), []);
   const checkingNano = recovery === 'checking';
-  useEffect(() => { if (stage) heading.current?.focus(); else text.current?.focus(); }, [stage, checkingNano]);
+  useEffect(() => { if (stage) heading.current?.focus(); else text.current?.focus(); }, [stage, checkingNano, guided]);
 
   function go(next: number) {
     setProblem('');
@@ -227,7 +226,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
 
   function submit() {
     if (busy) return;
-    if (!stage && input.trim()) void ask();
+    if (!guided && !stage && input.trim()) void ask();
     if (stage === 1 && !invalid) {
       if (!action) setAction(step);
       go(2);
@@ -247,20 +246,32 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
     <header className="fk-header">
       {!slots && <Brand/>}
       <ol className="js-path" aria-label="セットアップの進み具合">
-        {stages.map((label, i) => <li key={label} aria-current={stage === i ? 'step' : undefined} data-reached={stage >= i}>
+        {(guided ? ['目標から逆算', '現在地の確認', '今日の作業'] : stages).map((label, i) => <li key={label} aria-current={stage === i ? 'step' : undefined} data-reached={stage >= i}>
           <span>{stage > i ? <Check size={14}/> : i + 1}</span>{label}</li>)}
       </ol>
       {cancel && <button className="js-cancel" onClick={cancel}><X size={16}/>登録せずに戻る</button>}
     </header>
     {warning && <p className="fk-error" role="alert">{warning}</p>}
-    <form className="js-body" onSubmit={e => { e.preventDefault(); submit(); }}>
+    {guided && stage === 0 ? <BackwardSetup goals={goals} initialGoal={initialGoal}
+      path={draft.goal || draft.steps.length ? [draft.goal, ...draft.steps.slice().reverse()].map(s => s.trim()) : []}
+      review={({ goal, steps }) => {
+        // The questions go down from the goal. The review and registration
+        // share chronological order, starting with the last answer.
+        const first = steps.at(-1) ?? '';
+        if (step !== first) { setAction(''); setTarget(''); }
+        setDraft({ goal, steps: [...steps].reverse(), current: first || null, proposals: [], reviewFailed: false });
+        setCurrent(first ? 0 : -1);
+        setCloseEarlier(false);
+        setInput('');
+        go(1);
+      }}/> : <form className="js-body" onSubmit={e => { e.preventDefault(); submit(); }}>
       <section className="js-main" key={stage}>
         {stage > 0 && <button type="button" className="js-back" disabled={busy} onClick={() => go(stage - 1)}>
-          <ArrowLeft size={16}/>{stage === 1 ? '入力に戻る' : 'ロードマップに戻る'}
+          <ArrowLeft size={16}/>{stage === 1 ? guided ? '逆算に戻る' : '入力に戻る' : 'ロードマップに戻る'}
         </button>}
         <h1 ref={heading} tabIndex={-1}>
           {slots && <span className="window-mark"><StageIcon size={15}/></span>}
-          {['何をしたいですか？', 'どこから始めますか？', '今日は、どこまで？'][stage]}
+          {guided && stage === 1 ? 'ここから始めますか？' : ['何をしたいですか？', 'どこから始めますか？', '今日は、どこまで？'][stage]}
         </h1>
         {stage === 0 ? <>
           {!slots && <p>やりたいことを、自分の言葉で。<br/>進んでいるところもあれば、一緒に教えてください。</p>}
@@ -280,7 +291,7 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
           </label>
           <label className="js-field">実現したいこと<small>任意</small>
             <textarea rows={2} maxLength={300} aria-label="実現したいこと" value={purpose} onChange={e => setPurpose(e.target.value)}
-              placeholder="何ができるようになったら、うれしいですか？"/>
+              placeholder="どんな状態になれば、目標を達成したと言えますか？"/>
           </label>
           {current > 0 && <label className="js-done"><input type="checkbox" checked={closeEarlier}
             onChange={e => setCloseEarlier(e.target.checked)}/>現在地より下の{current}件を今日付で完了にする</label>}
@@ -342,13 +353,12 @@ export function JourneySetup({ goals, initialPlan, today, time, warning, cancel,
           </>}
         </div>
       </section>
-      {busy && slots && stage === 0 && <PendingResult roadmap/>}
       {stage === 1 && <Roadmap draft={draft} current={current} change={(next, index) => {
         if ((next.steps[index]?.trim() ?? '') !== step) { setAction(''); setTarget(''); }
         if (index !== current || next.steps.slice(0, index).some((s, i) => s !== draft.steps[i])) setCloseEarlier(false);
         setDraft(next);
         setCurrent(index);
       }}/>}
-    </form>
+    </form>}
   </main>;
 }

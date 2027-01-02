@@ -55,7 +55,7 @@
   width: min(100%, 454px);
   align-items: start;
 }
-.js-setup:is([data-stage="1"], :has([data-skeleton="roadmap"])) .js-body {
+.js-setup[data-stage="1"] .js-body {
   width: min(100%, 914px);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
 }
@@ -230,25 +230,98 @@
 .js-actions [role=status] {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.js-map[data-skeleton] .sk-inset {
-  position: relative; padding: 18px 14px 27px 43px; gap: 34px;
-}
-.js-map[data-skeleton] .sk-inset::before {
-  content: ""; position: absolute; top: 23px; bottom: 32px; left: 21px; border-left: 1px dashed #d6dce5;
-}
-.js-map[data-skeleton] .sk-inset i { position: relative; }
-.js-map[data-skeleton] .sk-inset i::before {
-  content: ""; position: absolute; top: -2px; left: -29px; width: 14px; height: 14px;
-  border-radius: 50%; background: inherit; box-shadow: 0 0 0 3px var(--inset-paper);
-}
 .js-suggestion[data-skeleton] { display: grid; gap: 11px; padding-block: 6px; border-color: #d8e0eb; }
 .js-suggestion[data-skeleton] i:last-child { width: 32%; height: 18px; }
 @media (max-width: 810px) {
-  .js-setup:is([data-stage="1"], :has([data-skeleton="roadmap"])) .js-body { grid-template-columns: minmax(0, 1fr); max-width: 454px; }
+  .js-setup[data-stage="1"] .js-body { grid-template-columns: minmax(0, 1fr); max-width: 454px; }
   .fk-header { flex-direction: column; }
   .fk-header .js-cancel { position: static; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .js-main, .js-map { animation: setup-entry .23s ease-out; }
   @keyframes setup-entry { from { opacity: 0; transform: translateY(5px); } }
+}
+
+/* The question stays in place as the path grows downwards. */
+.js-setup .backwards {
+  width: min(100%, 860px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(18px, 3vw, 42px);
+}
+.backwards > section { min-width: 0; min-height: 348px; display: flex; flex-direction: column; }
+.backwards .js-main header, .answer-line, .reverse-path li { display: flex; align-items: center; }
+.backwards .js-main header {
+  min-height: 50px; padding-inline: 5px; gap: 10px; font-weight: 600;
+}
+.backwards header button { margin-left: auto; font-weight: 400; }
+.backwards .question {
+  flex: 1; padding: 16px 14px 23px;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px;
+}
+.js-main .question h1 {
+  display: block; min-height: auto; font-size: 16px; font-weight: 550; line-height: 1.85; padding: 0;
+  text-wrap: pretty;
+}
+.question strong { font-weight: 600; color: var(--main); }
+.backwards .answer-line { gap: 7px; padding: 0 5px; }
+.answer-line .fk-action { height: 39px; flex: none; gap: 5px; }
+.backwards button:disabled { opacity: .48; cursor: default; }
+.backwards .js-main footer { padding: 6px 0 0; min-height: 32px; }
+.backwards .js-main footer button { margin-left: 2px; font-size: 11.5px; }
+.previous-choices, .previous-loading div { display: grid; gap: 4px; }
+.previous-loading div { gap: 14px; padding: 12px 0; }
+.previous-choices button {
+  padding: 6px 9px; text-align: left; color: #365784; line-height: 1.6;
+  justify-content: space-between; background: var(--tint); text-wrap: pretty;
+}
+.previous-choices button:hover { background: #e1eaf7; }
+.backwards .reverse-path {
+  flex: 1; display: flex; flex-direction: column; padding: 12px 13px;
+  max-height: max(250px, 55vh); overflow: auto; scrollbar-width: thin;
+}
+.reverse-path li {
+  position: relative; min-height: 52px; gap: 12px; line-height: 1.65;
+  padding-block: 8px; flex: none;
+}
+.reverse-path li:first-child { margin-top: auto; }
+.reverse-path li:last-child { margin-bottom: auto; }
+.reverse-path li:not(:last-child)::after {
+  content: ""; position: absolute; left: 8px; height: calc(50% + 8px); top: calc(50% + 13px);
+  border-left: 1px dashed #bdcbe0;
+}
+.reverse-path li + li::before {
+  content: ""; position: absolute; left: 8px; bottom: calc(50% + 10px);
+  height: calc(50% - 10px); border-left: 1px dashed #bdcbe0;
+}
+.reverse-path .path-goal, .reverse-path .path-start { color: var(--main); font-weight: 600; }
+.reverse-path .path-goal {
+  position: sticky; top: 0; z-index: 1; background: var(--inset-paper);
+}
+.reverse-path li > span:not(.path-dot) { flex: 1; }
+.reverse-path .path-goal > span {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.reverse-path .path-dot {
+  width: 8px; height: 8px; border-radius: 50%; margin-inline: 4px; flex: none;
+  background: #849dc1;
+}
+.reverse-path .path-next { color: #71819a; font-size: 12px; }
+.path-next .path-dot { border: 1px dashed var(--main); background: transparent; }
+.reverse-path li button {
+  background: #eaf0f9; color: #405f92; min-height: 27px; border-radius: 7px;
+  white-space: nowrap; font-weight: 500; font-size: 11.5px; flex: none;
+}
+.reverse-path li button:enabled:hover { background: #dce6f4; }
+@media (max-width: 810px) {
+  .js-setup .backwards { grid-template-columns: minmax(0, 1fr); width: min(100%, 454px); }
+  .backwards > section { min-height: 220px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reverse-path li { animation: path-add .3s ease-out; }
+  .reverse-path .path-next { animation-delay: 80ms; animation-fill-mode: backwards; }
+  .previous-choices button { animation: path-add .22s ease-out backwards; }
+  .previous-choices button:nth-child(2) { animation-delay: 45ms; }
+  .previous-choices button:nth-child(3) { animation-delay: 90ms; }
+  @keyframes path-add { from { transform: translateY(-6px); opacity: 0; } }
 }
