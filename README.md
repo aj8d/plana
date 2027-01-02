@@ -1,10 +1,10 @@
 # Plana
 
-このブランチでは、作業報告と予定の編集をホームにまとめています。Chrome の Gemini Nano が端末内で作業の候補と次の一手を提案します。手で動かした予定も同じボードに反映されます。
+Plana は作業報告と予定の編集をホームにまとめています。Chrome の Gemini Nano が端末内で作業の候補と次の一手を提案します。手で動かした予定も同じボードに反映されます。
 
 ## ホーム・今日の予定・ノード・カレンダー（`/`）
 
-`prototype/ai-first` で次のコマンドを実行し、デスクトップ版 Chrome で [Plana](http://localhost:5173/) を開きます。ポートが異なる場合はターミナルに表示された URL を使ってください。
+既定の作業ブランチ `prototype/main` で次のコマンドを実行し、デスクトップ版 Chrome で [Plana](http://localhost:5173/) を開きます。ポートが異なる場合はターミナルに表示された URL を使ってください。
 
 ```sh
 bun install --frozen-lockfile
@@ -143,7 +143,7 @@ bun scripts/team-demos/build.ts ../Plana-Demos
 
 旧画面のブックマークからは現行の [Plana](http://localhost:5173/) が開きます。以前のホームやメモ、グラフ、ロードマップ作成などの試作は [整理前のコミット `595c453`](https://github.com/aj8d/plana/tree/595c4533d846415d3f386f176a6fa0032a6910c1) で参照できます。
 
-v17 のサンプルで編集したデータと、以前の個人用ホームの保存内容は元の保存先に残ります。現行版が初回にコピーできるのは、同じオリジンにある `prototype/main` の `plana.tabs.personal.1` です。
+v17 のサンプルで編集したデータと、以前の個人用ホームの保存内容は元の保存先に残ります。現行版が初回にコピーできるのは、同じオリジンにある統合前の `plana.tabs.personal.1` です。すでに `plana.tabs.ai.1` に保存していた場合はそのまま続きから開きます。
 
 ### Gemini Nano が使えないとき
 

@@ -1,8 +1,9 @@
 # Plana 引き継ぎ
 
-## AI を中心にした試作 `prototype/ai-first`
+## 現行の試作 `prototype/main`
 
-- Firebase 未設定時の入口は `/`。従来版の `prototype/main` は比較用に残す。保存先は `plana.tabs.ai.1`。初回の「コピーして始める」でのみ `plana.tabs.personal.1` の内容を読み込む。以後は独立している。初回登録とコピーの直後はホームを開く。
+- `prototype/ai-first` の変更は既定の `prototype/main` に統合した。以後の作業と push は `prototype/main` で行う。統合前の版は [3dedb31](https://github.com/aj8d/plana/tree/3dedb31b87c32ffbe039bf0eaee73b20174a0f34) に残る。
+- Firebase 未設定時の入口は `/`。保存先は `plana.tabs.ai.1`。初回の「コピーして始める」でのみ `plana.tabs.personal.1` の内容を読み込む。以後は独立している。初回登録とコピーの直後はホームを開く。
 - `assistantNano.ts` は日本語の Prompt API を使う。予定案には最大12件の候補と希望、報告には現在のタスク名とメモと報告本文を送る。Gemini Nano の出力から許可したフィールドのみを取り出し、時間には本文の根拠を求める。モデルから直接書き込まない。
 - `timePlan.ts` は日内の分数で `groups` の最初の配置と `timing` から時刻を求める。`fixed` は当日の動かせない時間。日付変更時に両方を外す。`dayProposal.ts` は手動の配置を維持し、未完了の前提を持つ候補を除いて空き時間を探す。順番・時間を直す UI は `day.js` と `timeEditor.js` にある。
 - 「今日を組む」はホームと今日の予定から同じ入力欄を開く。`assistantNano.ts` の `suggestDay` が時間帯と作業を一度に提案し、`dayProposal.ts` の `proposeDay` が時刻の重複と既存の配置を確認する。固定予定は時刻だけをモデルに渡す。希望文から固定予定を自動作成しない。
@@ -288,7 +289,7 @@ e59dcae時点の画面整理では、子タスクの領域を「分ける」で�
 - `src/focus/` は逆算セットアップ、日付の処理、Nano の準備を担当する。`src/roadmap/` は工程候補の取得やロードマップの測定に使う Nano の呼び出しと型を共有する。
 - `src/evaluation/day/` は希望の読み取り・予定の作成・配置結果の測定、`src/evaluation/roadmap/` はロードマップの測定を担当する。測定入力と正解は測定用のディレクトリ内に置く。
 
-画面のテストは Firebase 未設定で `bun run test:e2e tests/access.spec.ts` を実行する。メールリンクは [README](../README.md#新規登録ログイン) の `bun run dev:auth` を起動し、別のターミナルから `PLANA_TEST_AUTH=1 bun run test:e2e tests/auth-emulator.spec.ts` で検証する。認証テストはローカルのアプリとエミュレーター以外への通信を遮断し、Gemini Nano の利用可否を模擬する。
+画面のテストは Firebase 未設定で `bun run test:e2e tests/access.spec.ts` を実行する。メールリンクとテスト用 Google 認証は [README](../README.md#新規登録ログイン) の `bun run dev:auth` を起動し、別のターミナルから `PLANA_TEST_AUTH=1 bun run test:e2e tests/auth-emulator.spec.ts` で検証する。認証テストはローカルのアプリとエミュレーター以外への通信を遮断し、Gemini Nano の利用可否を模擬する。
 
 ## 作業時の判断基準
 
