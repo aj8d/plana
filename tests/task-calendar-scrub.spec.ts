@@ -8,7 +8,7 @@ const date = (page: Page, n: number) => page.locator(`#axis [data-day="2027-01-$
 test.use({ timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce' });
 test.beforeEach(async ({ page }) => {
   const data = addRoadmap(blankPlanner(day), day, {
-    goal: '卒制', purpose: '', steps: ['設計', '実装'], current: 1,
+    goal: '卒制', purpose: '', steps: ['設計', '実装', 'テスト'], current: 1,
     action: 'ログイン画面', target: '', period: 'morning', closeEarlier: true,
   });
   let seed = '';
@@ -69,6 +69,21 @@ test('当月を1日から末日まで表示し、前月・翌月・今日で選�
   await page.getByRole('button', { name: '今日', exact: true }).click();
   await expectMonth(page, '2027-01', 31, 5);
   await expect(page.locator('#blocks').getByRole('button', { name: /^予定.*ログイン画面/ })).toBeVisible();
+});
+
+test('前の工程が未完了でも、開始条件を表示せず後の工程に予定を入れられる', async ({ page }) => {
+  const implementation = page.locator('.lane[title="実装"] small');
+  await expect(implementation).toHaveText('進行中');
+  await expect(page.locator('.lane[title="テスト"] small')).toHaveText('未着手');
+  await expect(page.locator('#blocks')).not.toContainText('完了後に開始');
+  await date(page, 6).click();
+  await page.getByRole('button', { name: '選んだ日に予定を追加' }).click();
+  const form = page.locator('#cal-compose');
+  await form.getByRole('combobox', { name: '追加先' }).selectOption({ label: 'テスト' });
+  await form.getByRole('textbox', { name: '予定の名前' }).fill('テストケースを用意する');
+  await form.getByRole('button', { name: '追加', exact: true }).click();
+  await expect(page.locator('#blocks [data-lane="3"]')).toHaveAccessibleName(/^予定.*テストケースを用意する.*1\/6$/);
+  await expect(implementation).toHaveText('進行中');
 });
 
 test('日付指定でうるう年の2月に移り、月をまたぐホイールとキーの操作で詳細も更新する', async ({ page }) => {

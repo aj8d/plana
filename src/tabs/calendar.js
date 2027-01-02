@@ -329,21 +329,10 @@ const calendar = (() => {
         '"/>';
     }
     line('M0 ' + m + 'H' + w, rows[0], 'wait');
-    all('.await-lane').forEach((el) => el.remove());
     for (const row of rows.slice(1)) {
+      if (!row.events.length) continue;
       const n = row.node,
         c = ys[row.lane] + row.line;
-      if (!row.events.length) {
-        if (n?.after && !n.after.done && n.state === 'idle') {
-          const note = document.createElement('span');
-          note.className = 'await-lane nowrap';
-          note.style.top = c + 'px';
-          note.style.maxWidth = 'calc(100% - 18px)';
-          note.textContent = n.after.title + 'の完了後に開始';
-          $('#blocks').append(note);
-        }
-        continue;
-      }
       // Span the actual dated items in this lane. Only a completed phase joins
       // the goal again; planned work alone keeps a dashed line.
       const left = (w * offset(first, row.start)) / windowDays,
