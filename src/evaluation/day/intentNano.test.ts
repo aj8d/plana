@@ -8,15 +8,23 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, 'LanguageModel');
 });
 
+type Constraint = {
+  required: string[];
+  properties: { tasks: { items: { enum: string[] } }; priority: { enum: string[] } };
+};
+
 function mockModel(reply: () => string) {
-  const calls = { inputs: [] as string[], systems: [] as string[], fields: [] as string[], destroyed: 0 };
+  const calls = { inputs: [] as string[], systems: [] as string[], fields: [] as string[], keys: [] as string[][], destroyed: 0 };
   Object.defineProperty(globalThis, 'LanguageModel', { configurable: true, value: {
     async create({ initialPrompts }: { initialPrompts: { content: string }[] }) {
       calls.systems.push(initialPrompts[0].content);
       return {
-        async prompt(text: string, { responseConstraint }: { responseConstraint: { required: string[] } }) {
+        async prompt(text: string, { responseConstraint }: { responseConstraint: Constraint }) {
           calls.inputs.push(text);
           calls.fields = responseConstraint.required;
+          const { tasks, priority } = responseConstraint.properties;
+          calls.keys.push(tasks.items.enum);
+          expect(priority.enum).toEqual(['', ...tasks.items.enum]);
           return reply();
         },
         destroy() { calls.destroyed++; },
@@ -40,6 +48,7 @@ test('7例を共通の指示・独立したセッションで読み、時刻・�
   calls.inputs.forEach((input, i) => {
     const payload = JSON.parse(input);
     expect(Object.keys(payload).sort()).toEqual(['items', 'note', 'now']);
+    expect(calls.keys[i]).toEqual(payload.items.map((item: { key: string }) => item.key));
     expect(payload.note).toBe(cases[i].note);
     for (const item of payload.items) expect(Object.keys(item).sort()).toEqual(['key', 'last', 'title']);
     expect(calls.systems[i]).not.toContain(cases[i].expected);
