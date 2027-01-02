@@ -19,11 +19,11 @@ Firebase の設定がない場合は、上のコマンドで [新規登録](http
 bun run dev:auth
 ```
 
-1. Chrome で [テスト用の新規登録](http://127.0.0.1:5174/signup) を開き、`plana@example.test` など架空のアドレスを入力します。
-2. 「Create new account」を押し、ターミナルに表示された確認リンクを同じ Chrome で開きます。実際のメールは送信されません。別のブラウザで開いた場合は同じアドレスを再入力します。
+1. Chrome で [テスト用の新規登録](http://127.0.0.1:5174/signup) を開きます。ポートは `5174` です。「Continue with Google（テスト）」はエミュレーター内のテストアカウントで進みます。実際の Google アカウントは使いません。
+2. メールで試す場合は `plana@example.test` など架空のアドレスを入力し、「Create new account」→「テスト用の確認リンクを開く」の順に押します。実際のメールは送信されません。画面にリンクを表示できないときはターミナルの確認リンクを開きます。別のブラウザで開いた場合は同じアドレスを再入力します。
 3. セットアップで目標を登録します。ホームの設定またはセットアップ右上からログアウトし、[ログイン](http://127.0.0.1:5174/login) で同じアドレスを使うと元の作業に戻れます。
 
-このコマンドは専用の Firebase Authentication エミュレーターを使います。テスト用の認証情報は停止すると消えるため、実際の予定の保存には使わないでください。Google ボタンには Google 提供スクリプトの読み込みが必要です。
+このコマンドは専用の Firebase Authentication エミュレーターを使います。テスト用の認証情報は停止すると消えるため、実際の予定の保存には使わないでください。
 
 実環境では [Firebase の認証設定](docs/firestore-setup.md#authenticationの設定) と Google プロバイダ、承認済みドメイン、`.env.local` の `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_APP_ID` が必要です。設定があると未ログインの `/` は `/login` に移動します。両画面は同じ認証処理を使い、初回の認証成功時に Firebase がアカウントを作成します。
 

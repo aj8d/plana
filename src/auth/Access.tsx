@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { loadAuth } from './config';
+import { authEnabled, emulateAuth, loadAuth } from './config';
 import '../tabs/layout.css';
 import './access.css';
 
 const client = await loadAuth();
+const localPreview = import.meta.env.DEV && !emulateAuth &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const unavailable = emulateAuth ? 'テスト用の認証を準備できませんでした。'
+  : !authEnabled && localPreview ? '通常版では Firebase が未設定です。'
+  : 'Firebase の接続設定を確認してください。';
 const signup = location.pathname.replace(/\/$/, '') === '/signup';
 const incoming = location.href;
 const isLink = client?.isEmailLink(incoming) ?? false;
@@ -33,7 +38,9 @@ function authError(reason: unknown) {
     case 'auth/invalid-credential': return 'メールアドレスとリンクを確認してください。';
     case 'auth/too-many-requests': return 'しばらく待ってから、もう一度お試しください。';
     case 'auth/internal-error':
-    case 'auth/network-request-failed': return '接続を確認して、もう一度お試しください。';
+    case 'auth/network-request-failed': return emulateAuth
+      ? 'テスト用の認証に接続できません。bun dev:auth の起動状況を確認してください。'
+      : '接続を確認して、もう一度お試しください。';
     case 'auth/account-exists-with-different-credential': return '以前と同じ方法でログインしてください。';
     case 'auth/operation-not-allowed':
     case 'auth/unauthorized-domain': return 'この環境ではこの認証方法を利用できません。';
@@ -47,7 +54,7 @@ export default function Access() {
   const [email, setEmail] = useState(savedEmail || '');
   const [complete, setComplete] = useState(isLink);
   const [busy, setBusy] = useState<Action>();
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ link?: string }>();
   const [error, setError] = useState('');
   const once = useRef(false);
   const valid = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email.trim());
@@ -56,14 +63,14 @@ export default function Access() {
     if (busy) return;
     setError('');
     if (!client) {
-      setError('Firebase の接続設定を確認してください。');
+      setError(unavailable);
       return;
     }
     setBusy(action);
     try {
       if (action === 'email') {
-        await client.sendLink(email.trim());
-        setSent(true);
+        const link = await client.sendLink(email.trim());
+        setSent({ link });
         setBusy(undefined);
         return;
       }
@@ -95,23 +102,37 @@ export default function Access() {
     if (valid) void run(complete ? 'complete' : 'email');
   }
 
+  function feedback() {
+    if (busy) return null;
+    if (error) return <p role="alert">{error}</p>;
+    if (complete) return <p>リンクを受け取ったメールアドレスを入力してください。</p>;
+    if (!sent) return null;
+    if (!emulateAuth) return <p>確認リンクを送信しました。メールを開いてください。</p>;
+    if (sent.link) return <a href={sent.link}>テスト用の確認リンクを開く</a>;
+    return <p>ターミナルに表示された確認リンクを開いてください。</p>;
+  }
+
   const submitLabel = complete ? 'メールアドレスを確認' : sent ? 'もう一度送信' : signup ? 'Create new account' : 'Login';
   return <main className="access">
     <form className="access-form" onSubmit={submit} aria-labelledby="access-title" aria-busy={!!busy}>
       <h1 id="access-title"><span aria-hidden="true"/>{title}</h1>
       <div className="access-fields">
         <button className="access-google" type="button" disabled={!!busy} onClick={() => void run('google')}>
-          <GoogleMark/>Continue with Google
+          <GoogleMark/>{busy === 'google' ? '認証中…' : 'Continue with Google'}
+          {emulateAuth && <span>（テスト）</span>}
         </button>
         <span className="access-or">Or</span>
         <label htmlFor="access-email">Email</label>
         <input id="access-email" name="email" type="email" autoComplete="email" required
-          placeholder="メールアドレスを入力" value={email} disabled={!!busy}
-          onChange={e => { setEmail(e.target.value); setError(''); setSent(false); }}/>
+          placeholder={emulateAuth ? '例：plana@example.test' : 'メールアドレスを入力'} value={email} disabled={!!busy}
+          onBlur={() => { if (email && !valid) setError('メールアドレスを確認してください。'); }}
+          onChange={e => { setEmail(e.target.value); setError(''); setSent(undefined); }}/>
         <div className="access-message" aria-live="polite">
-          {error ? <p role="alert">{error}</p>
-            : complete && !busy ? <p>リンクを受け取ったメールアドレスを入力してください。</p>
-            : sent && !busy ? <p>確認リンクを送信しました。メールを開いてください。</p> : null}
+          {feedback()}
+          {error === unavailable && localPreview && <p>bun dev:auth を起動して
+            <a href={'http://127.0.0.1:5174' + location.pathname}>テスト画面を開く</a></p>}
+          {error === unavailable && emulateAuth &&
+            <button type="button" onClick={() => location.reload()}>再読み込み</button>}
           {complete && !busy && <button type="button" onClick={() => {
             setComplete(false); setError(''); setEmail('');
           }}>新しいリンクを送る画面に戻る</button>}
@@ -119,7 +140,7 @@ export default function Access() {
       </div>
       <div className="access-actions">
         <button className="access-submit" type="submit" disabled={!!busy || !valid}>
-          {busy ? busy === 'email' ? '送信中…' : '認証中…' : submitLabel}
+          {busy === 'email' ? '送信中…' : busy === 'complete' ? '認証中…' : submitLabel}
         </button>
         <p>{signup ? 'すでにアカウントを持っていますか？' : 'まだアカウントをお持ちでないですか？'}<br/>
           <a href={signup ? '/login' : '/signup'}>{signup ? 'ログインはこちら' : '新規登録はこちら'}</a>

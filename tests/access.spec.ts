@@ -107,6 +107,8 @@ for (const [path, heading, action, switchLabel, target] of [
         await email.press('Enter');
       }
       await expect(page.getByRole('alert')).toContainText('Firebase');
+      await expect(page.getByRole('link', { name: 'テスト画面を開く' }))
+        .toHaveAttribute('href', 'http://127.0.0.1:5174' + path);
       await expect(page).toHaveURL(path);
       expect(await page.evaluate(() => Reflect.get(window, 'accessReads'))).toEqual([]);
     });
